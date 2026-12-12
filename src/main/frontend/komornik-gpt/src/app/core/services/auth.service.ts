@@ -104,6 +104,10 @@ export class AuthService {
       );
   }
 
+  issueMobileCode(challenge: string): Observable<{ code: string }> {
+    return this.http.post<{ code: string }>(`${this.apiUrl}/auth/mobile/code`, {challenge});
+  }
+
   updateProfile(request: UpdateUserRequest): Observable<User> {
     return this.http.put<User>(`${this.apiUrl}/users/me`, request, {withCredentials: true})
       .pipe(

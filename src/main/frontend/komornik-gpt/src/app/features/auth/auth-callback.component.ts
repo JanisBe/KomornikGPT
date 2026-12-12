@@ -1,6 +1,7 @@
 import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
 import {AuthService} from '../../core/services/auth.service';
+import {takeMobileFlow} from '../../core/services/mobile-auth-flow';
 
 import {MatProgressSpinnerModule} from "@angular/material/progress-spinner";
 
@@ -31,6 +32,11 @@ export class AuthCallbackComponent implements OnInit {
   private readonly authService = inject(AuthService);
 
   ngOnInit(): void {
+    const mobile = takeMobileFlow();
+    if (mobile) {
+      void this.router.navigate(['/mobile-auth'], {state: {mobile}, replaceUrl: true});
+      return;
+    }
     this.route.queryParams.subscribe(params => {
       const requiresPassword = params['requiresPassword'] === 'true';
       this.authService.getCurrentUser().subscribe({

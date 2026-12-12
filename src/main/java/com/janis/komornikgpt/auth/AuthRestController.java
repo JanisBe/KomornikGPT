@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,7 @@ import java.util.List;
 public class AuthRestController {
 
     private final AuthService authService;
+    private final MobileSignInService mobileSignInService;
 
     @PostMapping("/login")
     @Operation(summary = "Zaloguj użytkownika", description = "Autoryzuje użytkownika i ustawia ciasteczka z JWT oraz Refresh Token.")
@@ -32,6 +34,33 @@ public class AuthRestController {
     @Operation(summary = "Pobierz zalogowanego użytkownika", description = "Zwraca skrócone dane powiązane z aktualnym tokenem JWT.")
     public ResponseEntity<CurrentUserResponse> getCurrentUser() {
         return ResponseEntity.ok(authService.getCurrentUser());
+    }
+
+    @PostMapping("/mobile/code")
+    public ResponseEntity<MobileCode> issueMobileCode(@RequestBody MobileChallenge request) {
+        CurrentUserResponse user = authService.getCurrentUser();
+        if (!user.authenticated() || user.id() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new MobileCode(mobileSignInService.issue(user.id(), request.challenge())));
+    }
+
+    @PostMapping("/mobile/exchange")
+    public ResponseEntity<CurrentUserResponse> exchangeMobileCode(
+            @RequestBody MobileExchange request, HttpServletResponse response) {
+        Long userId = mobileSignInService.redeem(request.code(), request.verifier());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(authService.loginFromMobileCode(userId, response));
+    }
+
+    public record MobileChallenge(String challenge) {
+    }
+
+    public record MobileCode(String code) {
+    }
+
+    public record MobileExchange(String code, String verifier) {
     }
 
     @PostMapping("/refresh")
@@ -60,4 +89,4 @@ public class AuthRestController {
         authService.deleteWebAuthnCredential(id);
         return ResponseEntity.noContent().build();
     }
-}
+}

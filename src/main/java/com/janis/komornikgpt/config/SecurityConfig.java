@@ -66,6 +66,7 @@ public class SecurityConfig {
 
     public static final String[] PUBLIC_API_POST = {
             "/api/auth/login",
+            "/api/auth/mobile/exchange",
             "/api/auth/refresh",
             "/api/auth/logout",
             "/api/users/register",
@@ -78,6 +79,8 @@ public class SecurityConfig {
 
     public static final String[] OAUTH_URLS = {
             "/auth/callback",
+            "/mobile-auth",
+            "/mobile-auth/complete",
             "/login",
             "/login/**",
             "/oauth2/**"
@@ -91,7 +94,8 @@ public class SecurityConfig {
             "http://localhost",
             "http://127.0.0.1",
             "http://127.0.0.1:80",
-            "https://komornik.uno"
+            "https://komornik.uno",
+            "https://www.komornik.uno"
     };
     private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
     private final OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
@@ -122,6 +126,7 @@ public class SecurityConfig {
                     csrfRepository.setCookiePath("/");
                     csrf.ignoringRequestMatchers(
                                     "/api/auth/login",
+                                    "/api/auth/mobile/exchange",
                                     "/api/auth/refresh",
                                     "/api/users/register",
                                     "/login/webauthn",

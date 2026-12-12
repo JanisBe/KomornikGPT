@@ -44,3 +44,4 @@ prod-data
 .env
 .env.local
 .env.*.local
+/ORACLE-LOCAL.md

@@ -72,8 +72,18 @@ public class AuthService {
                 user.getName(),
                 user.getEmail(),
                 user.getUsername(),
-                user.getRole()
+                user.getRole(),
+                user.isRequiresPasswordSetup()
         );
+    }
+
+    public CurrentUserResponse loginFromMobileCode(Long userId, HttpServletResponse response) {
+        User user = userService.getUserById(userId);
+        if (!user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
+        return loginWithAuthentication(authentication, response);
     }
 
     public CurrentUserResponse getCurrentUser() {
@@ -92,7 +102,8 @@ public class AuthService {
                 user.getName(),
                 user.getEmail(),
                 user.getUsername(),
-                user.getRole()
+                user.getRole(),
+                user.isRequiresPasswordSetup()
         );
     }
 

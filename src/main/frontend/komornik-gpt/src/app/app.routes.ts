@@ -40,6 +40,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/auth-callback.component').then(m => m.AuthCallbackComponent)
       },
       {
+        path: 'mobile-auth',
+        loadComponent: () => import('./features/auth/mobile-auth.component').then(m => m.MobileAuthComponent)
+      },
+      {
+        path: 'mobile-auth/complete',
+        loadComponent: () => import('./features/auth/mobile-auth.component').then(m => m.MobileAuthComponent)
+      },
+      {
         path: 'register',
         loadComponent: () => import('./features/auth/register.component').then(m => m.RegisterComponent)
       },

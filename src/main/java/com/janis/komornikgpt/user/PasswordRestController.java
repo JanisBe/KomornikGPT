@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @RestController
 @RequestMapping("/api/pwd/")
@@ -39,7 +40,7 @@ public class PasswordRestController {
     public ResponseEntity<CurrentUserResponse> confirm(@RequestParam String token, HttpServletResponse response) {
         VerificationToken vt = getVerificationToken(token);
 
-        if (vt.getExpiryDate().isBefore(LocalDateTime.now())) {
+        if (vt.getExpiryDate().isBefore(LocalDateTime.now(ZoneId.systemDefault()))) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
 
@@ -71,12 +72,13 @@ public class PasswordRestController {
     ) {
         VerificationToken vt = getVerificationToken(token);
 
-        if (vt.getExpiryDate().isBefore(LocalDateTime.now())) {
+        if (vt.getExpiryDate().isBefore(LocalDateTime.now(ZoneId.systemDefault()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token jest już nieważny");
         }
 
         User user = vt.getUser();
         user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRequiresPasswordSetup(false);
         userService.saveUser(user);
         tokenRepo.delete(vt);
 
@@ -90,6 +92,12 @@ public class PasswordRestController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         User user = userService.getUserByUsername(authentication.getName());
+        if (!user.isRequiresPasswordSetup()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+        if (request.password() == null || request.password().length() < 4) {
+            return ResponseEntity.badRequest().build();
+        }
         user.setRequiresPasswordSetup(false);
         user.setPassword(passwordEncoder.encode(request.password()));
         userService.saveUser(user);
@@ -106,13 +114,14 @@ public class PasswordRestController {
     ) {
         VerificationToken vt = getVerificationToken(token);
 
-        if (vt.getExpiryDate().isBefore(LocalDateTime.now())) {
+        if (vt.getExpiryDate().isBefore(LocalDateTime.now(ZoneId.systemDefault()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token jest już nieważny");
         }
 
         User user = vt.getUser();
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setEnabled(true);
+        user.setRequiresPasswordSetup(false);
         userService.saveUser(user);
         tokenRepo.delete(vt);
 

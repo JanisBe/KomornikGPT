@@ -314,3 +314,14 @@ docker compose -f docker-compose-local.yml up
 - PWA is enabled and should work offline.
 - After successful build, it pushes the image to the registry, downloads it on the Oracle Linux VM server running in
   Oracle Cloud Free Tier and runs the application as a docker container.
+
+## 9. Android
+
+- `android/` is a separate Gradle project using Kotlin and Jetpack Compose.
+- It calls the Spring Boot API for accounts, groups, expenses, settlements and profiles. Native XLSX export uses
+  Android's share sheet.
+- Browser authentication for Android uses the Angular `/mobile-auth` route and a one-time Spring Boot code bound to an
+  app-generated verifier.
+- The default backend is `https://komornik.uno`. Set `-PkomornikDebugUrl=http://10.0.2.2:8080` to target the local
+  server from the emulator in a debug build.
+- See [android/README.md](android/README.md) for build and installation commands.

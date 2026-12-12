@@ -1,7 +1,9 @@
 package com.janis.komornikgpt.group;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.janis.komornikgpt.expense.Currency;
+import com.janis.komornikgpt.expense.Expense;
 import com.janis.komornikgpt.user.User;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -11,6 +13,7 @@ import lombok.ToString;
 import org.hibernate.proxy.HibernateProxy;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -52,6 +55,11 @@ public class Group {
     @JsonManagedReference("user-groups")
     private List<User> users;
 
+    @OneToMany(mappedBy = "group", cascade = CascadeType.REMOVE)
+    @ToString.Exclude
+    @JsonIgnore
+    private List<Expense> expenses = new ArrayList<>();
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")
     @ToString.Exclude
@@ -66,7 +74,7 @@ public class Group {
     private String viewToken;
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+        createdAt = LocalDateTime.now(ZoneId.systemDefault());
     }
 
     @Override

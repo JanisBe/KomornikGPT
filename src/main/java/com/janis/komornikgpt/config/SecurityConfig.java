@@ -66,6 +66,7 @@ public class SecurityConfig {
 
     public static final String[] PUBLIC_API_POST = {
             "/api/auth/login",
+            "/api/auth/mobile/exchange",
             "/api/auth/refresh",
             "/api/auth/logout",
             "/api/users/register",
@@ -78,6 +79,8 @@ public class SecurityConfig {
 
     public static final String[] OAUTH_URLS = {
             "/auth/callback",
+            "/mobile-auth",
+            "/mobile-auth/complete",
             "/login",
             "/login/**",
             "/oauth2/**"
@@ -123,6 +126,7 @@ public class SecurityConfig {
                     csrfRepository.setCookiePath("/");
                     csrf.ignoringRequestMatchers(
                                     "/api/auth/login",
+                                    "/api/auth/mobile/exchange",
                                     "/api/auth/refresh",
                                     "/api/users/register",
                                     "/login/webauthn",

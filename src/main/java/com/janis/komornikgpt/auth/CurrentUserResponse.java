@@ -8,9 +8,10 @@ public record CurrentUserResponse(
         String name,
         String email,
         String username,
-        Role role
+        Role role,
+        boolean requiresPasswordSetup
 ) {
     public static CurrentUserResponse unauthenticated() {
-        return new CurrentUserResponse(false, null, null, null, null, null);
+        return new CurrentUserResponse(false, null, null, null, null, null, false);
     }
 }

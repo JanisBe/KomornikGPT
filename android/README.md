@@ -1,0 +1,52 @@
+# KomornikGPT na Androida
+
+Projekt Kotlin i Jetpack Compose. APK obsługuje grupy i zaproszenia, wydatki z podziałem kwot, rozliczenia
+wielowalutowe, własne wydatki, eksport XLSX oraz profil. Logowanie hasłem i odzyskiwanie konta korzystają z API Spring
+Boot. Google, GitHub, Facebook i klucze dostępu korzystają z przeglądarki systemowej. Zobacz [plan migracji](PLAN.md).
+
+## Budowanie
+
+Otwórz katalog `android/` w Android Studio lub użyj Gradle Wrappera. Potrzebujesz JDK 21 lub nowszego, Android SDK 37 i
+urządzenia lub emulatora z API 26 lub nowszym.
+
+```powershell
+cd android
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:bundleRelease
+```
+
+Plik instalacyjny znajdziesz w `app/build/outputs/apk/debug/app-debug.apk`. Na urządzeniu podłączonym przez ADB możesz
+też uruchomić zadanie Gradle `:app:installDebug`. Pakiet do dystrybucji powstaje w `app/build/outputs/bundle/release/`.
+
+## Połączenie z backendem
+
+Domyślny adres to `https://komornik.uno`. Aby połączyć standardowy emulator z lokalnym backendem uruchomionym na porcie
+8080, użyj:
+
+```powershell
+.\gradlew.bat :app:installDebug "-PkomornikDebugUrl=http://10.0.2.2:8080"
+```
+
+Adres jest ustawiany podczas budowania. Wariant release korzysta z produkcyjnego HTTPS. Dla HTTPS token odświeżania
+sesji jest szyfrowany kluczem z Android Keystore. W wariancie z lokalnym serwerem HTTP sesja pozostaje w pamięci
+procesu.
+
+## Wdrożenie logowania i linków
+
+1. Wdróż bieżącą wersję Spring Boot razem z Angular SPA na tym samym originie co API. Zawiera ona stronę `/mobile-auth`
+   i obsługę jednorazowego kodu sesji. Kod ważny przez dwie minuty przechowuje bieżąca instancja Spring Boot.
+2. Przekaż serwerowi `ANDROID_APP_LINKS_RELEASE_SHA256` z odciskiem SHA-256 certyfikatu podpisującego APK. W przypadku
+   Google Play użyj odcisku certyfikatu **App signing**, a dla osobnego pakietu debug ustaw
+   `ANDROID_APP_LINKS_DEBUG_SHA256`. Zadanie `:app:signingReport` pokazuje odcisk lokalnego wariantu debug. Dla jednego
+   wariantu można podać kilka odcisków oddzielonych przecinkiem.
+3. Sprawdź `https://komornik.uno/.well-known/assetlinks.json`, a na urządzeniu otwieranie linków do grup, linków e-mail
+   i powrót z logowania.
+4. Kończąc testy logowania, sprawdź każde skonfigurowane konto OAuth oraz rejestrację i logowanie kluczem w przeglądarce
+   Androida. Przy dodawaniu klucza przeglądarka potrzebuje aktywnej sesji tego samego konta co APK.
+
+## Podpis pakietu release
+
+Ustaw zmienne środowiskowe `KOMORNIK_ANDROID_KEYSTORE`,
+`KOMORNIK_ANDROID_STORE_PASSWORD`, `KOMORNIK_ANDROID_KEY_ALIAS` i
+`KOMORNIK_ANDROID_KEY_PASSWORD`, następnie uruchom `:app:bundleRelease`. Bez danych podpisu Gradle generuje AAB do
+weryfikacji kompilacji, a APK debug można zainstalować bezpośrednio. Workflow Android w GitHub Actions buduje oba pliki
+i zapisuje je jako artefakty.

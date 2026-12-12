@@ -4,3 +4,7 @@
 **/.git
 **/.idea
 **/dist
+/ORACLE-LOCAL.md
+**/*.ppk
+.env
+.env.*

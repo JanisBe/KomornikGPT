@@ -1,0 +1,32 @@
+package com.janis.komornikgpt.android
+
+// Values match the Spring ExpenseCategory JSON enum.
+internal val expenseCategories = linkedMapOf(
+    "NO_CATEGORY_GENERAL" to "Bez Kategorii · Ogólne",
+    "HOME_APPLIANCES" to "Dom · AGD",
+    "HOME_RENT" to "Dom · Czynsz",
+    "HOME_ELECTRONICS" to "Dom · Elektronika",
+    "HOME_OTHER" to "Dom · Inne",
+    "HOME_MORTGAGE" to "Dom · Kredyt",
+    "HOME_FURNITURE" to "Dom · Meble",
+    "HOME_SERVICES" to "Dom · Usługi",
+    "HOME_MAINTENANCE" to "Dom · Utrzymanie",
+    "HOME_PETS" to "Dom · Zwierzęta",
+    "ENTERTAINMENT_MOVIES" to "Rozrywka · Filmy",
+    "ENTERTAINMENT_GAMES" to "Rozrywka · Gry",
+    "ENTERTAINMENT_OTHER" to "Rozrywka · Inne",
+    "ENTERTAINMENT_MUSIC" to "Rozrywka · Muzyka",
+    "ENTERTAINMENT_SPORTS" to "Rozrywka · Sporty",
+    "LIFE_EDUCATION" to "Życie · Edukacja",
+    "LIFE_OTHER" to "Życie · Inne",
+    "LIFE_CHILDCARE" to "Życie · Opieka nad dziećmi",
+    "LIFE_TAXES" to "Życie · Podatki",
+    "LIFE_GIFTS" to "Życie · Prezenty",
+    "LIFE_INSURANCE" to "Życie · Ubezpieczenie",
+    "LIFE_CLOTHING" to "Życie · Ubrania",
+    "LIFE_MEDICAL" to "Życie · Wydatki medyczne",
+    "FOOD_ALCOHOL" to "Jedzenie i napoje · Alkohol",
+    "FOOD_GROCERIES" to "Jedzenie i napoje · Artykuły spożywcze",
+    "FOOD_OTHER" to "Jedzenie i napoje · Inne",
+    "FOOD_RESTAURANT" to "Jedzenie i napoje · Jedzenie na mieście",
+)

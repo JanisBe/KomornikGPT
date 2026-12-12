@@ -50,3 +50,14 @@ Ustaw zmienne środowiskowe `KOMORNIK_ANDROID_KEYSTORE`,
 `KOMORNIK_ANDROID_KEY_PASSWORD`, następnie uruchom `:app:bundleRelease`. Bez danych podpisu Gradle generuje AAB do
 weryfikacji kompilacji, a APK debug można zainstalować bezpośrednio. Workflow Android w GitHub Actions buduje oba pliki
 i zapisuje je jako artefakty.
+
+Po udanym buildzie domyślnej gałęzi workflow podpisuje APK i publikuje je
+w wydaniu `android-<numer uruchomienia>`. Używa sekretów
+`ANDROID_RELEASE_KEYSTORE_BASE64` (plik PKCS#12 zakodowany w Base64) i
+`ANDROID_RELEASE_KEYSTORE_PASSWORD`. Alias klucza to `komornikgpt`.
+Kolejne wydania muszą używać tego samego klucza, żeby Android mógł
+zainstalować aktualizację na istniejącej aplikacji.
+
+[Link z webaplikacji](https://github.com/JanisBe/KomornikGPT/releases/latest/download/komornikgpt.apk)
+prowadzi do pliku `komornikgpt.apk` w wydaniu oznaczonym jako Latest.
+Przy ręcznej publikacji wydania bez APK pozostaw dotychczasowe wydanie Latest.

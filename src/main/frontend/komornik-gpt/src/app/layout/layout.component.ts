@@ -55,6 +55,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
           <a mat-button routerLink="/login" routerLinkActive="active">Zaloguj</a>
           <a mat-button routerLink="/register" routerLinkActive="active">Zarejestruj</a>
         }
+        <a mat-button [href]="androidDownloadUrl">Pobierz APK</a>
         @if (showInstallButton()) {
           <button mat-button (click)="installPWA()">
             <mat-icon>cloud_download</mat-icon>
@@ -96,6 +97,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
             <a mat-list-item routerLink="/login" routerLinkActive="active" (click)="sidenav.close()">Zaloguj</a>
             <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">Zarejestruj</a>
           }
+          <a mat-list-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK na Androida</a>
             <button mat-list-item (click)="installPWA(); sidenav.close()" (keyup.enter)="installPWA(); sidenav.close()">
               <mat-icon>cloud_download</mat-icon>
               Zainstaluj aplikację
@@ -185,6 +187,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
   `]
 })
 export class LayoutComponent implements OnInit {
+  protected readonly androidDownloadUrl = 'https://github.com/JanisBe/KomornikGPT/releases/latest/download/komornikgpt.apk';
   deferredPrompt: { prompt: () => void; userChoice: Promise<{ outcome: string }> } | null = null;
   showInstallButton = signal(false);
 

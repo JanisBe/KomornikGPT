@@ -12,6 +12,9 @@ on:
       - .github/workflows/android.yml
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,9 +35,72 @@ jobs:
         run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
       - name: Build and verify
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          APK_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KOMORNIK_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KOMORNIK_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KOMORNIK_ANDROID_KEY_ALIAS: komornikgpt
+        run: |
+          if [[ -z "$APK_KEYSTORE_BASE64" || -z "$KOMORNIK_ANDROID_STORE_PASSWORD" ]]; then
+            echo "::error::Missing Android release signing secrets."
+            exit 1
+          fi
+          umask 077
+          export KOMORNIK_ANDROID_KEYSTORE
+          KOMORNIK_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/komornik-signing.XXXXXX.p12")"
+          trap 'rm -f -- "$KOMORNIK_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > "$KOMORNIK_ANDROID_KEYSTORE"
+          unset APK_KEYSTORE_BASE64
+          export KOMORNIK_ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 2))
+          bash ./gradlew --no-daemon :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          cp "$apk" "$RUNNER_TEMP/komornikgpt.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: komornikgpt-android
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          name: komornikgpt-release-apk
+          path: ${{ runner.temp }}/komornikgpt.apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: komornikgpt-release-apk
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="android-$GITHUB_RUN_NUMBER"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx komornikgpt.apk
+            exit
+          fi
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName' |
+            sed -n 's/^android-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          mark_latest=true
+          if [[ -n "$latest" && "$latest" -gt "$GITHUB_RUN_NUMBER" ]]; then
+            mark_latest=false
+          fi
+          gh release create "$tag" komornikgpt.apk \
+            --target "$GITHUB_SHA" --latest="$mark_latest" \
+            --title "KomornikGPT na Androida · wydanie $GITHUB_RUN_NUMBER" \
+            --notes "Plik APK do instalacji na Androidzie. Kod źródłowy: $GITHUB_SHA."

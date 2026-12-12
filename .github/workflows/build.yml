@@ -69,12 +69,15 @@ jobs:
 
       - name: Read project version
         id: project
+        timeout-minutes: 3
+        shell: bash
         run: |
-          VERSION=$(mvn help:evaluate \
+          mvn -B help:evaluate \
             -Dexpression=project.version \
-            -q \
-            -DforceStdout)
-
+            -Doutput=/tmp/project-version.txt
+          
+          VERSION=$(cat /tmp/project-version.txt)
+          
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Project version: $VERSION"
 

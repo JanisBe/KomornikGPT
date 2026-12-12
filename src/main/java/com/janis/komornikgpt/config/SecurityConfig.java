@@ -156,7 +156,7 @@ public class SecurityConfig {
                         .requestMatchers(OAUTH_URLS).permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_API_GET).permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_API_POST).permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/readiness", "/actuator/info").permitAll()
                         .requestMatchers(expensesWithViewTokenMatcher()).permitAll()
                         .requestMatchers(groupsWithViewTokenMatcher()).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/expenses/group/*").authenticated()
@@ -171,7 +171,6 @@ public class SecurityConfig {
                 .headers(headers -> headers
                         .xssProtection(xss -> xss.headerValue(
                                 XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK)))
-//                .redirectToHttps(withDefaults())
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl(frontendUrl)

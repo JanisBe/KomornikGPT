@@ -1,10 +1,4 @@
-
-**/node_modules
-**/src/main/frontend/komornik-gpt/dist
-**/.git
-**/.idea
-**/dist
-/ORACLE-LOCAL.md
-**/*.ppk
-.env
-.env.*
+**
+!target/
+!target/app.jar
+!Dockerfile

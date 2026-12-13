@@ -224,7 +224,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     .header-card {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: linear-gradient(135deg, #4c5ab7 0%, #67408f 100%);
       color: white;
     }
 
@@ -290,13 +290,13 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     .export-button {
-      background-color: #4caf50 !important;
-      color: white !important;
+      background-color: var(--app-success-container) !important;
+      color: var(--app-on-success-container) !important;
     }
 
     .export-button:disabled {
-      background-color: #e0e0e0 !important;
-      color: #9e9e9e !important;
+      background-color: var(--mat-sys-surface-container-high) !important;
+      color: var(--mat-sys-on-surface-variant) !important;
     }
 
     .content-card {
@@ -481,11 +481,11 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     .status-icon.paid {
-      color: #72f276;
+      color: var(--app-success);
     }
 
     .status-icon.unpaid {
-      color: #f44336;
+      color: var(--mat-sys-error);
     }
 
     .expense-description {
@@ -529,13 +529,13 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     .split-item.paid {
-      background: #e8f5e8;
-      color: #2e7d32;
+      background: var(--app-success-container);
+      color: var(--app-on-success-container);
     }
 
     .split-item.owner {
-      background: #e3f2fd;
-      color: #1565c0;
+      background: var(--app-info-container);
+      color: var(--app-on-info-container);
       font-weight: 500;
     }
 

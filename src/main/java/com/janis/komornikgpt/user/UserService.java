@@ -125,10 +125,12 @@ public class UserService implements UserDetailsService {
 
     @Transactional
     public UserCreationResult createUserWithoutPassword(CreateUserWithoutPasswordRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            User existingUser = userRepository.findByEmail(request.email())
-                    .orElseThrow(() -> new UserNotFoundException("User not found with email: " + request.email()));
-            return new UserCreationResult(existingUser, false, null);
+        String email = request.email() == null || request.email().isBlank() ? null : request.email().strip();
+        if (email != null) {
+            var existingUser = userRepository.findByEmail(email);
+            if (existingUser.isPresent()) {
+                return new UserCreationResult(existingUser.get(), false, null);
+            }
         }
 
         String uniqueUsername = request.username();
@@ -142,17 +144,19 @@ public class UserService implements UserDetailsService {
         user.setName(request.name());
         user.setSurname(request.surname());
         user.setUsername(uniqueUsername); // Use the unique username
-        user.setEmail(request.email());
+        user.setEmail(email);
         user.setRole(Role.USER);
         user.setRequiresPasswordSetup(true);
         String randomPassword = UUID.randomUUID().toString();
         user.setPassword(passwordEncoder.encode(randomPassword));
 
-        String token = UUID.randomUUID().toString();
-        VerificationToken vt = new VerificationToken(token, user, LocalDateTime.now(ZoneId.systemDefault()).plusHours(48));
-        verificationTokenRepository.save(vt);
-
         User savedUser = userRepository.save(user);
+        String token = null;
+        if (email != null) {
+            token = UUID.randomUUID().toString();
+            verificationTokenRepository.save(new VerificationToken(
+                    token, savedUser, LocalDateTime.now(ZoneId.systemDefault()).plusHours(48)));
+        }
         return new UserCreationResult(savedUser, true, token);
     }
 

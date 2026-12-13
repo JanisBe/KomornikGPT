@@ -1,17 +1,25 @@
 package com.janis.komornikgpt.android
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -24,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -31,7 +41,9 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.format.DateTimeParseException
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 internal data class ExpenseDraft(
     val description: String,
@@ -60,7 +72,9 @@ internal fun ExpenseForm(
         .filter { it.isNotBlank() }.distinct()
     var description by rememberSaveable { mutableStateOf(expense?.description.orEmpty()) }
     var amountText by rememberSaveable { mutableStateOf(expense?.amount?.toPlainString().orEmpty()) }
-    var dateText by rememberSaveable { mutableStateOf((expense?.date?.toLocalDate() ?: LocalDate.now()).toString()) }
+    var dateEpochDay by rememberSaveable {
+        mutableStateOf((expense?.date?.toLocalDate() ?: LocalDate.now()).toEpochDay())
+    }
     var currency by rememberSaveable {
         mutableStateOf(
             expense?.currency ?: group.currency.ifBlank { currencyOptions.firstOrNull().orEmpty() })
@@ -72,18 +86,16 @@ internal fun ExpenseForm(
         mutableStateOf(ArrayList(members.map { savedAmounts[it.id]?.toPlainString() ?: "0" }))
     }
     var splitMember by rememberSaveable { mutableStateOf(members.firstOrNull()?.id) }
+    var showSplitOptions by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val amount = amountText.money()
     val shares = splitAmounts.map { if (it.isBlank()) BigDecimal.ZERO else it.money() }
     val sum = shares.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
-    val date = try {
-        LocalDate.parse(dateText)
-    } catch (_: DateTimeParseException) {
-        null
-    }
+    val date = LocalDate.ofEpochDay(dateEpochDay)
     val selectedPayer = members.firstOrNull { it.id == payerId }
-    val valid = description.isNotBlank() && currency.isNotBlank() && date != null &&
+    val valid = description.isNotBlank() && currency.isNotBlank() &&
             selectedPayer != null && amount != null && amount.signum() > 0 &&
             shares.none { it == null } && sum.compareTo(amount) == 0
 
@@ -91,88 +103,149 @@ internal fun ExpenseForm(
         modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = onBack, enabled = !state.busy) { Text("Wróć do grupy") }
-        Text(if (expense == null) "Nowy wydatek" else "Edytuj wydatek", style = MaterialTheme.typography.headlineMedium)
+        ScreenToolbar(
+            if (expense == null) "Nowy wydatek" else "Edytuj wydatek",
+            onBack = onBack,
+            backEnabled = !state.busy,
+        )
         RequestStatus(state)
-        OutlinedTextField(
-            description,
-            { description = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("Opis") },
-            enabled = !state.busy
-        )
-        OutlinedTextField(
-            amountText, { amountText = it }, Modifier.fillMaxWidth(),
-            label = { Text("Kwota") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            isError = amountText.isNotBlank() && (amount == null || amount.signum() <= 0), enabled = !state.busy,
-        )
-        OutlinedTextField(
-            dateText, { dateText = it }, Modifier.fillMaxWidth(),
-            label = { Text("Data (RRRR-MM-DD)") }, isError = date == null, enabled = !state.busy,
-        )
-        ChoiceMenu("Waluta", currency, currencyOptions.map { it to it }, !state.busy) { currency = it }
-        ChoiceMenu("Płatnik", selectedPayer?.name.orEmpty(), members.map { it.id to it.name }, !state.busy) {
-            payerId = it
-        }
-        ChoiceMenu(
-            "Kategoria",
-            expenseCategories[category] ?: category,
-            expenseCategories.toList(),
-            !state.busy
-        ) { category = it }
-        Text("Podział wydatku", style = MaterialTheme.typography.titleLarge)
-        TextButton(onClick = {
-            if (amount != null) splitAmounts =
-                ArrayList(distribute(amount, members.size).map(BigDecimal::toPlainString))
-        }, enabled = !state.busy && members.isNotEmpty() && amount != null) { Text("Podziel po równo") }
-        ChoiceMenu(
-            "Osoba do podziału", members.firstOrNull { it.id == splitMember }?.name.orEmpty(),
-            members.map { it.id to it.name }, !state.busy,
-        ) { splitMember = it }
-        TextButton(onClick = {
-            splitAmounts = ArrayList(members.map { if (it.id == splitMember) amount?.toPlainString() ?: "0" else "0" })
-        }, enabled = !state.busy && amount != null && splitMember != null) { Text("Przypisz całość tej osobie") }
-        val selectedIndex = members.indexOfFirst { it.id == splitMember }
-        val selectedShare = shares.getOrNull(selectedIndex)
-        TextButton(
-            onClick = {
-                if (amount != null && selectedShare != null) {
-                    val remaining = distribute(amount.subtract(selectedShare), members.size - 1).iterator()
-                    splitAmounts = ArrayList(members.indices.map { index ->
-                        if (index == selectedIndex) selectedShare.toPlainString() else remaining.next().toPlainString()
-                    })
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Szczegóły wydatku", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(
+                    description,
+                    { description = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Nazwa wydatku") },
+                    enabled = !state.busy,
+                    singleLine = true,
+                )
+                ExpenseSelector(
+                    "Kategoria", expenseCategories[category] ?: category, expenseCategories.toList(), !state.busy,
+                    grouped = true,
+                ) { category = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        amountText,
+                        { value ->
+                            amountText = value
+                            val enteredAmount = value.money()
+                            if (value.isBlank()) {
+                                splitAmounts = ArrayList(List(members.size) { "0" })
+                            } else if (enteredAmount != null && enteredAmount.signum() >= 0 && members.isNotEmpty()) {
+                                splitAmounts =
+                                    ArrayList(distribute(enteredAmount, members.size).map(BigDecimal::toPlainString))
+                            }
+                        },
+                        Modifier.weight(1.4f),
+                        label = { Text("Kwota") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = amountText.isNotBlank() && (amount == null || amount.signum() <= 0),
+                        enabled = !state.busy,
+                        singleLine = true,
+                    )
+                    ExpenseSelector(
+                        "Waluta",
+                        currency,
+                        currencyOptions.map { it to it },
+                        !state.busy,
+                        Modifier.weight(1f)
+                    ) {
+                        currency = it
+                    }
                 }
-            }, enabled = !state.busy && members.size > 1 && amount != null &&
-                    selectedShare != null && selectedShare <= amount
-        ) { Text("Zachowaj jej udział i rozdziel resztę") }
-        members.forEachIndexed { index, member ->
-            OutlinedTextField(
-                splitAmounts[index],
-                { value ->
-                    splitAmounts = ArrayList(splitAmounts).apply { set(index, value) }
-                },
-                Modifier.fillMaxWidth(), label = { Text(member.name) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = shares[index] == null, enabled = !state.busy,
-            )
+                ExpenseSelector(
+                    "Płatnik",
+                    selectedPayer?.name.orEmpty(),
+                    members.map { it.id to it.name },
+                    !state.busy
+                ) {
+                    payerId = it
+                }
+                OutlinedButton(
+                    onClick = {
+                        DatePickerDialog(context, { _, year, month, day ->
+                            dateEpochDay = LocalDate.of(year, month + 1, day).toEpochDay()
+                        }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+                    },
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Data: ${expenseDateFormat.format(date)}") }
+            }
         }
-        Text("Suma udziałów: ${sum.toPlainString().replace('.', ',')} $currency")
-        if (amount != null && sum.compareTo(amount) != 0) Text("Suma udziałów musi odpowiadać kwocie wydatku.")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(enabled = valid && !state.busy, onClick = {
-                if (amount != null && date != null && selectedPayer != null) {
-                    val time = expense?.date?.toLocalTime() ?: LocalTime.now().withNano(0)
-                    onSave(
-                        ExpenseDraft(
-                            description.trim(), amount, currency, date.atTime(time),
-                            selectedPayer.id, category, members.map { it.id }.zip(shares.filterNotNull()).toMap()
-                        )
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Podział wydatku", style = MaterialTheme.typography.titleLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        if (amount != null) splitAmounts =
+                            ArrayList(distribute(amount, members.size).map(BigDecimal::toPlainString))
+                    }, enabled = !state.busy && members.isNotEmpty() && amount != null) { Text("Podziel po równo") }
+                    TextButton(onClick = { showSplitOptions = !showSplitOptions }, enabled = members.isNotEmpty()) {
+                        Text(if (showSplitOptions) "Ukryj opcje" else "Opcje podziału")
+                    }
+                }
+                if (showSplitOptions) {
+                    ExpenseSelector(
+                        "Osoba do podziału", members.firstOrNull { it.id == splitMember }?.name.orEmpty(),
+                        members.map { it.id to it.name }, !state.busy,
+                    ) { splitMember = it }
+                    TextButton(
+                        onClick = {
+                            splitAmounts = ArrayList(members.map {
+                                if (it.id == splitMember) amount?.toPlainString() ?: "0" else "0"
+                            })
+                        },
+                        enabled = !state.busy && amount != null && splitMember != null
+                    ) { Text("Przypisz całość tej osobie") }
+                    val selectedIndex = members.indexOfFirst { it.id == splitMember }
+                    val selectedShare = shares.getOrNull(selectedIndex)
+                    TextButton(
+                        onClick = {
+                            if (amount != null && selectedShare != null) {
+                                val remaining = distribute(amount.subtract(selectedShare), members.size - 1).iterator()
+                                splitAmounts = ArrayList(members.indices.map { index ->
+                                    if (index == selectedIndex) selectedShare.toPlainString() else remaining.next()
+                                        .toPlainString()
+                                })
+                            }
+                        }, enabled = !state.busy && members.size > 1 && amount != null &&
+                                selectedShare != null && selectedShare <= amount
+                    ) { Text("Zachowaj jej udział i rozdziel resztę") }
+                }
+                members.forEachIndexed { index, member ->
+                    OutlinedTextField(
+                        splitAmounts[index],
+                        { value ->
+                            splitAmounts = ArrayList(splitAmounts).apply { set(index, value) }
+                        },
+                        Modifier.fillMaxWidth(), label = { Text(member.name) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = shares[index] == null, enabled = !state.busy, singleLine = true,
                     )
                 }
-            }) { Text("Zapisz") }
-            if (expense != null) {
-                OutlinedButton(onClick = { confirmDelete = true }, enabled = !state.busy) { Text("Usuń") }
+                Text("Suma udziałów: ${formatAmount(sum)} $currency", style = MaterialTheme.typography.titleMedium)
+                if (amount != null && sum.compareTo(amount) != 0) {
+                    Text("Suma udziałów musi odpowiadać kwocie wydatku.", color = MaterialTheme.colorScheme.error)
+                }
             }
+        }
+        Button(modifier = Modifier.fillMaxWidth(), enabled = valid && !state.busy, onClick = {
+            if (amount != null && selectedPayer != null) {
+                val time = expense?.date?.toLocalTime() ?: LocalTime.now().withNano(0)
+                onSave(
+                    ExpenseDraft(
+                        description.trim(), amount, currency, date.atTime(time),
+                        selectedPayer.id, category, members.map { it.id }.zip(shares.filterNotNull()).toMap()
+                    )
+                )
+            }
+        }) { Text("Zapisz wydatek") }
+        if (expense != null) {
+            TextButton(
+                onClick = { confirmDelete = true }, enabled = !state.busy,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) { Text("Usuń wydatek", color = MaterialTheme.colorScheme.error) }
         }
     }
     if (confirmDelete) {
@@ -183,6 +256,72 @@ internal fun ExpenseForm(
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Usuń") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } },
         )
+    }
+}
+
+private val expenseDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    .withLocale(Locale.forLanguageTag("pl-PL"))
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> ExpenseSelector(
+    label: String,
+    selection: String,
+    options: List<Pair<T, String>>,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    grouped: Boolean = false,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var activeGroup by remember { mutableStateOf<String?>(null) }
+    val groups = remember(options, grouped) {
+        if (grouped) options.groupBy { (_, name) -> name.substringBefore(" · ") } else emptyMap()
+    }
+    val canOpen = enabled && options.isNotEmpty()
+    ExposedDropdownMenuBox(
+        expanded = expanded && canOpen,
+        onExpandedChange = {
+            expanded = it && canOpen
+            activeGroup = null
+        },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value = selection,
+            onValueChange = {},
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, canOpen).fillMaxWidth(),
+            readOnly = true,
+            singleLine = true,
+            enabled = canOpen,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen) },
+        )
+        ExposedDropdownMenu(expanded = expanded && canOpen, onDismissRequest = { expanded = false }) {
+            if (grouped && activeGroup == null) {
+                groups.forEach { (group, entries) ->
+                    DropdownMenuItem(text = { Text(group) }, onClick = {
+                        if (entries.size == 1) {
+                            onSelect(entries.single().first)
+                            expanded = false
+                        } else {
+                            activeGroup = group
+                        }
+                    })
+                }
+            } else {
+                if (grouped) {
+                    DropdownMenuItem(text = { Text("Wróć do kategorii") }, onClick = { activeGroup = null })
+                }
+                val entries = if (grouped) groups[activeGroup].orEmpty() else options
+                entries.forEach { (value, name) ->
+                    DropdownMenuItem(
+                        text = { Text(if (grouped) name.substringAfter(" · ") else name) },
+                        onClick = { onSelect(value); expanded = false },
+                    )
+                }
+            }
+        }
     }
 }
 

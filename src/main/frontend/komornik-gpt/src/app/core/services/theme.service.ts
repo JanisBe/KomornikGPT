@@ -1,30 +1,51 @@
-import {inject, Injectable, Renderer2, RendererFactory2} from '@angular/core';
+import {DOCUMENT} from '@angular/common';
+import {DestroyRef, inject, Injectable, signal} from '@angular/core';
+
+type Theme = 'light-theme' | 'dark-theme';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ThemeService {
-  private readonly renderer: Renderer2;
-  private colorTheme: string;
+  private readonly document = inject(DOCUMENT);
+  private readonly theme = signal<Theme>('light-theme');
+  private readonly systemTheme = this.document.defaultView?.matchMedia('(prefers-color-scheme: dark)');
+  private preference?: Theme;
 
   constructor() {
-    const rendererFactory = inject(RendererFactory2);
-    this.renderer = rendererFactory.createRenderer(null, null);
-    this.colorTheme = localStorage.getItem('user-theme') || 'light-theme';
+    try {
+      const saved = this.document.defaultView?.localStorage.getItem('user-theme');
+      if (saved === 'light-theme' || saved === 'dark-theme') {
+        this.preference = saved;
+      }
+    } catch {
+      // Storage can be blocked by browser settings.
+    }
+
+    const applyPreference = () => this.applyTheme(
+      this.preference ?? (this.systemTheme?.matches ? 'dark-theme' : 'light-theme')
+    );
+    applyPreference();
+    this.systemTheme?.addEventListener('change', applyPreference);
+    inject(DestroyRef).onDestroy(() => this.systemTheme?.removeEventListener('change', applyPreference));
   }
 
-  initTheme() {
-    this.renderer.addClass(document.body, this.colorTheme);
+  readonly isDarkMode = () => this.theme() === 'dark-theme';
+
+  updateTheme(theme: Theme): void {
+    this.preference = theme;
+    this.applyTheme(theme);
+    try {
+      this.document.defaultView?.localStorage.setItem('user-theme', theme);
+    } catch {
+      // The choice remains active for the current session.
+    }
   }
 
-  updateTheme(theme: 'light-theme' | 'dark-theme') {
-    this.renderer.removeClass(document.body, this.colorTheme);
-    this.renderer.addClass(document.body, theme);
-    this.colorTheme = theme;
-    localStorage.setItem('user-theme', theme);
-  }
-
-  isDarkMode() {
-    return this.colorTheme === 'dark-theme';
+  private applyTheme(theme: Theme): void {
+    this.theme.set(theme);
+    this.document.documentElement.dataset['theme'] = theme;
+    this.document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark-theme' ? '#303030' : '#3f51b5');
   }
 }

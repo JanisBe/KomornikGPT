@@ -25,6 +25,20 @@ class MobileSignInServiceTest {
     }
 
     @Test
+    void googleNonceIsSingleUseAndCannotBeRedeemedAsBrowserCode() {
+        MobileSignInService signIn = new MobileSignInService();
+        String nonce = signIn.issueGoogleNonce(CHALLENGE);
+        String code = signIn.issue(19L, CHALLENGE);
+
+        assertThrows(ResponseStatusException.class, () -> signIn.redeem(nonce, VERIFIER));
+        assertThrows(ResponseStatusException.class, () -> signIn.redeemGoogleNonce(code, VERIFIER));
+        assertThrows(ResponseStatusException.class, () -> signIn.redeemGoogleNonce(nonce, "X".repeat(43)));
+        signIn.redeemGoogleNonce(nonce, VERIFIER);
+        assertThrows(ResponseStatusException.class, () -> signIn.redeemGoogleNonce(nonce, VERIFIER));
+        assertEquals(19L, signIn.redeem(code, VERIFIER));
+    }
+
+    @Test
     void rejectsMalformedChallenge() {
         MobileSignInService signIn = new MobileSignInService();
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,

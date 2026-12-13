@@ -15,10 +15,10 @@ public class UserDto {
         UserDto dto = new UserDto();
         dto.setId(user.getId());
         dto.setUsername(user.getUsername());
-        dto.setEmail(user.getEmail());
+        dto.setEmail(user.getEmail() == null ? "" : user.getEmail());
         dto.setName(user.getName());
         dto.setSurname(user.getSurname());
         dto.setRole(user.getRole());
         return dto;
     }
-} 
+}

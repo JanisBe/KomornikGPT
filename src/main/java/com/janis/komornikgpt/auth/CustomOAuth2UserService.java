@@ -4,6 +4,7 @@ import com.janis.komornikgpt.user.Role;
 import com.janis.komornikgpt.user.User;
 import com.janis.komornikgpt.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
@@ -89,7 +90,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
                 oauth2User.getAuthorities(),
                 attributes,
                 NAME_ATTRIBUTE);
-        processOAuth2User(attributes);
+        findOrCreateUser(primaryEmailAddress, firstName, lastName);
         return oAuth2User;
     }
 
@@ -105,19 +106,16 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         return emailFetcher.fetchPrimaryEmailAddress(token);
     }
 
-    private void processOAuth2User(Map<String, Object> attributes) {
-        String email = (String) attributes.get(EMAIL_KEY);
+    User findOrCreateUser(String email, String firstName, String lastName) {
         Optional<User> userOptional = userRepository.findByEmail(email);
         if (userOptional.isPresent()) {
             log.info("OAuth2 user with email [{}] already exists in the database. Logging in.", email);
-            return;
+            return userOptional.get();
         }
         log.info("OAuth2 user with email [{}] not found. Creating a new local user account.", email);
         User user = new User();
-        if (attributes.containsKey(NAME_ATTRIBUTE)) {
-            user.setName((String) attributes.get(NAME_ATTRIBUTE));
-        }
-        user.setSurname((String) attributes.get(SURNAME_ATTRIBUTE));
+        user.setName(firstName);
+        user.setSurname(lastName);
         user.setEmail(email);
 
         user.setUsername(generateUsername(email));
@@ -125,7 +123,11 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         user.setEnabled(true);
         user.setRequiresPasswordSetup(true);
         user.setRole(Role.USER);
-        userRepository.save(user);
+        try {
+            return userRepository.save(user);
+        } catch (DataIntegrityViolationException exception) {
+            return userRepository.findByEmail(email).orElseThrow(() -> exception);
+        }
     }
 
     private String generateUsername(String email) {

@@ -13,7 +13,7 @@ import {WebAuthnService} from '../../core/services/webauthn.service';
   imports: [MatButtonModule],
   template: `
     <main>
-      <h1>KomornikGPT na Androida</h1>
+      <h1>Komornik (mobilny)</h1>
       @if (error()) {
         <p role="alert">{{ error() }}</p>
       }

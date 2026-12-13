@@ -16,7 +16,7 @@ import {CreateGroupDialogComponent} from './create-group-dialog/create-group-dia
 import {AuthService} from '../../core/services/auth.service';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {User} from '../../core/models/user.model';
-import {catchError, filter, of, switchMap} from 'rxjs';
+import {catchError, EMPTY, filter, startWith, Subject, switchMap} from 'rxjs';
 import {AddExpenseDialogComponent} from '../expenses/add-expense-dialog/add-expense-dialog.component';
 import {ExpenseService} from '../../core/services/expense.service';
 import {HttpErrorResponse} from '@angular/common/http';
@@ -61,10 +61,15 @@ import {NotificationService} from '../../core/services/notification.service';
         </div>
       </div>
       <div class="groups-grid">
-        @if (isLoading()) {
+        @if (loadError()) {
+          <div class="empty-state">
+            <p role="alert">Nie udało się załadować grup.</p>
+            <button mat-stroked-button (click)="retryLoad()">Spróbuj ponownie</button>
+          </div>
+        } @else if (isLoading()) {
           <div class="loading-state">
             <mat-spinner diameter="50" class="mx-auto"></mat-spinner>
-            <p class="mt-3">Ładowanie grup...</p>
+            <p class="mt-3" role="status">Ładowanie grup...</p>
           </div>
         } @else {
           @for (group of groups(); track group.id) {
@@ -276,7 +281,9 @@ import {NotificationService} from '../../core/services/notification.service';
 export class GroupsComponent implements OnInit {
   groups = signal<Group[]>([]);
   currentUser: User | null = null;
-  isLoading = signal(true);
+  readonly isLoading = signal(true);
+  readonly loadError = signal(false);
+  private readonly reloadGroups = new Subject<void>();
   windowOrigin: string = window.location.origin;
 
   private readonly groupService = inject(GroupService);
@@ -297,26 +304,30 @@ export class GroupsComponent implements OnInit {
       filter(user => !!user),
       switchMap(user => {
         this.currentUser = user;
-        this.isLoading.set(true);
-        return this.groupService.getMyGroups().pipe(
-          catchError(error => {
-            console.error('GroupsComponent: Error fetching groups', error);
-            this.notificationService.showError('Błąd podczas ładowania grup');
-            return of([]);
+        return this.reloadGroups.pipe(
+          startWith(undefined),
+          switchMap(() => {
+            this.isLoading.set(true);
+            this.loadError.set(false);
+            return this.groupService.getMyGroups().pipe(
+              catchError(() => {
+                this.loadError.set(true);
+                this.isLoading.set(false);
+                return EMPTY;
+              })
+            );
           })
         );
       }),
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: (groups) => {
-        this.groups.set(groups);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('GroupsComponent: Global error in subscription', error);
-        this.isLoading.set(false);
-      }
+    ).subscribe(groups => {
+      this.groups.set(groups);
+      this.isLoading.set(false);
     });
+  }
+
+  retryLoad(): void {
+    this.reloadGroups.next();
   }
 
   openCreateGroupDialog(): void {

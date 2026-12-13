@@ -8,6 +8,19 @@
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link href="manifest.webmanifest" rel="manifest">
   <meta content="#3f51b5" name="theme-color">
+  <script>
+    // Apply the saved or system theme before the first paint.
+    let savedTheme;
+    try {
+      savedTheme = localStorage.getItem('user-theme');
+    } catch {
+      // The system preference is available even when storage is disabled.
+    }
+    const darkTheme = savedTheme === 'dark-theme' ||
+      (savedTheme !== 'light-theme' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = darkTheme ? 'dark-theme' : 'light-theme';
+    document.querySelector('meta[name="theme-color"]').content = darkTheme ? '#303030' : '#3f51b5';
+  </script>
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&amp;display=swap" rel="stylesheet">
 </head>

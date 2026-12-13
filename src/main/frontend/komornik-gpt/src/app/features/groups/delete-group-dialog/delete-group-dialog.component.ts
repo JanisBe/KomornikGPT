@@ -62,7 +62,7 @@ import {finalize} from "rxjs";
     }
 
     .text-danger {
-      color: #f44336;
+      color: var(--mat-sys-error);
     }
   `]
 })

@@ -1,5 +1,5 @@
-import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
+import {ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {CommonModule} from '@angular/common';
 import {MatTableModule} from '@angular/material/table';
 import {MatButtonModule, MatIconButton} from '@angular/material/button';
@@ -16,7 +16,7 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {MatDividerModule} from '@angular/material/divider';
 import {BreakpointObserver, Breakpoints} from '@angular/cdk/layout';
-import {map} from 'rxjs/operators';
+import {map, Subscription} from 'rxjs';
 import * as XLSX from 'xlsx';
 import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
 
@@ -86,7 +86,7 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
     }
 
     .group-link:hover {
-      color: #1976d2;
+      color: var(--mat-sys-primary);
     }
 
     .expense-table {
@@ -177,6 +177,10 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
     }`],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (loadError()) {
+      <p role="alert">Nie udało się załadować wydatków.</p>
+      <button mat-stroked-button (click)="loadExpenses()">Spróbuj ponownie</button>
+    }
     @if (expensesByGroupKeys().length > 0) {
       <div class="export-header">
         <h1>Moje wydatki</h1>
@@ -257,8 +261,10 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
 
         <mat-divider class="expense-group-divider"/>
       }
-    } @else {
-      <p>{{ msg }}</p>
+    } @else if (isLoading()) {
+      <p role="status">Ładowanie wydatków…</p>
+    } @else if (!loadError()) {
+      <p>Nie masz jeszcze żadnych wydatków.</p>
     }
   `
 })
@@ -267,7 +273,10 @@ export class MyExpensesComponent implements OnInit {
   expensesByGroup = signal<Map<Group, Expense[]>>(new Map());
   expensesByGroupKeys = signal<Group[]>([]);
   columns = ['description', 'category', 'amount', 'date', 'actions'];
-  msg = 'Ładowanie wydatków...';
+  readonly isLoading = signal(true);
+  readonly loadError = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
+  private pendingLoad?: Subscription;
   private readonly expenseService = inject(ExpenseService);
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
@@ -280,12 +289,7 @@ export class MyExpensesComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.currentUserId = this.authService.getLoggedUser()?.id ?? 0;
-    if (this.currentUserId) {
-      this.loadExpenses();
-    } else {
-      console.warn("ngOnInit: No current user ID found.");
-    }
+    this.loadExpenses();
   }
 
   deleteExpense(expense: Expense) {
@@ -407,40 +411,37 @@ export class MyExpensesComponent implements OnInit {
     }
   }
 
-  private loadExpenses() {
-    this.expenseService.getExpenseForUser(this.currentUserId).subscribe({
-      next: (groupExpensesList: GroupExpenses[]) => {
+  loadExpenses(): void {
+    this.pendingLoad?.unsubscribe();
+    this.currentUserId = this.authService.getLoggedUser()?.id ?? 0;
+    this.loadError.set(!this.currentUserId);
+    this.isLoading.set(Boolean(this.currentUserId));
+    if (!this.currentUserId) {
+      return;
+    }
 
-        const newMap = new Map<Group, Expense[]>();
-        const groupKeys: Group[] = [];
-
-        if (groupExpensesList && groupExpensesList.length > 0) {
-          groupExpensesList.forEach(item => {
-            const group = item.group;
-            const expenses = item.expenses;
-
-            if (group && expenses) {
-              const processedExpenses = this.expenseService.normalizeExpenseCategories(expenses).map(expense => ({
-                ...expense,
-                date: new Date(expense.date)
-              }));
-
-              newMap.set(group, processedExpenses);
-              groupKeys.push(group);
-            } else {
-              this.msg = 'Nie ma żadnych wydatków 😥';
-            }
-          });
-        } else {
-          this.msg = 'Nie ma żadnych wydatków 😥';
+    this.pendingLoad = this.expenseService.getExpenseForUser(this.currentUserId).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: (result: GroupExpenses[]) => {
+        const expensesByGroup = new Map<Group, Expense[]>();
+        for (const {group, expenses} of result ?? []) {
+          if (group && expenses?.length) {
+            const normalizedExpenses = this.expenseService.normalizeExpenseCategories(expenses).map(expense => ({
+              ...expense,
+              date: new Date(expense.date)
+            }));
+            expensesByGroup.set(group, normalizedExpenses);
+          }
         }
-
-        this.expensesByGroup.set(newMap);
-        this.expensesByGroupKeys.set(groupKeys);
+        this.expensesByGroup.set(expensesByGroup);
+        this.expensesByGroupKeys.set([...expensesByGroup.keys()]);
+        this.isLoading.set(false);
       },
-      error: (error: any) => { // <--- 'error' property
-        console.error("Error fetching expenses:", error);
-      },
+      error: () => {
+        this.loadError.set(true);
+        this.isLoading.set(false);
+      }
     });
   }
 

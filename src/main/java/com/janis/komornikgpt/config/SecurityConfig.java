@@ -67,6 +67,8 @@ public class SecurityConfig {
     public static final String[] PUBLIC_API_POST = {
             "/api/auth/login",
             "/api/auth/mobile/exchange",
+            "/api/auth/mobile/google/challenge",
+            "/api/auth/mobile/google",
             "/api/auth/refresh",
             "/api/auth/logout",
             "/api/users/register",

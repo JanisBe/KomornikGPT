@@ -43,10 +43,10 @@ internal fun MyExpensesScreen(
     val groups = state.myExpenses.orEmpty()
     LazyColumn(modifier, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            TextButton(onClick = onBack, enabled = !state.busy) { Text("Wróć do grup") }
-            Text("Moje wydatki", style = MaterialTheme.typography.headlineMedium)
+            ScreenToolbar("Moje wydatki", onBack = onBack, backEnabled = !state.busy) {
+                ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
+            }
             RequestStatus(state)
-            TextButton(onClick = onReload, enabled = !state.busy) { Text("Odśwież") }
             if (groups.any { it.expenses.isNotEmpty() }) ExportButton(groups, !state.busy)
             if (state.myExpenses?.isEmpty() == true) Text("Nie opłacono jeszcze żadnych wydatków.")
         }
@@ -102,6 +102,7 @@ internal fun ProfileScreen(
     onAddPasskey: () -> Unit,
     theme: ThemeMode,
     onTheme: (ThemeMode) -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier,
 ) {
     var deleteId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -109,10 +110,10 @@ internal fun ProfileScreen(
         modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(onClick = onBack, enabled = !state.busy) { Text("Wróć do grup") }
-        Text("Profil", style = MaterialTheme.typography.headlineMedium)
+        ScreenToolbar("Profil", onBack = onBack, backEnabled = !state.busy) {
+            ToolbarAction(R.drawable.ic_refresh, "Odśwież profil", onReload, !state.busy)
+        }
         RequestStatus(state)
-        TextButton(onClick = onReload, enabled = !state.busy) { Text("Pobierz ponownie") }
         ChoiceMenu("Motyw", theme.label, ThemeMode.entries.map { it to it.label }, true, onTheme)
         state.profile?.let { ProfileFields(it, state.busy, state.notice, onSave, onSetInitialPassword) }
         Text("Klucze dostępu", style = MaterialTheme.typography.titleLarge)
@@ -124,6 +125,7 @@ internal fun ProfileScreen(
             Text(passkey.label)
             TextButton(onClick = { deleteId = passkey.id }, enabled = !state.busy) { Text("Usuń klucz") }
         }
+        TextButton(onClick = onLogout, enabled = !state.busy) { Text("Wyloguj się") }
     }
     deleteId?.let { id ->
         AlertDialog(

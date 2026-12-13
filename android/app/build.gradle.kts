@@ -61,6 +61,9 @@ android {
 
 dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     implementation("androidx.compose.material3:material3-android:1.4.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-android:2.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose-android:2.11.0")

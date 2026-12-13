@@ -1,8 +1,9 @@
-# KomornikGPT na Androida
+# Komornik na Androida
 
 Projekt Kotlin i Jetpack Compose. APK obsługuje grupy i zaproszenia, wydatki z podziałem kwot, rozliczenia
 wielowalutowe, własne wydatki, eksport XLSX oraz profil. Logowanie hasłem i odzyskiwanie konta korzystają z API Spring
-Boot. Google, GitHub, Facebook i klucze dostępu korzystają z przeglądarki systemowej. Zobacz [plan migracji](PLAN.md).
+Boot. Google korzysta z Android Credential Manager. GitHub, Facebook i klucze dostępu korzystają z przeglądarki
+systemowej. Zobacz [plan migracji](PLAN.md).
 
 ## Budowanie
 
@@ -30,7 +31,22 @@ Adres jest ustawiany podczas budowania. Wariant release korzysta z produkcyjnego
 sesji jest szyfrowany kluczem z Android Keystore. W wariancie z lokalnym serwerem HTTP sesja pozostaje w pamięci
 procesu.
 
-## Wdrożenie logowania i linków
+## Logowanie przez Google
+
+Przycisk Google otwiera systemowy wybór konta przez Android Credential Manager. Spring Boot wydaje jednorazowe wyzwanie,
+weryfikuje podpis i odbiorcę tokenu Google, a następnie zakłada sesję aplikacji. Natywne logowanie obsługuje
+zweryfikowane adresy Gmail i Google Workspace, które można bezpiecznie dopasować do istniejących kont po e-mailu.
+
+1. W projekcie Google Cloud zarejestruj klienta OAuth typu **Android** dla każdej dystrybuowanej kombinacji
+   identyfikatora pakietu i odcisku **SHA-1** certyfikatu podpisującego. Pakiet release to
+   `com.janis.komornikgpt.android`, a debug to
+   `com.janis.komornikgpt.android.debug`. Dla Google Play użyj certyfikatu **App signing**.
+2. W tym samym projekcie użyj klienta OAuth typu **Web application**, który jest skonfigurowany w Spring Boot przez
+   `GOOGLE_CLIENT_ID`. Backend przekazuje publiczny identyfikator klienta APK podczas rozpoczynania logowania.
+3. Wdróż backend przed publikacją nowej wersji APK. Sprawdź logowanie na urządzeniu z usługami Google Play, używając
+   podpisanego wariantu aplikacji i serwera HTTPS.
+
+## Wdrożenie logowania przeglądarkowego i linków
 
 1. Wdróż bieżącą wersję Spring Boot razem z Angular SPA na tym samym originie co API. Zawiera ona stronę `/mobile-auth`
    i obsługę jednorazowego kodu sesji. Kod ważny przez dwie minuty przechowuje bieżąca instancja Spring Boot.
@@ -40,7 +56,7 @@ procesu.
    wariantu można podać kilka odcisków oddzielonych przecinkiem.
 3. Sprawdź `https://komornik.uno/.well-known/assetlinks.json`, a na urządzeniu otwieranie linków do grup, linków e-mail
    i powrót z logowania.
-4. Kończąc testy logowania, sprawdź każde skonfigurowane konto OAuth oraz rejestrację i logowanie kluczem w przeglądarce
+4. Kończąc testy logowania, sprawdź GitHub, Facebook oraz rejestrację i logowanie kluczem w przeglądarce
    Androida. Przy dodawaniu klucza przeglądarka potrzebuje aktywnej sesji tego samego konta co APK.
 
 ## Podpis pakietu release

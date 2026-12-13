@@ -179,15 +179,15 @@ import {NotificationService} from '../../../core/services/notification.service';
       padding: 12px;
       text-align: left;
       font-weight: 500;
-      color: rgba(0, 0, 0, 0.87);
-      border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+      color: var(--mat-sys-on-surface);
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
       white-space: nowrap;
     }
 
     td {
       padding: 12px;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.12);
-      color: rgba(0, 0, 0, 0.87);
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+      color: var(--mat-sys-on-surface);
     }
 
     .date-group {
@@ -195,7 +195,7 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     .date-header {
-      background: #f5f5f5;
+      background: var(--mat-sys-surface-container-high);
       padding: 12px 16px;
       font-size: 16px;
       font-weight: 500;
@@ -216,11 +216,11 @@ import {NotificationService} from '../../../core/services/notification.service';
       align-items: center;
       gap: 4px;
       font-size: 0.9em;
-      color: rgba(0, 0, 0, 0.7);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .split-item.paid {
-      color: #4caf50;
+      color: var(--app-success);
     }
 
     .paid-icon {
@@ -248,7 +248,7 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     tr:hover {
-      background: rgba(0, 0, 0, 0.04);
+      background: var(--mat-sys-surface-container);
     }
 
     .actions {

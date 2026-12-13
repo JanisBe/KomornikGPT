@@ -7,9 +7,13 @@ import android.os.SystemClock
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.exceptions.ClearCredentialException
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -52,6 +56,8 @@ internal data class ScreenState(
     val error: String? = null,
 )
 
+private const val HTTPS_ = "https://"
+
 internal class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("komornik_preferences", Context.MODE_PRIVATE)
     private val currentTheme = MutableStateFlow(
@@ -60,7 +66,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     val theme = currentTheme.asStateFlow()
     private val api = KomornikApi(
         BuildConfig.BACKEND_URL,
-        if (BuildConfig.BACKEND_URL.startsWith("https://")) SessionStorage(
+        if (BuildConfig.BACKEND_URL.startsWith(HTTPS_)) SessionStorage(
             application,
             BuildConfig.BACKEND_URL
         ) else null,
@@ -80,6 +86,22 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
 
     fun login(email: String, password: String) = runRequest(login = true) {
         signedIn(api.login(email.trim(), password))
+    }
+
+    fun googleSignIn(scope: CoroutineScope, selectCredential: suspend (GoogleChallenge) -> String?) =
+        runRequest(login = true, scope = scope) {
+            if (!BuildConfig.BACKEND_URL.startsWith(HTTPS_)) return@runRequest
+            val verifier = randomSignInValue()
+            val challenge = api.beginGoogleSignIn(signInChallenge(verifier))
+            val token = selectCredential(challenge) ?: return@runRequest
+            signedIn(api.googleSignIn(token, verifier))
+        }
+
+    fun showGoogleSignInError() {
+        showError(
+            null,
+            "Nie udało się zalogować przez Google. Sprawdź konto Google na urządzeniu lub wybierz inną metodę."
+        )
     }
 
     private suspend fun signedIn(id: Long) {
@@ -138,24 +160,26 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
 
     fun beginBrowserSignIn(mode: String): Uri? {
         val current = mutableState.value
-        if (current.busy || !BuildConfig.BACKEND_URL.startsWith("https://")) return null
+        if (current.busy || !BuildConfig.BACKEND_URL.startsWith(HTTPS_)) return null
         if (mode == "enroll" && current.userId == null) return null
-        val random = SecureRandom()
-        fun encode(bytes: ByteArray) =
-            Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE)
-
-        fun nonce() = encode(ByteArray(32).also(random::nextBytes))
-        val verifier = nonce()
-        val state = nonce()
-        val hash = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
+        val verifier = randomSignInValue()
+        val state = randomSignInValue()
         browserRequest = BrowserRequest(state, verifier, SystemClock.elapsedRealtime() + 300_000, mode == "enroll")
         val url = Uri.parse(BuildConfig.BACKEND_URL).buildUpon()
             .appendPath("mobile-auth").appendQueryParameter("mode", mode)
-            .appendQueryParameter("state", state).appendQueryParameter("challenge", encode(hash))
+            .appendQueryParameter("state", state).appendQueryParameter("challenge", signInChallenge(verifier))
             .appendQueryParameter("package", BuildConfig.APPLICATION_ID)
         if (mode == "enroll") url.appendQueryParameter("userId", current.userId.toString())
         return url.build()
     }
+
+    private fun randomSignInValue(): String = encodeSignInValue(ByteArray(32).also(SecureRandom()::nextBytes))
+
+    private fun signInChallenge(verifier: String): String =
+        encodeSignInValue(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+
+    private fun encodeSignInValue(bytes: ByteArray): String =
+        Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE)
 
     private fun completeBrowserSignIn(link: AppLink.MobileSignIn) {
         val pending = browserRequest ?: return
@@ -341,6 +365,24 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         mutableState.value = current.copy(expenseFormOpen = true, editedExpense = expense, error = null)
     }
 
+    fun startExpenseInGroup(group: Group) = runRequest {
+        val details = api.group(group.id)
+        val expenses = api.expenses(group.id)
+        mutableState.value = mutableState.value.copy(
+            selectedGroup = details, expenses = expenses, accountPage = null,
+            settlementOpen = false, settlements = null, expenseFormOpen = true, editedExpense = null,
+        )
+    }
+
+    fun showGroups() {
+        val current = mutableState.value
+        if (current.busy) return
+        mutableState.value = current.copy(
+            accountPage = null, selectedGroup = null, expenses = null,
+            settlementOpen = false, settlements = null, error = null, notice = null,
+        )
+    }
+
     fun closeExpenseForm() {
         val current = mutableState.value
         if (current.busy) return
@@ -423,6 +465,11 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
 
     fun logout() = runRequest {
         api.logout()
+        try {
+            CredentialManager.create(getApplication<Application>()).clearCredentialState(ClearCredentialStateRequest())
+        } catch (_: ClearCredentialException) {
+            // The Komornik session has already been closed.
+        }
         mutableState.value = ScreenState()
     }
 
@@ -430,11 +477,11 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         mutableState.value = mutableState.value.copy(groups = api.groups())
     }
 
-    private fun runRequest(login: Boolean = false, action: suspend () -> Unit) {
+    private fun runRequest(login: Boolean = false, scope: CoroutineScope = viewModelScope, action: suspend () -> Unit) {
         if (mutableState.value.busy) return
         val groupId = mutableState.value.selectedGroup?.id
         mutableState.value = mutableState.value.copy(busy = true, error = null, notice = null)
-        viewModelScope.launch {
+        scope.launch {
             try {
                 action()
             } catch (error: HttpError) {

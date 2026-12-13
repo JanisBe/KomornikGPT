@@ -124,7 +124,7 @@ import {PasswordService} from '../../core/services/password.service';
     }
 
     .error-message {
-      color: #f44336;
+      color: var(--mat-sys-error);
       text-align: center;
       margin-bottom: 1rem;
     }

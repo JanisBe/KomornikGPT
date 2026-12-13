@@ -110,13 +110,13 @@ import {PasswordService} from '../../core/services/password.service';
     }
 
     .error-message {
-      color: #f44336;
+      color: var(--mat-sys-error);
       margin-bottom: 16px;
     }
 
     .instruction {
       margin-bottom: 24px;
-      color: rgba(0, 0, 0, 0.6);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .success-message {

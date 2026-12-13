@@ -79,13 +79,13 @@ import {NotificationService} from '../../../core/services/notification.service';
       font-size: 0.95rem;
       line-height: 1.5;
       text-align: center;
-      color: rgba(0, 0, 0, 0.87);
+      color: var(--mat-sys-on-surface);
     }
 
     .dialog-hint {
       margin-top: 8px;
       font-size: 0.85rem;
-      color: rgba(0, 0, 0, 0.6);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .dialog-actions {

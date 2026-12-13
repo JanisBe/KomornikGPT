@@ -265,7 +265,7 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
     .passkey-description {
       margin-bottom: 16px;
       font-size: 0.9rem;
-      color: rgba(0, 0, 0, 0.7);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .passkey-add-action {
@@ -278,7 +278,7 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
       gap: 8px;
       padding: 8px 12px;
       margin-bottom: 16px;
-      background: rgba(0, 0, 0, 0.05);
+      background: var(--mat-sys-surface-container);
       border-radius: 4px;
       font-size: 0.85rem;
     }
@@ -291,12 +291,12 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
 
     .device-meta {
       font-size: 0.8rem;
-      color: rgba(0, 0, 0, 0.54);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .no-devices-text {
       font-size: 0.85rem;
-      color: rgba(0, 0, 0, 0.54);
+      color: var(--mat-sys-on-surface-variant);
     }
 
     mat-card-header {
@@ -317,7 +317,7 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
     }
 
     .group-item:hover {
-      background-color: rgba(0, 0, 0, 0.04);
+      background-color: var(--mat-sys-surface-container);
     }
 
     .group-link {
@@ -329,7 +329,7 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
     }
 
     .group-link:hover {
-      color: #1976d2;
+      color: var(--mat-sys-primary);
     }
   `]
 })

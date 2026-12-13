@@ -48,7 +48,7 @@ import {GroupFormComponent} from '../group-form/group-form.component';
       display: flex;
       justify-content: space-between;
       padding: 16px 24px;
-      border-top: 1px solid rgba(0, 0, 0, 0.12);
+      border-top: 1px solid var(--mat-sys-outline-variant);
     }
 
     mat-dialog-actions button {

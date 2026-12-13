@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KomornikGPT"
+rootProject.name = "Komornik"
 include(":app")

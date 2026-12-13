@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  HostListener,
-  inject,
-  OnInit,
-  signal,
-  ViewChild
-} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, HostListener, inject, signal, ViewChild} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {RouterModule} from '@angular/router';
 import {AuthService} from '../core/services/auth.service';
@@ -64,7 +55,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
           </button>
         }
 
-        <button mat-icon-button (click)="toggleTheme()" aria-label="Przełącz motyw">
+        <button mat-icon-button (click)="toggleTheme()" aria-label="Ciemny motyw"
+                [attr.aria-pressed]="themeService.isDarkMode()">
           <mat-icon>{{ themeService.isDarkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
         </button>
       </div>
@@ -102,8 +94,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
               <mat-icon>cloud_download</mat-icon>
               Zainstaluj aplikację
             </button>
-          <button mat-list-item (click)="toggleTheme(); sidenav.close()" (keyup.enter)="toggleTheme(); sidenav.close()"
-                  aria-label="Przełącz motyw">
+          <button mat-list-item (click)="toggleTheme(); sidenav.close()"
+                  aria-label="Ciemny motyw" [attr.aria-pressed]="themeService.isDarkMode()">
             <mat-icon>{{ themeService.isDarkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
             {{ themeService.isDarkMode() ? 'Tryb jasny' : 'Tryb ciemny' }}
           </button>
@@ -186,7 +178,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
     }
   `]
 })
-export class LayoutComponent implements OnInit {
+export class LayoutComponent {
   protected readonly androidDownloadUrl = 'https://github.com/JanisBe/KomornikGPT/releases/latest/download/komornikgpt.apk';
   deferredPrompt: { prompt: () => void; userChoice: Promise<{ outcome: string }> } | null = null;
   showInstallButton = signal(false);
@@ -205,10 +197,6 @@ export class LayoutComponent implements OnInit {
     {initialValue: [] as Group[]}
   );
 
-  ngOnInit(): void {
-    this.themeService.initTheme();
-  }
-
   @HostListener('window:beforeinstallprompt', ['$event'])
   onbeforeinstallprompt(e: Event) {
     e.preventDefault();
@@ -216,10 +204,10 @@ export class LayoutComponent implements OnInit {
     this.showInstallButton.set(true);
   }
 
-  installPWA() {
+  async installPWA() {
     if (!this.deferredPrompt) return;
     this.deferredPrompt.prompt();
-    this.deferredPrompt.userChoice.then((choiceResult: { outcome: string }) => {
+    await this.deferredPrompt.userChoice.then((choiceResult: { outcome: string }) => {
       if (choiceResult.outcome === 'accepted') {
         console.log('User accepted the A2HS prompt');
       } else {

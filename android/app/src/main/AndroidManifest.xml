@@ -4,7 +4,7 @@
     <application
             android:allowBackup="false"
             android:icon="@mipmap/komornik_icon"
-            android:label="KomornikGPT"
+            android:label="@string/app_name"
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:usesCleartextTraffic="${allowCleartext}">
         <provider

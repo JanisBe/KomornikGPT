@@ -22,6 +22,7 @@ public class AuthRestController {
 
     private final AuthService authService;
     private final MobileSignInService mobileSignInService;
+    private final GoogleMobileSignInService googleMobileSignInService;
 
     @PostMapping("/login")
     @Operation(summary = "Zaloguj użytkownika", description = "Autoryzuje użytkownika i ustawia ciasteczka z JWT oraz Refresh Token.")
@@ -61,6 +62,27 @@ public class AuthRestController {
     }
 
     public record MobileExchange(String code, String verifier) {
+    }
+
+    @PostMapping("/mobile/google/challenge")
+    public ResponseEntity<GoogleChallengeResponse> beginGoogleSignIn(@RequestBody MobileChallenge request) {
+        var challenge = googleMobileSignInService.begin(request.challenge());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new GoogleChallengeResponse(challenge.clientId(), challenge.nonce()));
+    }
+
+    @PostMapping("/mobile/google")
+    public ResponseEntity<CurrentUserResponse> googleSignIn(
+            @RequestBody GoogleSignIn request, HttpServletResponse response) {
+        Long userId = googleMobileSignInService.authenticate(request.idToken(), request.verifier());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(authService.loginFromMobileCode(userId, response));
+    }
+
+    public record GoogleChallengeResponse(String clientId, String nonce) {
+    }
+
+    public record GoogleSignIn(String idToken, String verifier) {
     }
 
     @PostMapping("/refresh")

@@ -133,11 +133,8 @@ import {NotificationService} from '../../../core/services/notification.service';
 
               @if (!member.get('userId')?.value || member.get('userId')?.value?.toString().startsWith('temp_')) {
                 <mat-form-field appearance="outline" class="email-field">
-                  <mat-label>Email</mat-label>
-                  <input matInput formControlName="email" type="email" required>
-                  @if (member.get('email')?.errors?.['required']) {
-                    <mat-error>Email jest wymagany</mat-error>
-                  }
+                  <mat-label>E-mail (opcjonalnie)</mat-label>
+                  <input matInput formControlName="email" type="email">
                   @if (member.get('email')?.errors?.['email']) {
                     <mat-error>Dodaj poprawny adres email</mat-error>
                   }
@@ -364,7 +361,7 @@ export class GroupFormComponent implements OnInit {
   createMemberFormGroup(member?: User): FormGroup {
     return this.fb.group({
       userName: [member?.name || '', Validators.required],
-      email: [member?.email || '', [Validators.required, Validators.email]],
+      email: [member?.email || '', Validators.email],
       userId: [member?.id || '']
     });
   }
@@ -428,7 +425,7 @@ export class GroupFormComponent implements OnInit {
     }
   }
 
-  async onSubmit(): Promise<void> {
+  onSubmit(): void {
     if (this.groupForm.valid) {
       const formValue = this.groupForm.value;
 

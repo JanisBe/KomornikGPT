@@ -30,13 +30,13 @@ import {environment} from '../../../environments/environment';
   }
 
   th, td {
-    border: 1px solid #ccc;
+    border: 1px solid var(--mat-sys-outline-variant);
     padding: 8px;
     text-align: left;
   }
 
   th {
-    background: #f5f5f5;
+    background: var(--mat-sys-surface-container);
   }
   `
 })

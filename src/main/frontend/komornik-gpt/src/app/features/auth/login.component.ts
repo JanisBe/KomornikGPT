@@ -212,7 +212,7 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     }
 
     .error-message {
-      color: #f44336;
+      color: var(--mat-sys-error);
       font-size: 14px;
       margin: 8px 0;
       text-align: center;
@@ -375,7 +375,7 @@ export class LoginComponent implements OnInit {
       await this.webAuthnService.loginWithPasskey();
       this.isLoading.set(false);
       this.notificationService.showSuccess('Zalogowano pomyślnie!');
-      this.router.navigate(['/groups']);
+      await this.router.navigate(['/groups']);
     } catch (error: any) {
       this.isLoading.set(false);
       if (error?.name === 'NotAllowedError') {
@@ -387,7 +387,7 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  async loginWithGoogle(): Promise<void> {
+  loginWithGoogle(): void {
     try {
       this.isLoading.set(true);
       this.errorMessage = '';
@@ -398,7 +398,7 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  async loginWithFacebook(): Promise<void> {
+  loginWithFacebook(): void {
     try {
       this.isLoading.set(true);
       this.errorMessage = '';
@@ -409,7 +409,7 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  async loginWithGithub(): Promise<void> {
+  loginWithGithub(): void {
     try {
       this.isLoading.set(true);
       this.errorMessage = '';

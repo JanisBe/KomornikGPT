@@ -23,6 +23,7 @@ class MobileSignInService {
     private static final int CAPACITY = 1_000;
 
     private final Map<String, Grant> grants = new HashMap<>();
+    private final Map<String, Grant> googleGrants = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
 
     private static String challenge(String verifier) {
@@ -46,6 +47,14 @@ class MobileSignInService {
     }
 
     synchronized String issue(Long userId, String challenge) {
+        return issue(grants, userId, challenge);
+    }
+
+    synchronized String issueGoogleNonce(String challenge) {
+        return issue(googleGrants, null, challenge);
+    }
+
+    private String issue(Map<String, Grant> grants, Long userId, String challenge) {
         if (challenge == null || !CHALLENGE.matcher(challenge).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid mobile sign-in challenge");
         }
@@ -62,6 +71,14 @@ class MobileSignInService {
     }
 
     synchronized Long redeem(String code, String verifier) {
+        return redeem(grants, code, verifier).userId();
+    }
+
+    synchronized void redeemGoogleNonce(String nonce, String verifier) {
+        redeem(googleGrants, nonce, verifier);
+    }
+
+    private Grant redeem(Map<String, Grant> grants, String code, String verifier) {
         if (code == null || !CHALLENGE.matcher(code).matches() || verifier == null || !VERIFIER.matcher(verifier).matches()) {
             throw invalidCode();
         }
@@ -74,7 +91,7 @@ class MobileSignInService {
             throw invalidCode();
         }
         grants.remove(code);
-        return grant.userId();
+        return grant;
     }
 
     private record Grant(Long userId, String challenge, Instant expiresAt) {

@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -21,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 internal data class GroupDraft(
@@ -31,6 +36,7 @@ internal data class GroupDraft(
     val public: Boolean,
     val members: List<Member>,
     val invitations: List<Pair<String, String>>,
+    val sendInvitationEmail: Boolean,
 )
 
 private val allCurrencies =
@@ -62,6 +68,7 @@ internal fun GroupForm(
     var search by rememberSaveable { mutableStateOf("") }
     var inviteName by rememberSaveable { mutableStateOf("") }
     var inviteEmail by rememberSaveable { mutableStateOf("") }
+    var sendInvitationEmail by rememberSaveable { mutableStateOf(true) }
     var invitationFields by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val invitations = invitationFields.chunked(2).map { (invitee, email) -> invitee to email }
     val candidates = if (search.isBlank()) emptyList() else members.values.filter {
@@ -72,8 +79,7 @@ internal fun GroupForm(
         modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = onBack, enabled = enabled) { Text("Wróć") }
-        Text(if (group == null) "Nowa grupa" else "Edytuj grupę", style = MaterialTheme.typography.headlineMedium)
+        ScreenToolbar(if (group == null) "Nowa grupa" else "Edytuj grupę", onBack = onBack, backEnabled = enabled)
         RequestStatus(state)
         OutlinedTextField(
             name,
@@ -131,43 +137,57 @@ internal fun GroupForm(
                 }, enabled = enabled) { Text("${member.name} (${member.username})") }
             }
         }
-        Text("Zaproś przez e-mail", style = MaterialTheme.typography.titleMedium)
-        invitations.forEachIndexed { index, (invitee, email) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$invitee · $email", Modifier.weight(1f))
-                TextButton(onClick = {
-                    invitationFields =
-                        ArrayList(invitationFields.filterIndexed { fieldIndex, _ -> fieldIndex / 2 != index })
-                }, enabled = enabled) { Text("Usuń") }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Dodaj osobę bez konta", style = MaterialTheme.typography.titleMedium)
+                invitations.forEachIndexed { index, (invitee, email) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (email.isBlank()) invitee else "$invitee · $email", Modifier.weight(1f))
+                        TextButton(onClick = {
+                            invitationFields =
+                                ArrayList(invitationFields.filterIndexed { fieldIndex, _ -> fieldIndex / 2 != index })
+                        }, enabled = enabled) { Text("Usuń") }
+                    }
+                }
+                OutlinedTextField(
+                    inviteName, { inviteName = it }, Modifier.fillMaxWidth(), label = { Text("Nazwa osoby") },
+                    enabled = enabled
+                )
+                OutlinedTextField(
+                    inviteEmail,
+                    { inviteEmail = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text("E-mail (opcjonalnie)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    enabled = enabled,
+                )
+                OutlinedButton(
+                    onClick = {
+                        invitationFields = ArrayList(invitationFields + listOf(inviteName.trim(), inviteEmail.trim()))
+                        inviteName = ""
+                        inviteEmail = ""
+                    }, enabled = enabled && inviteName.trim().length in 2..50 &&
+                            (inviteEmail.isBlank() || (
+                                    inviteEmail.trim().length <= 255 &&
+                                            Patterns.EMAIL_ADDRESS.matcher(inviteEmail.trim()).matches() &&
+                                            invitations.none { it.second.equals(inviteEmail.trim(), ignoreCase = true) }
+                                    ))
+                ) { Text("Dodaj osobę") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(sendInvitationEmail, { sendInvitationEmail = it }, enabled = enabled)
+                    Text("Wyślij e-mail z zaproszeniem do nowych członków")
+                }
+                Text("Zaproszenia otrzymają tylko osoby z adresem e-mail.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        OutlinedTextField(
-            inviteName, { inviteName = it }, Modifier.fillMaxWidth(), label = { Text("Nazwa osoby") },
-            enabled = enabled
-        )
-        OutlinedTextField(
-            inviteEmail, { inviteEmail = it }, Modifier.fillMaxWidth(), label = { Text("E-mail osoby") },
-            enabled = enabled
-        )
-        TextButton(
-            onClick = {
-                invitationFields = ArrayList(invitationFields + listOf(inviteName.trim(), inviteEmail.trim()))
-                inviteName = ""
-                inviteEmail = ""
-            }, enabled = enabled && inviteName.trim().length in 2..50 &&
-                    Patterns.EMAIL_ADDRESS.matcher(inviteEmail.trim()).matches() &&
-                    invitations.none {
-                        it.second.equals(
-                            inviteEmail.trim(),
-                            ignoreCase = true
-                        )
-                    }) { Text("Dodaj zaproszenie") }
         Button(
+            modifier = Modifier.fillMaxWidth(),
             onClick = {
                 onSave(
                     GroupDraft(
                         name.trim(), description.trim(), defaultCurrency, currencies, public,
-                        selectedIds.mapNotNull(members::get), invitations
+                        selectedIds.mapNotNull(members::get), invitations, sendInvitationEmail
                     )
                 )
             }, enabled = enabled && name.trim().length in 2..50 && description.length <= 1000 &&

@@ -24,15 +24,61 @@ $komornik-dark-theme: mat.m2-define-dark-theme((
 
 @include mat.all-component-themes($komornik-light-theme);
 
-body.light-theme {
-  background-color: mat.m2-get-color-from-palette(mat.m2-define-palette(mat.$m2-grey-palette, 50));
-  color: rgba(0, 0, 0, 0.87);
+// System color roles used by application styles alongside the Material 2 theme.
+:root {
+  color-scheme: light;
+  --mat-sys-surface: #ffffff;
+  --mat-sys-surface-container-low: #fafafa;
+  --mat-sys-surface-container-lowest: #ffffff;
+  --mat-sys-surface-container: #f3f4f8;
+  --mat-sys-surface-container-high: #e8eaf2;
+  --mat-sys-on-surface: #202124;
+  --mat-sys-on-surface-variant: #545866;
+  --mat-sys-outline: #737786;
+  --mat-sys-outline-variant: #c6c8d3;
+  --mat-sys-primary: #3547a3;
+  --mat-sys-secondary: #3547a3;
+  --mat-sys-error: #b3261e;
+  --mat-sys-warning-container: #fff3cd;
+  --mat-sys-warning: #8c6400;
+  --mat-sys-on-warning-container: #614600;
+  --app-background: #fafafa;
+  --app-success: #216e3c;
+  --app-success-container: #dff4e5;
+  --app-on-success-container: #18552d;
+  --app-info-container: #e4edff;
+  --app-on-info-container: #22498a;
 }
 
-body.dark-theme {
+:root[data-theme='dark-theme'] {
+  color-scheme: dark;
+  --mat-sys-surface: #262830;
+  --mat-sys-surface-container-low: #202229;
+  --mat-sys-surface-container-lowest: #191b22;
+  --mat-sys-surface-container: #30323c;
+  --mat-sys-surface-container-high: #3a3d48;
+  --mat-sys-on-surface: #f0f0f6;
+  --mat-sys-on-surface-variant: #c5c6d3;
+  --mat-sys-outline: #a0a4b4;
+  --mat-sys-outline-variant: #626675;
+  --mat-sys-primary: #bcc5ff;
+  --mat-sys-secondary: #bcc5ff;
+  --mat-sys-error: #ffb4a9;
+  --mat-sys-warning-container: #453510;
+  --mat-sys-warning: #ebc364;
+  --mat-sys-on-warning-container: #ffe19b;
+  --app-background: #303030;
+  --app-success: #8cdda4;
+  --app-success-container: #1c422d;
+  --app-on-success-container: #a9edbb;
+  --app-info-container: #243b62;
+  --app-on-info-container: #c6daff;
   @include mat.all-component-colors($komornik-dark-theme);
-  background-color: #303030; // Standard Material dark background
-  color: white;
+}
+
+body.mat-app-background {
+  background-color: var(--app-background);
+  color: var(--mat-sys-on-surface);
 }
 
 html, body {
@@ -156,19 +202,19 @@ mat-icon-button {
 
 /* Snackbar styles */
 .success-snackbar {
-  --mdc-snackbar-container-color: #43a047;
-  --mdc-snackbar-supporting-text-color: white;
+  --mat-snack-bar-container-color: #287438;
+  --mat-snack-bar-supporting-text-color: white;
   --mat-snack-bar-button-color: white;
 }
 
 .error-snackbar {
-  --mdc-snackbar-container-color: #d32f2f;
-  --mdc-snackbar-supporting-text-color: white;
+  --mat-snack-bar-container-color: #d32f2f;
+  --mat-snack-bar-supporting-text-color: white;
   --mat-snack-bar-button-color: white;
 }
 
 .info-snackbar {
-  --mdc-snackbar-container-color: #1976d2;
-  --mdc-snackbar-supporting-text-color: white;
+  --mat-snack-bar-container-color: #175ca4;
+  --mat-snack-bar-supporting-text-color: white;
   --mat-snack-bar-button-color: white;
 }

@@ -1,4 +1,4 @@
-# Plan implementacji KomornikGPT na Androida
+# Plan implementacji Komornika na Androida
 
 APK korzysta z istniejących kont i danych Spring Boot. Dla każdej funkcji porównujemy wynik na Androidzie i w Angularze
 na tych samych danych testowych.

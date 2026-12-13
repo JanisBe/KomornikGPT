@@ -42,6 +42,7 @@ internal data class Profile(
 )
 
 internal data class Passkey(val id: Long, val label: String)
+internal data class GoogleChallenge(val clientId: String, val nonce: String)
 internal data class GroupExpenses(val name: String, val expenses: List<Expense>, val groupId: Long? = null)
 
 internal data class Expense(
@@ -94,6 +95,17 @@ internal class KomornikApi(baseUrl: String, private val sessionStorage: SessionS
     suspend fun exchangeMobileCode(code: String, verifier: String): Long = withContext(Dispatchers.IO) {
         val payload = JSONObject().put("code", code).put("verifier", verifier)
         JSONObject(request("/api/auth/mobile/exchange", "POST", payload)).getLong("id")
+    }
+
+    suspend fun beginGoogleSignIn(challenge: String): GoogleChallenge = withContext(Dispatchers.IO) {
+        val result =
+            JSONObject(publicPost("/api/auth/mobile/google/challenge", JSONObject().put("challenge", challenge)))
+        GoogleChallenge(result.getString("clientId"), result.getString("nonce"))
+    }
+
+    suspend fun googleSignIn(idToken: String, verifier: String): Long = withContext(Dispatchers.IO) {
+        val payload = JSONObject().put("idToken", idToken).put("verifier", verifier)
+        JSONObject(publicPost("/api/auth/mobile/google", payload)).getLong("id")
     }
 
     suspend fun register(username: String, email: String, name: String, surname: String, password: String) =
@@ -154,7 +166,11 @@ internal class KomornikApi(baseUrl: String, private val sessionStorage: SessionS
                 JSONObject().put("userId", it.id).put("userName", it.username.ifBlank { it.name })
             )
         }
-        draft.invitations.forEach { members.put(JSONObject().put("userName", it.first).put("email", it.second)) }
+        draft.invitations.forEach { (name, email) ->
+            val member = JSONObject().put("userName", name)
+            if (email.isNotBlank()) member.put("email", email)
+            members.put(member)
+        }
         val payload = JSONObject()
             .put("name", draft.name)
             .put("description", draft.description)
@@ -162,6 +178,7 @@ internal class KomornikApi(baseUrl: String, private val sessionStorage: SessionS
             .put("defaultCurrency", draft.defaultCurrency)
             .put("currencies", JSONArray(draft.currencies))
             .put("members", members)
+            .put("sendInvitationEmail", draft.sendInvitationEmail)
         val response = if (id == null) authenticatedRequest("/api/groups", "POST", payload)
         else authenticatedRequest("/api/groups/$id", "PUT", payload)
         JSONObject(response).toGroup()

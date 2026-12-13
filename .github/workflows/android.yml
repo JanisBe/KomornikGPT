@@ -57,18 +57,18 @@ jobs:
           bash ./gradlew --no-daemon :app:assembleRelease
           apk=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
-          cp "$apk" "$RUNNER_TEMP/komornikgpt.apk"
+          cp "$apk" "$RUNNER_TEMP/komornik.apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: komornikgpt-android
+          name: komornik-android
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         with:
-          name: komornikgpt-release-apk
-          path: ${{ runner.temp }}/komornikgpt.apk
+          name: komornik-release-apk
+          path: ${{ runner.temp }}/komornik.apk
           if-no-files-found: error
 
   publish:
@@ -83,7 +83,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: komornikgpt-release-apk
+          name: komornik-release-apk
       - name: Publish APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,7 +91,7 @@ jobs:
         run: |
           tag="android-$GITHUB_RUN_NUMBER"
           if gh release view "$tag" > /dev/null 2>&1; then
-            gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx komornikgpt.apk
+            gh release view "$tag" --json assets --jq '.assets[].name' | grep -Ex 'komornik(gpt)?\.apk'
             exit
           fi
           latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName' |
@@ -100,7 +100,9 @@ jobs:
           if [[ -n "$latest" && "$latest" -gt "$GITHUB_RUN_NUMBER" ]]; then
             mark_latest=false
           fi
-          gh release create "$tag" komornikgpt.apk \
+          # Keep the download URL used by older deployed versions of the web app.
+          cp komornik.apk komornikgpt.apk
+          gh release create "$tag" komornik.apk komornikgpt.apk \
             --target "$GITHUB_SHA" --latest="$mark_latest" \
-            --title "KomornikGPT na Androida · wydanie $GITHUB_RUN_NUMBER" \
+            --title "Komornik na Androida · wydanie $GITHUB_RUN_NUMBER" \
             --notes "Plik APK do instalacji na Androidzie. Kod źródłowy: $GITHUB_SHA."

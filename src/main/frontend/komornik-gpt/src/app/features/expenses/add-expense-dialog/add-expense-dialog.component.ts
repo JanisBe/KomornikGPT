@@ -322,7 +322,7 @@ import {NotificationService} from '../../../core/services/notification.service';
     mat-dialog-actions {
       margin: 0;
       min-height: 52px;
-      border-top: 1px solid rgba(0, 0, 0, 0.12);
+      border-top: 1px solid var(--mat-sys-outline-variant);
       /* Dodaj padding na dole dla urządzeń mobilnych */
       padding: 16px 0 env(safe-area-inset-bottom, 16px);
     }
@@ -377,7 +377,7 @@ import {NotificationService} from '../../../core/services/notification.service';
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #1976d2;
+      color: var(--mat-sys-primary);
     }
 
     .selected-category-name {
@@ -430,16 +430,16 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     .category-item:hover {
-      background-color: rgba(0, 0, 0, 0.04);
+      background-color: var(--mat-sys-surface-container);
     }
 
     .category-item.active {
-      background-color: rgba(25, 118, 210, 0.1);
+      background-color: var(--app-info-container);
     }
 
     .category-item mat-icon {
       margin-right: 12px;
-      color: #1976d2;
+      color: var(--mat-sys-primary);
     }
 
     .category-item span {
@@ -471,7 +471,7 @@ import {NotificationService} from '../../../core/services/notification.service';
 
     .splits-section {
       margin: 24px 0;
-      background-color: rgba(0, 0, 0, 0.02);
+      background-color: var(--mat-sys-surface-container-low);
       border-radius: 4px;
       padding: 24px;
     }
@@ -494,13 +494,13 @@ import {NotificationService} from '../../../core/services/notification.service';
     .total-info {
       margin: 16px 0;
       padding: 12px;
-      background-color: rgba(0, 0, 0, 0.05);
+      background-color: var(--mat-sys-surface-container-high);
       border-radius: 4px;
       font-size: 14px;
     }
 
     .total-info .error {
-      color: #f44336;
+      color: var(--mat-sys-error);
     }
 
     h2 {
@@ -524,7 +524,7 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     .person-icon-clickable:hover {
-      color: #1976d2;
+      color: var(--mat-sys-primary);
       transform: scale(1.1);
     }
 
@@ -535,17 +535,17 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     mat-dialog-content::-webkit-scrollbar-track {
-      background: #f1f1f1;
+      background: var(--mat-sys-surface-container-high);
       border-radius: 4px;
     }
 
     mat-dialog-content::-webkit-scrollbar-thumb {
-      background: #888;
+      background: var(--mat-sys-outline);
       border-radius: 4px;
     }
 
     mat-dialog-content::-webkit-scrollbar-thumb:hover {
-      background: #666;
+      background: var(--mat-sys-on-surface-variant);
     }
 
     @media (max-width: 600px) {

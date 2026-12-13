@@ -2,7 +2,7 @@
   "name": "Komornik - Zarządzanie Wydatkami",
   "short_name": "Komornik",
   "theme_color": "#3f51b5",
-  "background_color": "#fafafa",
+  "background_color": "#303030",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

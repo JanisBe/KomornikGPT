@@ -3,16 +3,19 @@ package com.janis.komornikgpt.android
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
@@ -47,15 +51,43 @@ internal fun GroupScreen(
     readOnly: Boolean = false,
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val canShare = group.public && group.viewToken.isNotBlank()
+    val canManage = !readOnly && state.userId != null && state.userId == group.ownerId
+    val actionsEnabled = !state.busy && state.expenses != null
     val expensesByDate = remember(state.expenses) { state.expenses.orEmpty().groupBy { it.date.toLocalDate() } }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
-                onClick = onBack,
-                enabled = !readOnly || !state.busy
-            ) { Text(if (readOnly) "Wróć" else "Wróć do grup") }
-            TextButton(onClick = onReload, enabled = !state.busy) { Text("Odśwież") }
+        ScreenToolbar(group.name, Modifier.padding(end = 8.dp), onBack, !readOnly || !state.busy) {
+            ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
+            if (canShare || canManage) {
+                Box {
+                    ToolbarAction(R.drawable.ic_more, "Opcje grupy", { menuOpen = true })
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (canShare) {
+                            DropdownMenuItem(text = { Text("Udostępnij grupę") }, onClick = {
+                                menuOpen = false
+                                val link = Uri.parse(BuildConfig.BACKEND_URL).buildUpon()
+                                    .appendPath("groups").appendPath(group.id.toString())
+                                    .appendQueryParameter("token", group.viewToken).build()
+                                val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(Intent.EXTRA_TEXT, link.toString())
+                                context.startActivity(Intent.createChooser(intent, null))
+                            })
+                        }
+                        if (canManage) {
+                            DropdownMenuItem(text = { Text("Edytuj grupę") }, enabled = !state.busy, onClick = {
+                                menuOpen = false
+                                onEdit()
+                            })
+                            DropdownMenuItem(text = { Text("Usuń grupę") }, enabled = actionsEnabled, onClick = {
+                                menuOpen = false
+                                confirmDelete = true
+                            })
+                        }
+                    }
+                }
+            }
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
             RequestStatus(state)
@@ -65,44 +97,27 @@ internal fun GroupScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(group.name, style = MaterialTheme.typography.headlineMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (group.description.isNotBlank()) Text(group.description)
                     if (group.currency.isNotBlank()) Text("Waluta domyślna: ${group.currency}")
                     if (group.currencies.isNotEmpty()) Text("Dostępne waluty: ${group.currencies.joinToString()}")
                     if (group.members.isNotEmpty()) Text("Członkowie: ${group.members.joinToString { it.name }}")
                     if (!readOnly) {
-                        Button(onClick = { onExpense(null) }, enabled = !state.busy && state.expenses != null) {
-                            Text("Dodaj wydatek")
-                        }
-                        TextButton(onClick = onSettlement, enabled = !state.busy && state.expenses != null) {
-                            Text("Rozliczenia")
-                        }
-                    }
-                    if (group.public && group.viewToken.isNotBlank()) {
-                        TextButton(onClick = {
-                            val link = Uri.parse(BuildConfig.BACKEND_URL).buildUpon()
-                                .appendPath("groups").appendPath(group.id.toString())
-                                .appendQueryParameter("token", group.viewToken).build()
-                            val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, link.toString())
-                            context.startActivity(Intent.createChooser(intent, null))
-                        }) { Text("Udostępnij grupę") }
-                    }
-                    if (!readOnly && state.userId != null && state.userId == group.ownerId) {
-                        TextButton(onClick = onEdit, enabled = !state.busy) { Text("Edytuj grupę") }
-                        TextButton(
-                            onClick = { confirmDelete = true },
-                            enabled = !state.busy && state.expenses != null
-                        ) {
-                            Text("Usuń grupę")
-                        }
+                        FilledTonalButton(onClick = onSettlement, enabled = actionsEnabled) { Text("Rozliczenia") }
                     }
                 }
             }
-            item { Text("Historia wydatków", style = MaterialTheme.typography.titleLarge) }
-            if (!state.expenses.isNullOrEmpty()) {
-                item { ExportButton(listOf(GroupExpenses(group.name, state.expenses)), !state.busy) }
+            item {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Historia wydatków", style = MaterialTheme.typography.titleLarge)
+                    if (!state.expenses.isNullOrEmpty()) {
+                        ExportButton(listOf(GroupExpenses(group.name, state.expenses)), !state.busy)
+                    }
+                }
             }
             if (state.expenses?.isEmpty() == true) {
                 item { Text("Nie dodano jeszcze wydatków.") }

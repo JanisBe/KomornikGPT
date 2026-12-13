@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,15 +38,16 @@ internal fun AuthScreen(
         modifier.verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(onClick = { model.openAuthPage(null) }, enabled = enabled) { Text("Wróć") }
-        Text(
+        ScreenToolbar(
             when (page) {
                 AuthPage.REGISTER -> "Załóż konto"
                 AuthPage.FORGOT_PASSWORD -> "Odzyskaj hasło"
                 AuthPage.RESET_PASSWORD -> "Zmień zapomniane hasło"
                 AuthPage.SET_PASSWORD -> "Ustaw hasło"
                 AuthPage.CONFIRM_EMAIL -> "Potwierdź adres e-mail"
-            }, style = MaterialTheme.typography.headlineMedium
+            },
+            onBack = { model.openAuthPage(null) },
+            backEnabled = enabled,
         )
         RequestStatus(state)
         when (page) {

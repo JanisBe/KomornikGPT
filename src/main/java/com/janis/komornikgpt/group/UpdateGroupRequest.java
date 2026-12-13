@@ -1,6 +1,8 @@
 package com.janis.komornikgpt.group;
 
 import com.janis.komornikgpt.expense.Currency;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -12,11 +14,12 @@ public record UpdateGroupRequest(
         boolean isPublic,
         @NotNull(message = "Default currency is required") Currency defaultCurrency,
         @NotNull(message = "Currencies are required") List<Currency> currencies,
-        @NotNull(message = "Members are required") List<MemberRequest> members) {
+        @NotNull(message = "Members are required") List<@Valid MemberRequest> members,
+        Boolean sendInvitationEmail) {
 
         public record MemberRequest(
                 Long userId,
-                @Size(min = 2, max = 50, message = "User name is required") String userName,
-                String email) {
+                String userName,
+                @Email @Size(max = 255) String email) {
         }
 }

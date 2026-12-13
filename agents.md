@@ -322,6 +322,8 @@ docker compose -f docker-compose-local.yml up
   Android's share sheet.
 - Browser authentication for Android uses the Angular `/mobile-auth` route and a one-time Spring Boot code bound to an
   app-generated verifier.
+- Android Google sign-in uses Credential Manager. Spring Boot verifies the Google ID token and a single-use nonce before
+  issuing the usual Komornik session. See the Android README for OAuth client setup.
 - The default backend is `https://komornik.uno`. Set `-PkomornikDebugUrl=http://10.0.2.2:8080` to target the local
   server from the emulator in a debug build.
 - See [android/README.md](android/README.md) for build and installation commands.

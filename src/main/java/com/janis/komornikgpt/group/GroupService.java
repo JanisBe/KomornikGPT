@@ -9,6 +9,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class GroupService {
+    public static final String USER_NOT_FOUND = "User not found";
     private final GroupRepository groupRepository;
     private final UserRepository userRepository;
     private final UserService userService;
@@ -48,30 +51,12 @@ public class GroupService {
         group.setDefaultCurrency(request.defaultCurrency());
         group.setCurrencies(new ArrayList<>(request.currencies()));
         List<User> users = new ArrayList<>();
-
-        // Process each member request
-        for (CreateGroupRequest.MemberRequest memberRequest : request.members()) {
-            User user;
-            if (memberRequest.userId() != null) {
-                // Existing user
-                user = userRepository.findById(memberRequest.userId())
-                        .orElseThrow(() -> new UserNotFoundException("User not found with id: " + memberRequest.userId()));
-            } else {
-                // Create new user
-                CreateUserWithoutPasswordRequest createUserRequest = new CreateUserWithoutPasswordRequest(
-                        memberRequest.userName(),
-                        "", // Empty surname for now
-                        memberRequest.userName(), // Using userName as username
-                        memberRequest.email());
-                UserCreationResult userResult = userService.createUserWithoutPassword(createUserRequest);
-                user = userResult.user();
-                if (userResult.isNewUser()) {
-                    emailService.sendGroupInvitationAndSetPasswordEmail(user.getEmail(), request.name(), creator.getUsername(), userResult.verificationToken());
-                } else {
-                    emailService.sendGroupInvitationEmail(user.getEmail(), request.name(), creator.getUsername(), group.getId());
-                }
+        List<UserCreationResult> invitations = new ArrayList<>();
+        for (CreateGroupRequest.MemberRequest member : request.members()) {
+            User user = resolveMember(member.userId(), member.userName(), member.email(), invitations);
+            if (!users.contains(user)) {
+                users.add(user);
             }
-            users.add(user);
         }
 
         // Make sure creator is in the group
@@ -80,7 +65,9 @@ public class GroupService {
         }
 
         group.setUsers(users);
-        return groupRepository.save(group);
+        Group saved = groupRepository.save(group);
+        scheduleInvitations(saved, creator, request.sendInvitationEmail(), invitations);
+        return saved;
     }
 
     @Transactional
@@ -88,7 +75,7 @@ public class GroupService {
         Group group = findById(id);
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UserNotFoundException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(USER_NOT_FOUND));
 
         // Only creator can update the group
         if (!group.getCreatedBy().getId().equals(currentUser.getId())) {
@@ -111,41 +98,65 @@ public class GroupService {
         if (request.isPublic()) {
             group.setViewToken(UUID.randomUUID().toString().substring(0, 8));
         }
+        List<UserCreationResult> invitations = new ArrayList<>();
         if (request.members() != null) {
             List<User> users = new ArrayList<>();
-            for (UpdateGroupRequest.MemberRequest memberRequest : request.members()) {
-                User user;
-                if (memberRequest.userId() != null) {
-                    // Existing user
-                    user = userRepository.findById(memberRequest.userId())
-                            .orElseThrow(
-                                    () -> new UserNotFoundException("User not found with id: " + memberRequest.userId()));
-                } else {
-                    // Create new user
-                    CreateUserWithoutPasswordRequest createUserRequest = new CreateUserWithoutPasswordRequest(
-                            memberRequest.userName(),
-                            "", // Empty surname for now
-                            memberRequest.userName(), // Using userName as username
-                            memberRequest.email());
-                    UserCreationResult userResult = userService.createUserWithoutPassword(createUserRequest);
-                    user = userResult.user();
-                    // For existing groups, we assume invitation email is always sent if a new member is added
-                    if (userResult.isNewUser()) {
-                        emailService.sendGroupInvitationAndSetPasswordEmail(user.getEmail(), group.getName(), currentUser.getUsername(), userResult.verificationToken());
-                    } else {
-                        emailService.sendGroupInvitationEmail(user.getEmail(), group.getName(), currentUser.getUsername(), group.getId());
-                    }
+            for (UpdateGroupRequest.MemberRequest member : request.members()) {
+                User user = resolveMember(member.userId(), member.userName(), member.email(), invitations);
+                if (!users.contains(user)) {
+                    users.add(user);
                 }
-                users.add(user);
             }
+
             // Make sure creator stays in the group
             if (!users.contains(group.getCreatedBy())) {
                 users.add(group.getCreatedBy());
             }
+            invitations.removeIf(invitation -> group.getUsers().contains(invitation.user()));
             group.setUsers(users);
         }
 
-        return groupRepository.save(group);
+        Group saved = groupRepository.save(group);
+        scheduleInvitations(saved, currentUser, request.sendInvitationEmail(), invitations);
+        return saved;
+    }
+
+    private User resolveMember(Long userId, String name, String email, List<UserCreationResult> invitations) {
+        if (userId != null) {
+            return userRepository.findById(userId)
+                    .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+        }
+        if (name == null || name.isBlank() || name.strip().length() > 50) {
+            throw new IllegalArgumentException("Invalid group member name");
+        }
+        UserCreationResult result = userService.createUserWithoutPassword(
+                new CreateUserWithoutPasswordRequest(name.strip(), "", name.strip(), email));
+        if (result.user().getEmail() != null &&
+                invitations.stream().noneMatch(invitation -> invitation.user().equals(result.user()))) {
+            invitations.add(result);
+        }
+        return result.user();
+    }
+
+    private void scheduleInvitations(Group group, User creator, Boolean sendInvitationEmail,
+                                     List<UserCreationResult> invitations) {
+        if (Boolean.FALSE.equals(sendInvitationEmail) || invitations.isEmpty()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                for (UserCreationResult invitation : invitations) {
+                    if (invitation.isNewUser()) {
+                        emailService.sendGroupInvitationAndSetPasswordEmail(invitation.user().getEmail(),
+                                group.getName(), creator.getUsername(), invitation.verificationToken());
+                    } else {
+                        emailService.sendGroupInvitationEmail(invitation.user().getEmail(),
+                                group.getName(), creator.getUsername(), group.getId());
+                    }
+                }
+            }
+        });
     }
 
     @Transactional

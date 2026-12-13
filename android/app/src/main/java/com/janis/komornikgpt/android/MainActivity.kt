@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
                 null
             }
         } catch (_: GetCredentialCancellationException) {
+            model.showGoogleSignInIncomplete()
             null
         } catch (_: GetCredentialException) {
             model.showGoogleSignInError()

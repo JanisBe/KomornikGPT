@@ -104,6 +104,10 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         )
     }
 
+    fun showGoogleSignInIncomplete() {
+        mutableState.value = mutableState.value.copy(notice = "Logowanie przez Google nie zostało ukończone.")
+    }
+
     private suspend fun signedIn(id: Long) {
         mutableState.value = ScreenState(signedIn = true, busy = true, userId = id)
         loadGroups()

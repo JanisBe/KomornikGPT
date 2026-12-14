@@ -324,6 +324,8 @@ docker compose -f docker-compose-local.yml up
   app-generated verifier.
 - Android Google sign-in uses Credential Manager. Spring Boot verifies the Google ID token and a single-use nonce before
   issuing the usual Komornik session. See the Android README for OAuth client setup.
+- The release APK checks GitHub Releases on startup and opens the Android package installer on request. The Android workflow
+  publishes tags `android-N` with `versionCode = N + 2`.
 - The default backend is `https://komornik.uno`. Set `-PkomornikDebugUrl=http://10.0.2.2:8080` to target the local
   server from the emulator in a debug build.
 - See [android/README.md](android/README.md) for build and installation commands.

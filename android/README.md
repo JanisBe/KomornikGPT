@@ -74,6 +74,12 @@ w wydaniu `android-<numer uruchomienia>`. Używa sekretów
 Kolejne wydania muszą używać tego samego klucza, żeby Android mógł
 zainstalować aktualizację na istniejącej aplikacji.
 
+Wersja release przy uruchomieniu sprawdza aktualizacje w GitHub Releases. Porównuje tag `android-N`
+z zainstalowanym `versionCode` (w CI równym `N + 2`). „Odrzuć” zamyka powiadomienie do kolejnego
+uruchomienia, a „Odrzuć tę wersję” zapamiętuje pominięcie konkretnego wydania. „Aktualizuj” pobiera
+APK i otwiera instalator Androida. Przy pierwszej aktualizacji Android może poprosić o zgodę na
+instalowanie aplikacji z tego źródła. Wariant debug pomija sprawdzanie wydań.
+
 [Link z webaplikacji](https://github.com/JanisBe/KomornikGPT/releases/latest/download/komornikgpt.apk)
 prowadzi do pliku `komornikgpt.apk` w wydaniu oznaczonym jako Latest.
 Przy ręcznej publikacji wydania bez APK pozostaw dotychczasowe wydanie Latest.

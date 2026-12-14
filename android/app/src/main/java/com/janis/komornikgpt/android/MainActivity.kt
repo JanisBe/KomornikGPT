@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
             }
             val dark = theme == ThemeMode.DARK || (theme == ThemeMode.SYSTEM && isSystemInDarkTheme())
             MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+                if (!BuildConfig.DEBUG) ApkUpdatePrompt()
                 Scaffold(topBar = {
                     if (showHeader) {
                         ExpenseAppHeader(

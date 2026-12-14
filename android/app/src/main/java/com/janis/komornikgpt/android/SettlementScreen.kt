@@ -50,19 +50,21 @@ internal fun SettlementScreen(
             }
             Text(group.name, style = MaterialTheme.typography.titleMedium)
             RequestStatus(state)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = !state.convertedToPln,
-                    onClick = { if (state.convertedToPln) load(false) },
-                    label = { Text("Oryginalne waluty") },
-                    enabled = !state.busy,
-                )
-                FilterChip(
-                    selected = state.convertedToPln,
-                    onClick = { if (!state.convertedToPln) load(true) },
-                    label = { Text("Przelicz na PLN") },
-                    enabled = !state.busy,
-                )
+            if (group.currencies.singleOrNull() != "PLN") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !state.convertedToPln,
+                        onClick = { if (state.convertedToPln) load(false) },
+                        label = { Text("Oryginalne waluty") },
+                        enabled = !state.busy,
+                    )
+                    FilterChip(
+                        selected = state.convertedToPln,
+                        onClick = { if (!state.convertedToPln) load(true) },
+                        label = { Text("Przelicz na PLN") },
+                        enabled = !state.busy,
+                    )
+                }
             }
         }
         if (state.error != null && !state.busy) {

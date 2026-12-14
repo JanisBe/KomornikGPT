@@ -2,40 +2,66 @@ package com.janis.komornikgpt.android
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
 private val polishLocale = Locale.forLanguageTag("pl-PL")
-private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(polishLocale)
+private val fullExpenseDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(polishLocale)
+private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", polishLocale)
+private val expenseDayFormat = DateTimeFormatter.ofPattern("d MMM", polishLocale)
 
 @Composable
 internal fun GroupScreen(
@@ -56,7 +82,8 @@ internal fun GroupScreen(
     val canShare = group.public && group.viewToken.isNotBlank()
     val canManage = !readOnly && state.userId != null && state.userId == group.ownerId
     val actionsEnabled = !state.busy && state.expenses != null
-    val expensesByDate = remember(state.expenses) { state.expenses.orEmpty().groupBy { it.date.toLocalDate() } }
+    val currencies = (listOf(group.currency) + group.currencies).filter { it.isNotBlank() }.distinct()
+    val expensesByMonth = remember(state.expenses) { state.expenses.orEmpty().groupBy { YearMonth.from(it.date) } }
     Column(modifier) {
         ScreenToolbar(group.name, Modifier.padding(end = 8.dp), onBack, !readOnly || !state.busy) {
             ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
@@ -80,10 +107,15 @@ internal fun GroupScreen(
                                 menuOpen = false
                                 onEdit()
                             })
-                            DropdownMenuItem(text = { Text("Usuń grupę") }, enabled = actionsEnabled, onClick = {
-                                menuOpen = false
-                                confirmDelete = true
-                            })
+                            DropdownMenuItem(
+                                text = { Text("Usuń grupę") },
+                                enabled = actionsEnabled,
+                                colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
+                                onClick = {
+                                    menuOpen = false
+                                    confirmDelete = true
+                                },
+                            )
                         }
                     }
                 }
@@ -94,13 +126,13 @@ internal fun GroupScreen(
         }
         LazyColumn(
             contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (group.description.isNotBlank()) Text(group.description)
-                    if (group.currency.isNotBlank()) Text("Waluta domyślna: ${group.currency}")
-                    if (group.currencies.isNotEmpty()) Text("Dostępne waluty: ${group.currencies.joinToString()}")
+                    if (currencies.isNotEmpty()) {
+                        GroupCurrencyChips(currencies, group.currency)
+                    }
                     if (group.members.isNotEmpty()) Text("Członkowie: ${group.members.joinToString { it.name }}")
                     if (!readOnly) {
                         FilledTonalButton(onClick = onSettlement, enabled = actionsEnabled) { Text("Rozliczenia") }
@@ -122,60 +154,183 @@ internal fun GroupScreen(
             if (state.expenses?.isEmpty() == true) {
                 item { Text("Nie dodano jeszcze wydatków.") }
             }
-            expensesByDate.forEach { (date, expenses) ->
-                item(key = date.toString()) {
+            expensesByMonth.forEach { (month, expenses) ->
+                item(key = month.toString()) {
                     Text(
-                        dateFormat.format(date),
-                        style = MaterialTheme.typography.titleSmall
+                        monthFormat.format(month).replaceFirstChar { it.titlecase(polishLocale) },
+                        Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                items(expenses, key = { it.id }) {
-                    if (readOnly) ExpenseCard(it) else ExpenseCard(it, !state.busy) { onExpense(it) }
+                items(expenses, key = { it.id }) { expense ->
+                    ExpenseRow(expense, enabled = !state.busy, onEdit = if (readOnly) null else { { onExpense(expense) } })
                 }
             }
         }
     }
     if (confirmDelete) {
-        val unpaid = state.expenses.orEmpty().any { !it.paid }
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Usunąć grupę „${group.name}”?") },
-            text = {
-                Text(
-                    if (unpaid) "Grupa zawiera nierozliczone wydatki. Usunięcie grupy jest nieodwracalne."
-                    else "Usunięcie grupy jest nieodwracalne."
-                )
-            },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Usuń grupę") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } },
-        )
+        GroupDeleteDialog(group.name, { confirmDelete = false }, onDelete, state.expenses.orEmpty().any { !it.paid })
     }
 }
 
 @Composable
-internal fun ExpenseCard(expense: Expense, enabled: Boolean = true, onOpen: (() -> Unit)? = null) {
-    val amount = remember(expense.amount) { formatAmount(expense.amount) }
-    var showSplits by rememberSaveable { mutableStateOf(false) }
-    val body: @Composable () -> Unit = {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(expense.description.ifBlank { "Wydatek" }, style = MaterialTheme.typography.titleMedium)
-            Text("$amount ${expense.currency}", style = MaterialTheme.typography.titleLarge)
-            Text(dateFormat.format(expense.date))
-            Text("Zapłacił(a): ${expense.payer}")
-            expenseCategories[expense.category]?.let { Text(it) }
-            Text(if (expense.paid) "Rozliczony" else "Nierozliczony")
-            if (expense.splits.isNotEmpty()) {
-                TextButton(onClick = { showSplits = !showSplits }) {
-                    Text(if (showSplits) "Ukryj podział" else "Pokaż podział")
-                }
-                if (showSplits) expense.splits.forEach { split ->
-                    Text("${split.name}: ${formatAmount(split.amount)} ${expense.currency}")
+internal fun GroupDeleteDialog(groupName: String, onDismiss: () -> Unit, onDelete: () -> Unit, unpaid: Boolean = false) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Usunąć grupę „$groupName”?") },
+        text = {
+            Text(
+                if (unpaid) "Grupa zawiera nierozliczone wydatki. Usunięcie grupy jest nieodwracalne."
+                else "Usunięcie grupy i jej wydatków jest nieodwracalne."
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onDismiss(); onDelete() },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text("Usuń grupę") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } },
+    )
+}
+
+@Composable
+private fun GroupCurrencyChips(currencies: List<String>, defaultCurrency: String) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        currencies.forEach { currency ->
+            val isDefault = currency == defaultCurrency
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (isDefault) colors.primaryContainer else colors.surfaceContainerHigh,
+                contentColor = if (isDefault) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isDefault && currencies.size > 1) {
+                        Icon(painterResource(R.drawable.ic_star), "Waluta domyślna", Modifier.size(14.dp))
+                    }
+                    Text(currency, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
     }
-    if (onOpen == null) Card(Modifier.fillMaxWidth(), content = { body() })
-    else Card(onClick = onOpen, enabled = enabled, modifier = Modifier.fillMaxWidth(), content = { body() })
+}
+
+@Composable
+internal fun ExpenseRow(expense: Expense, enabled: Boolean = true, showYear: Boolean = false, onEdit: (() -> Unit)? = null) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val amount = remember(expense.amount) { formatAmount(expense.amount) }
+    val title = expense.description.ifBlank { "Wydatek" }
+    val colors = MaterialTheme.colorScheme
+    val date = (if (showYear) fullExpenseDateFormat else expenseDayFormat).format(expense.date)
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(
+                onClickLabel = if (expanded) "Zwiń szczegóły" else "Rozwiń szczegóły",
+                onClick = { expanded = !expanded },
+            ).padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title, style = MaterialTheme.typography.titleSmall,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "$date · ${expense.payer}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text("$amount ${expense.currency}", style = MaterialTheme.typography.titleSmall, color = colors.primary)
+            Icon(
+                painterResource(R.drawable.ic_back),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp).rotate(if (expanded) 90f else -90f),
+                tint = colors.onSurfaceVariant,
+            )
+        }
+        if (expanded) {
+            Column(Modifier.padding(bottom = 10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ExpenseStatusIcon(expense.paid)
+                    Text(
+                        expenseCategories[expense.category].orEmpty(), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    )
+                    if (onEdit != null) {
+                        TextButton(onClick = onEdit, enabled = enabled) { Text("Edytuj wydatek") }
+                    }
+                }
+                if (expense.splits.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.padding(top = 4.dp).semantics { stateDescription = "Podział wydatku" },
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        expense.splits.forEach { split ->
+                            val isPayer = split.userId == expense.payerId
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isPayer) colors.primaryContainer else colors.surfaceContainerHigh,
+                                contentColor = if (isPayer) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (isPayer) {
+                                        Icon(painterResource(R.drawable.ic_profile), "Płacący", Modifier.size(14.dp))
+                                    }
+                                    Text(
+                                        "${split.name} · ${formatAmount(split.amount)} ${expense.currency}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpenseStatusIcon(paid: Boolean) {
+    val label = if (paid) "Rozliczone" else "Nierozliczone"
+    val tooltipState = rememberTooltipState()
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = tooltipState,
+    ) {
+        IconButton(onClick = { scope.launch { tooltipState.show() } }) {
+            Icon(
+                painterResource(if (paid) R.drawable.ic_check else R.drawable.ic_pending),
+                contentDescription = label,
+                modifier = Modifier.size(18.dp),
+                tint = if (paid) colors.primary else colors.tertiary,
+            )
+        }
+    }
 }
 
 internal fun formatAmount(amount: java.math.BigDecimal): String =

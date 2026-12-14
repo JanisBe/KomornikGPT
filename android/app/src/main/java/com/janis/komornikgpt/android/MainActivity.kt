@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +42,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -190,8 +194,17 @@ class MainActivity : ComponentActivity() {
 
                         state.signedIn ->
                             GroupsScreen(
-                                state, groupListState, model::openGroup, model::openGroupForm,
-                                model::openAccountPage, model::reload, content
+                                state = state,
+                                listState = groupListState,
+                                onOpen = model::openGroup,
+                                onCreate = model::openGroupForm,
+                                onAccountPage = model::openAccountPage,
+                                onReload = model::reload,
+                                onAddExpense = model::startExpenseInGroup,
+                                onSettlement = model::openSettlementFromList,
+                                onEdit = model::editGroupFromList,
+                                onDelete = model::deleteGroupFromList,
+                                modifier = content,
                             )
 
                         else -> LoginScreen(
@@ -446,6 +459,10 @@ private fun GroupsScreen(
     onCreate: () -> Unit,
     onAccountPage: (AccountPage) -> Unit,
     onReload: () -> Unit,
+    onAddExpense: (Group) -> Unit,
+    onSettlement: (Group) -> Unit,
+    onEdit: (Group) -> Unit,
+    onDelete: (Group) -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -467,9 +484,40 @@ private fun GroupsScreen(
         }
         LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(groups, key = { it.id }) { group ->
+                var menuOpen by remember { mutableStateOf(false) }
+                var confirmDelete by rememberSaveable { mutableStateOf(false) }
+                val canManage = state.userId != null && state.userId == group.ownerId
                 Card(onClick = { onOpen(group) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(group.name, style = MaterialTheme.typography.titleLarge)
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Text(
+                            group.name, Modifier.weight(1f).padding(vertical = 10.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        ToolbarAction(R.drawable.ic_add, "Dodaj wydatek", { onAddExpense(group) }, !state.busy)
+                        ToolbarAction(R.drawable.ic_settlement, "Rozliczenia", { onSettlement(group) }, !state.busy)
+                        Box {
+                            ToolbarAction(R.drawable.ic_more_vertical, "Opcje grupy", { menuOpen = true }, !state.busy)
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(text = { Text("Edytuj grupę") }, enabled = canManage && !state.busy, onClick = {
+                                    menuOpen = false
+                                    onEdit(group)
+                                })
+                                DropdownMenuItem(
+                                    text = { Text("Usuń grupę") },
+                                    enabled = canManage && !state.busy,
+                                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmDelete = true
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (group.description.isNotBlank()) Text(group.description)
                         Text(
                             listOf("Liczba członków: ${group.members.size}", group.currency)
@@ -477,6 +525,9 @@ private fun GroupsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
+                }
+                if (confirmDelete && canManage) {
+                    GroupDeleteDialog(group.name, { confirmDelete = false }, { onDelete(group) })
                 }
             }
         }

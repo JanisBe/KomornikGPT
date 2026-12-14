@@ -28,6 +28,7 @@ import {
 } from '../../../core/models/expense-category.model';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {NotificationService} from '../../../core/services/notification.service';
+import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
 
 @Component({
   selector: 'app-add-expense-dialog',
@@ -125,16 +126,14 @@ import {NotificationService} from '../../../core/services/notification.service';
                   type="text"
                   formControlName="amount"
                   required
-                  placeholder="0.00"
-                  inputmode="decimal"
-                  pattern="[0-9]*\\.?[0-9]*"
+                  placeholder="100+10"
                 />
                 <mat-icon matSuffix>payments</mat-icon>
                 @if (expenseForm.get('amount')?.errors?.['required']) {
                   <mat-error>Kwota jest wymagana</mat-error>
                 }
-                @if (expenseForm.get('amount')?.errors?.['min']) {
-                  <mat-error>Kwota musi być większa niż 0</mat-error>
+                @if (expenseForm.get('amount')?.errors?.['amount']) {
+                  <mat-error>Wpisz poprawną kwotę lub działanie z dodatnim wynikiem</mat-error>
                 }
               </mat-form-field>
             </div>
@@ -203,8 +202,8 @@ import {NotificationService} from '../../../core/services/notification.service';
               <div class="total-info">
                   <span [class.error]="!isSplitValid">
                     W sumie: {{ totalSplitAmount | number: '1.2-2' }}
-                    @if (expenseForm.get('amount')?.value) {
-                      z {{ expenseForm.get('amount')?.value | number: '1.2-2' }}
+                    @if (totalAmountCents !== null) {
+                      z {{ totalAmountCents / 100 | number: '1.2-2' }}
                       ({{ getSplitPercentage() | number: '1.0-0' }}%)
                     }
                   </span>
@@ -221,7 +220,6 @@ import {NotificationService} from '../../../core/services/notification.service';
                     [formControlName]="member.id.toString()"
                     required
                     inputmode="decimal"
-                    pattern="[0-9]*\\.?[0-9]*"
                     (input)="onAmountInput($event, member.id.toString()); updateTotalSplit()"
                     (focus)="onSplitFocus(member.id.toString())"
                     (blur)="onSplitBlur()"
@@ -234,8 +232,8 @@ import {NotificationService} from '../../../core/services/notification.service';
                   @if (getSplitControl(member.id.toString())?.errors?.['required']) {
                     <mat-error>Kwota wymagana</mat-error>
                   }
-                  @if (getSplitControl(member.id.toString())?.errors?.['min']) {
-                    <mat-error>Kwota musi być większa niż lub równa 0</mat-error>
+                  @if (getSplitControl(member.id.toString())?.errors?.['amount']) {
+                    <mat-error>Wpisz poprawny udział z maksymalnie dwoma miejscami po przecinku</mat-error>
                   }
                 </mat-form-field>
               }
@@ -728,16 +726,18 @@ export class AddExpenseDialogComponent {
     });
   }
 
+  get totalAmountCents(): number | null {
+    return expenseAmountInCents(this.expenseForm.get('amount')?.value);
+  }
+
   updateTotalSplit() {
     const splits = this.expenseForm.get('splits')?.value;
     if (!splits) return;
 
-    this.totalSplitAmount = +Object.values(splits)
-      .reduce((sum: number, value: any) => sum + (Number.parseFloat(value) || 0), 0)
-      .toFixed(2);
-
-    const totalAmount = Number.parseFloat(this.expenseForm.get('amount')?.value) || 0;
-    this.isSplitValid = Math.abs(this.totalSplitAmount - totalAmount) < 0.01;
+    const shares = Object.values(splits).map(splitAmountInCents);
+    const sum = shares.reduce<number>((total, share) => total + (share ?? 0), 0);
+    this.totalSplitAmount = sum / 100;
+    this.isSplitValid = shares.every(share => share !== null) && sum === this.totalAmountCents;
   }
 
   onSplitFocus(memberId: string) {
@@ -746,92 +746,67 @@ export class AddExpenseDialogComponent {
 
   onAmountInput(event: Event, controlName?: string): void {
     const input = event.target as HTMLInputElement;
-    let value = input.value;
-
-    if (value.includes(',')) {
-      value = value.replaceAll(',', '.');
+    const disallowed = controlName ? /[^0-9.,]/g : /[^0-9.,+-]/g;
+    const value = input.value.replace(disallowed, '');
+    if (value !== input.value) {
+      const cursor = input.value.slice(0, input.selectionStart ?? input.value.length).replace(disallowed, '').length;
+      input.value = value;
+      input.setSelectionRange(cursor, cursor);
     }
 
-    value = value.replace(/[^0-9.]/g, '');
-
-    const parts = value.split('.');
-    if (parts.length > 2) {
-      value = parts[0] + '.' + parts.slice(1).join('');
-    }
-
-    input.value = value;
-
-    if (controlName) {
-      this.expenseForm.get('splits')?.get(controlName)?.setValue(value);
-    } else {
-      this.expenseForm.get('amount')?.setValue(value);
+    const control = controlName ? this.getSplitControl(controlName) : this.expenseForm.get('amount');
+    if (control?.value !== value) {
+      control?.setValue(value, {emitModelToViewChange: false});
     }
   }
 
   onSplitBlur() {
-    const totalAmount = Number.parseFloat(this.expenseForm.get('amount')?.value) || 0;
-    if (totalAmount === 0 || !this.lastEditedField) return;
+    const total = this.totalAmountCents;
+    if (total === null || this.isSplitValid || !this.lastEditedField) return;
 
-    const difference = totalAmount - this.totalSplitAmount;
+    const editedShare = splitAmountInCents(this.getSplitControl(this.lastEditedField)?.value);
+    const otherMembers = this.data.group.members.filter(member => member.id.toString() !== this.lastEditedField);
+    if (editedShare === null || editedShare > total || otherMembers.length === 0) return;
 
-    if (Math.abs(difference) > 0.01) {
-      const splitsGroup = this.expenseForm.get('splits') as FormGroup;
-      const editedUserAmount = Number.parseFloat(splitsGroup.get(this.lastEditedField)?.value) || 0;
-      const remainingAmount = totalAmount - editedUserAmount;
-      const otherMembersCount = this.data.group.members.length - 1; // Wszyscy oprócz tego który edytował
+    const remaining = total - editedShare;
+    const confirmed = confirm(
+      `Przypisana suma (${this.totalSplitAmount.toFixed(2)}) różni się od całkowitej kwoty (${(total / 100).toFixed(2)}).\n` +
+      `Pozostała kwota do rozdzielenia: ${(remaining / 100).toFixed(2)}\n\n` +
+      `Czy przypisać resztę po równo pomiędzy pozostałych ${otherMembers.length} użytkowników?`
+    );
 
-      const confirmed = confirm(
-        `Przypisana suma (${this.totalSplitAmount.toFixed(2)}) różni się od całkowitej kwoty (${totalAmount.toFixed(2)}).\n` +
-        `Pozostała kwota do rozdzielenia: ${remainingAmount.toFixed(2)}\n\n` +
-        `Czy przypisać resztę po równo pomiędzy pozostałych ${otherMembersCount} użytkowników?`
-      );
-
-      if (confirmed) {
-        this.distributeRemainder(remainingAmount);
-      }
-    }
+    if (confirmed) this.distributeAmount(remaining, otherMembers);
   }
 
-  private distributeRemainder(remainingAmount: number) {
-    const splitsGroup = this.expenseForm.get('splits') as FormGroup;
+  private distributeAmount(cents: number, members: Group['members']) {
+    if (members.length === 0) return;
 
-    const membersToUpdate = this.data.group.members.filter(member => {
-      return member.id.toString() !== this.lastEditedField;
+    const share = Math.round(cents / members.length);
+    const firstShare = cents - share * (members.length - 1);
+    const baseShare = Math.floor(cents / members.length);
+    const remainder = cents % members.length;
+    members.forEach((member, index) => {
+      let memberShare = index === 0 ? firstShare : share;
+      if (firstShare < 0) memberShare = baseShare + (index < remainder ? 1 : 0);
+      this.getSplitControl(member.id.toString())?.setValue(memberShare / 100);
     });
-
-    if (membersToUpdate.length === 0) {
-      return;
-    }
-
-    const sharePerMember = +(remainingAmount / membersToUpdate.length).toFixed(2);
-    const finalRemainder = +(remainingAmount - (sharePerMember * membersToUpdate.length)).toFixed(2);
-
-    membersToUpdate.forEach((member, index) => {
-      let newValue = sharePerMember;
-
-      if (index === 0) {
-        newValue += finalRemainder;
-      }
-
-      splitsGroup.get(member.id.toString())?.setValue(+newValue.toFixed(2));
-    });
-
     this.updateTotalSplit();
   }
 
   onSubmit() {
-    if (this.expenseForm.valid && this.isSplitValid) {
+    const total = this.totalAmountCents;
+    if (total !== null && this.expenseForm.valid && this.isSplitValid) {
       const formValue = this.expenseForm.value;
       const splits = Object.entries(formValue.splits).map(([userId, amountOwed]) => ({
         userId: Number.parseInt(userId),
-        amountOwed: Number.parseFloat(amountOwed as string)
+        amountOwed: splitAmountInCents(amountOwed)! / 100
       }));
 
       const categoryEnumValue = categoryToEnumValue(this.selectedCategory);
 
       const expenseData = {
         description: formValue.description,
-        amount: Number.parseFloat(formValue.amount),
+        amount: total / 100,
         currency: formValue.currency,
         date: formValue.date.toISOString(),
         payerId: Number.parseInt(formValue.payerId),
@@ -849,49 +824,22 @@ export class AddExpenseDialogComponent {
   }
 
   getSplitPercentage(): number {
-    const totalAmount = Number.parseFloat(this.expenseForm.get('amount')?.value) || 0;
-    if (totalAmount === 0) return 0;
-    return +((this.totalSplitAmount / totalAmount) * 100).toFixed(0);
+    const total = this.totalAmountCents;
+    return total === null ? 0 : Math.round(this.totalSplitAmount * 10000 / total);
   }
 
   splitEqually() {
-    const totalAmount = Number.parseFloat(this.expenseForm.get('amount')?.value);
-    if (!totalAmount) {
-      return;
-    }
-
-    const memberCount = this.data.group.members.length;
-    const equalShare = +(totalAmount / memberCount).toFixed(2);
-    const remainder = +(totalAmount - (equalShare * memberCount)).toFixed(2);
-
-    const splitsGroup = this.expenseForm.get('splits') as FormGroup;
-    this.data.group.members.forEach((member, index) => {
-      let share = equalShare;
-      if (index === 0) {
-        share = +(equalShare + remainder).toFixed(2);
-      }
-      splitsGroup.get(member.id.toString())?.setValue(share);
-    });
-
-    this.updateTotalSplit();
+    const total = this.totalAmountCents;
+    if (total !== null) this.distributeAmount(total, this.data.group.members);
   }
 
   assignFullAmountToMember(memberId: number) {
-    const totalAmount = Number.parseFloat(this.expenseForm.get('amount')?.value);
-    if (!totalAmount) {
-      return;
-    }
+    const total = this.totalAmountCents;
+    if (total === null) return;
 
-    const splitsGroup = this.expenseForm.get('splits') as FormGroup;
-
-    // Ustaw wszystkim 0
     this.data.group.members.forEach(member => {
-      splitsGroup.get(member.id.toString())?.setValue(0);
+      this.getSplitControl(member.id.toString())?.setValue(member.id === memberId ? total / 100 : 0);
     });
-
-    // Ustaw wybranej osobie 100% kwoty
-    splitsGroup.get(memberId.toString())?.setValue(totalAmount);
-
     this.updateTotalSplit();
   }
 
@@ -959,7 +907,7 @@ export class AddExpenseDialogComponent {
     }
     this.expenseForm = this.fb.group({
       description: ['', Validators.required],
-      amount: ['', [Validators.required, Validators.min(0)]],
+      amount: ['', [Validators.required, control => expenseAmountInCents(control.value) === null ? {amount: true} : null]],
       currency: [this.data.group.defaultCurrency || Currency.PLN, Validators.required],
       date: [new Date(), Validators.required],
       payerId: [currentUserId ?? '', Validators.required],
@@ -971,7 +919,7 @@ export class AddExpenseDialogComponent {
     this.data.group.members.forEach(member => {
       splitsGroup.addControl(
         member.id.toString(),
-        this.fb.control('', [Validators.required, Validators.min(0)])
+        this.fb.control('', [Validators.required, control => splitAmountInCents(control.value) === null ? {amount: true} : null])
       );
     });
   }

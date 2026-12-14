@@ -5,16 +5,21 @@ import android.util.Patterns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +31,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.io.IOException
@@ -41,7 +49,7 @@ internal fun MyExpensesScreen(
     modifier: Modifier,
 ) {
     val groups = state.myExpenses.orEmpty()
-    LazyColumn(modifier, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(20.dp)) {
         item {
             ScreenToolbar("Moje wydatki", onBack = onBack, backEnabled = !state.busy) {
                 ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
@@ -52,15 +60,21 @@ internal fun MyExpensesScreen(
         }
         groups.forEach { group ->
             item {
-                Text(group.name, style = MaterialTheme.typography.titleLarge)
-                state.groups.orEmpty().firstOrNull { it.id == group.groupId }?.let { availableGroup ->
-                    TextButton(onClick = { onOpenGroup(availableGroup) }, enabled = !state.busy) {
-                        Text("Otwórz grupę ${group.name}")
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(group.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    state.groups.orEmpty().firstOrNull { it.id == group.groupId }?.let { availableGroup ->
+                        TextButton(onClick = { onOpenGroup(availableGroup) }, enabled = !state.busy) {
+                            Text("Otwórz grupę")
+                        }
                     }
                 }
             }
             items(group.expenses, key = { it.id }) { expense ->
-                ExpenseCard(expense)
+                ExpenseRow(expense, showYear = true)
             }
         }
     }
@@ -114,7 +128,18 @@ internal fun ProfileScreen(
             ToolbarAction(R.drawable.ic_refresh, "Odśwież profil", onReload, !state.busy)
         }
         RequestStatus(state)
-        ChoiceMenu("Motyw", theme.label, ThemeMode.entries.map { it to it.label }, true, onTheme)
+        Column {
+            Text("Motyw", style = MaterialTheme.typography.titleSmall)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                ThemeMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = mode == theme,
+                        onClick = { onTheme(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                    ) { Text(mode.label) }
+                }
+            }
+        }
         state.profile?.let { ProfileFields(it, state.busy, state.notice, onSave, onSetInitialPassword) }
         Text("Klucze dostępu", style = MaterialTheme.typography.titleLarge)
         if (BuildConfig.BACKEND_URL.startsWith("https://")) {
@@ -159,9 +184,18 @@ private fun ProfileFields(
         }
     }
     Text(profile.username, style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Imię") }, enabled = !busy)
-    OutlinedTextField(surname, { surname = it }, Modifier.fillMaxWidth(), label = { Text("Nazwisko") }, enabled = !busy)
-    OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("E-mail") }, enabled = !busy)
+    OutlinedTextField(
+        name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Imię") }, enabled = !busy,
+        singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+    )
+    OutlinedTextField(
+        surname, { surname = it }, Modifier.fillMaxWidth(), label = { Text("Nazwisko") }, enabled = !busy,
+        singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+    )
+    OutlinedTextField(
+        email, { email = it }, Modifier.fillMaxWidth(), label = { Text("E-mail") }, enabled = !busy,
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+    )
     if (!profile.requiresPasswordSetup) {
         SecretField("Obecne hasło", password, !busy) { password = it }
     }

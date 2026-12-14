@@ -319,6 +319,15 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         loadMembers()
     }
 
+    fun editGroupFromList(group: Group) = runRequest {
+        val details = api.group(group.id)
+        val expenses = api.expenses(group.id)
+        val members = api.members()
+        mutableState.value = mutableState.value.copy(
+            selectedGroup = details, expenses = expenses, groupFormOpen = true, availableMembers = members,
+        )
+    }
+
     fun loadMembers() = runRequest {
         mutableState.value = mutableState.value.copy(availableMembers = api.members())
     }
@@ -354,6 +363,12 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
 
     fun deleteGroup() {
         val id = mutableState.value.selectedGroup?.id ?: return
+        deleteGroupById(id)
+    }
+
+    fun deleteGroupFromList(group: Group) = deleteGroupById(group.id)
+
+    private fun deleteGroupById(id: Long) {
         runRequest {
             api.deleteGroup(id)
             val current = mutableState.value
@@ -425,6 +440,16 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         if (current.busy || current.expenses == null) return
         mutableState.value = current.copy(settlementOpen = true, settlements = null, convertedToPln = false)
         loadSettlement(false)
+    }
+
+    fun openSettlementFromList(group: Group) = runRequest {
+        val details = api.group(group.id)
+        val expenses = api.expenses(group.id)
+        val settlements = api.settlements(group.id, false)
+        mutableState.value = mutableState.value.copy(
+            selectedGroup = details, expenses = expenses, settlementOpen = true,
+            settlements = settlements, convertedToPln = false,
+        )
     }
 
     fun loadSettlement(recalculate: Boolean) {

@@ -145,6 +145,46 @@ describe('AddExpenseComponent', () => {
     http.verify();
   });
 
+  it('fills another group from quick entry, uses personal categories and waits for explicit submit', () => {
+    const fixture = TestBed.createComponent(AddExpenseComponent);
+    fixture.detectChanges();
+    const form: AddExpenseDialogComponent = fixture.debugElement.query(By.directive(AddExpenseDialogComponent)).componentInstance;
+    const input: HTMLTextAreaElement = fixture.nativeElement.querySelector('.quick-entry textarea');
+    input.value = 'Urlop 49,99 Netflix';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', cancelable: true}));
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/category-preferences').flush({
+      automatic: true,
+      entries: [{name: 'netflix', rule: true, count: 0, choices: [{category: 'HOME_OTHER', percent: 100}]}]
+    });
+    expect(form.group.id).toBe(22);
+    expect(form.selectedCategory()).toBe(enumValueToCategory('HOME_OTHER'));
+    expect(form.expenseForm.value).toMatchObject({
+      description: 'Netflix', currency: 'EUR', payerId: 1, splits: {1: 24.99, 2: 25}
+    });
+    expect(form.isSplitValid).toBe(true);
+    http.expectNone(req => req.method === 'POST');
+    form.onSubmit();
+    const check = http.expectOne('/api/v1/expenses/similar');
+    expect(check.request.body).toMatchObject({amount: 49.99, groupId: 22, category: 'HOME_OTHER'});
+    check.flush(false);
+    http.expectOne('/api/expenses').flush({}, {status: 400, statusText: 'Test failure'});
+    http.verify();
+  });
+
+  it('keeps form data intact on a bad quick entry and never switches groups in a dialog', () => {
+    const dialog = TestBed.inject(MatDialog).open(AddExpenseDialogComponent, {data: {group: groups[0]}});
+    TestBed.tick();
+    const form = dialog.componentInstance;
+    form.expenseForm.patchValue({description: 'Bilety', amount: '45'});
+    form.quickText.set('Urlop 90 Hotel');
+    form.applyQuickEntry();
+    expect(form.quickError()).toBeTruthy();
+    expect(form.group.id).toBe(11);
+    expect(form.expenseForm.value).toMatchObject({description: 'Bilety', amount: '45'});
+  });
+
   it('preserves a manual category when the history request completes late', () => {
     const fixture = TestBed.createComponent(AddExpenseComponent);
     fixture.detectChanges();

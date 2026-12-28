@@ -30,7 +30,7 @@ export function guessCategory(name: string) {
   const lower = name.toLocaleLowerCase('pl');
   const patterns: [RegExp, string][] = [
     [/pizza|restauracj|obiad|kolacj|śniadani|kebab|burger|kawiarn/, 'restaurant'],
-    [/spożyw|biedronk|lidl|żabka|auchan|carrefour|zakupy/, 'shopping_basket'],
+    [/spożyw|biedr|biedronk|lidl|żabka|auchan|carrefour|zakupy/, 'shopping_basket'],
     [/czynsz|wynajem|komorne/, 'home'], [/netflix|kino|film/, 'movie'],
     [/spotify|koncert|muzyk/, 'music_note'], [/apteka|lekarz|szpital|leki/, 'medical_services'],
     [/ubezpieczen/, 'security'], [/prezent/, 'card_giftcard'], [/piwo|wino|alkohol/, 'liquor'],

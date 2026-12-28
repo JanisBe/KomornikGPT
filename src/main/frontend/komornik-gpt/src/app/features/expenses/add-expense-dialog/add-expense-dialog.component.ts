@@ -1,3 +1,4 @@
+import {CdkTextareaAutosize} from '@angular/cdk/text-field';
 import {Router} from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -49,13 +50,14 @@ import {DATE_PROVIDERS} from '../../../core/config/date.config';
 import {AuthService} from '../../../core/services/auth.service';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {NotificationService} from '../../../core/services/notification.service';
+import {parseQuickExpense} from './quick-expense';
 import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
 
 @Component({
   selector: 'app-add-expense-dialog',
   standalone: true,
   imports: [
-    ExpenseNotesComponent, CommonModule,
+    ExpenseNotesComponent, CommonModule, CdkTextareaAutosize,
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
@@ -99,6 +101,36 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               <button type="button" mat-button (click)="restoreDraft(saved)">Wznów</button>
               <button type="button" mat-button (click)="forgetDraft()">Odrzuć</button>
             </div>
+          }
+          @if (!isEditMode && !copied()) {
+            <div class="quick-entry">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Szybki wpis</mat-label>
+                <mat-icon matPrefix>bolt</mat-icon>
+                <textarea matInput #quick maxlength="300" autocomplete="off" enterkeyhint="done"
+                          cdkTextareaAutosize cdkAutosizeMinRows="1" cdkAutosizeMaxRows="4"
+                          [value]="quickText()" [disabled]="busy()" aria-describedby="quick-feedback"
+                          (input)="quickText.set(quick.value); quickError.set(''); quickSummary.set('')"
+                          (keydown.enter)="applyQuickEntry($event)"></textarea>
+                @if (quickText()) {
+                  <button type="button" mat-icon-button matSuffix aria-label="Wyczyść szybki wpis"
+                          (click)="quickText.set(''); quickError.set(''); quick.focus()">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                }
+              </mat-form-field>
+              <button type="button" mat-stroked-button [disabled]="busy() || !quickText().trim()"
+                      (click)="applyQuickEntry()">
+                Uzupełnij
+              </button>
+            </div>
+            @if (quickError()) {
+              <p id="quick-feedback" role="alert">{{ quickError() }}</p>
+            } @else if (quickSummary()) {
+              <p id="quick-feedback" class="quick-hint" role="status">{{ quickSummary() }}</p>
+            } @else {
+              <p id="quick-feedback" class="quick-hint">Np. „{{ quickExample }}”. Enter uzupełni formularz.</p>
+            }
           }
           @if (copied()) {
             <p role="status">Kopia wydatku z dzisiejszą datą. Sprawdź kwotę i podział.</p>
@@ -289,7 +321,8 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                 <mat-icon>save</mat-icon>
                 Zapisz szkic
               </button>
-              <button mat-stroked-button type="button" [disabled]="busy() || !expenseForm.valid || !isSplitValid"
+              <button mat-stroked-button type="button"
+                      [disabled]="busy() || !!quickText().trim() || !expenseForm.valid || !isSplitValid"
                       (click)="onSubmit(true)">Zapisz i dodaj kolejny
               </button>
             </div>
@@ -320,7 +353,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               <button mat-flat-button
                       color="primary"
                       type="submit"
-                      [disabled]="busy() || !expenseForm.valid || !isSplitValid">
+                      [disabled]="busy() || !!quickText().trim() || !expenseForm.valid || !isSplitValid">
                 <mat-icon>add_circle</mat-icon>
                 @if (busy()) {
                   Zapisywanie…
@@ -496,6 +529,41 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       min-width: 0;
     }
 
+    .quick-entry {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .quick-entry mat-form-field {
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
+    @media (max-width: 520px) {
+      .quick-entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .quick-entry:has([matSuffix]) {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: end;
+      }
+
+      .quick-entry mat-form-field {
+        width: 100%;
+      }
+    }
+
+    .quick-hint {
+      margin: 6px 0 20px;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+      overflow-wrap: anywhere;
+    }
+
     .category-name-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -663,6 +731,9 @@ export class AddExpenseDialogComponent implements OnInit {
   readonly editedId = this.data?.expense?.id;
   readonly draft = signal<Draft | null>(null);
   readonly copied = signal(false);
+  readonly quickText = signal('');
+  readonly quickError = signal('');
+  readonly quickSummary = signal('');
   readonly draftStored = signal(false);
   readonly suggestion = signal<CategoryHint | undefined>(undefined);
   readonly defaultCategory = DEFAULT_CATEGORY;
@@ -690,6 +761,47 @@ export class AddExpenseDialogComponent implements OnInit {
     this.tools.duplicate(this.data.expense, this.group.id);
     this.dialogRef?.close();
     void this.router.navigate(['/add-expense']);
+  }
+
+  get quickExample() {
+    return this.dialogRef ? 'Wczoraj pizza 120 na wszystkich' : this.group.name + ' 150 Biedronka';
+  }
+
+  applyQuickEntry(event?: Event) {
+    event?.preventDefault();
+    if (this.busy() || !this.quickText().trim()) return;
+    const groups = this.dialogRef ? [this.group] : this.groups();
+    const user = this.authService.getLoggedUser();
+    if (!user) {
+      this.quickError.set('Zaloguj się ponownie, aby dodać wydatek.');
+      return;
+    }
+    const result = parseQuickExpense(this.quickText(), groups, this.group, user.id);
+    if ('error' in result) {
+      this.quickError.set(result.error);
+      return;
+    }
+    const {group, description, cents, date, currency, payerId, participants} = result;
+    if (group.id !== this.group.id && this.notes()?.value()) {
+      this.quickError.set('Przed zmianą grupy usuń komentarz lub odłącz plik.');
+      return;
+    }
+    if (group.id !== this.group.id) this.changeGroup(group);
+    this.switching = true;
+    this.lastEditedField = null;
+    const splits = Object.fromEntries(group.members.map(m => [m.id, '0']));
+    this.expenseForm.patchValue({description, amount: String(cents / 100), currency, date, payerId, splits});
+    this.distributeAmount(cents, participants);
+    this.switching = false;
+    this.suggest(description);
+    this.storeDraft();
+    this.quickError.set('');
+    this.quickText.set('');
+    const payer = group.members.find(m => m.id === payerId)!;
+    const amount = (cents / 100).toLocaleString('pl-PL', {minimumFractionDigits: 2});
+    const shares = participants.length === group.members.length ? 'cała grupa' :
+      participants.map(m => m.name || m.username).join(', ');
+    this.quickSummary.set(`${group.name} · ${amount} ${currency} · ${date.toLocaleDateString('pl-PL')} · Płaci ${payer.name || payer.username} · Podział: ${shares}`);
   }
 
   suggest(name: string) {
@@ -781,7 +893,10 @@ export class AddExpenseDialogComponent implements OnInit {
       this.populateForm({...copy.expense, date: new Date()}, copy.expense.currency);
       this.copied.set(true);
     }
-    this.expenseForm.valueChanges.subscribe(() => this.storeDraft());
+    this.expenseForm.valueChanges.subscribe(() => {
+      this.quickSummary.set('');
+      this.storeDraft();
+    });
     this.expenseForm.get('amount')?.valueChanges.subscribe(() => this.updateTotalSplit());
   }
 
@@ -859,6 +974,10 @@ export class AddExpenseDialogComponent implements OnInit {
   }
 
   onSubmit(another = false) {
+    if (this.quickText().trim()) {
+      this.applyQuickEntry();
+      return;
+    }
     if (this.busy()) return;
     const total = this.totalAmountCents;
     if (total !== null && this.expenseForm.valid && this.isSplitValid) {

@@ -1,3 +1,5 @@
+import {MatDialog} from '@angular/material/dialog';
+import {ConfirmDialogComponent} from '../../shared/ui/confirm-dialog.component';
 import {DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, inject, input, output, signal} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
@@ -83,6 +85,7 @@ export class ExpenseNotesComponent {
   readonly notes = signal<ExpenseNote[]>([]);
   readonly busy = signal(false);
   readonly failed = signal(false);
+  private readonly dialog = inject(MatDialog);
   private readonly api = inject(ExpenseToolsService);
   private readonly notifications = inject(NotificationService);
 
@@ -137,9 +140,15 @@ export class ExpenseNotesComponent {
   }
 
   remove(note: ExpenseNote) {
-    if (!confirm('Usunąć wpis wraz z załącznikiem?')) return;
-    this.busy.set(true);
-    this.api.remove(this.expenseId()!, note.id).subscribe({next: () => this.load(), error: () => this.error()});
+    ConfirmDialogComponent.ask(this.dialog, {
+      title: 'Usuń wpis',
+      message: note.filename ? 'Usunąć wpis wraz z załącznikiem?' : 'Usunąć ten komentarz?',
+      action: 'Usuń', destructive: true
+    }).subscribe(confirmed => {
+      if (!confirmed) return;
+      this.busy.set(true);
+      this.api.remove(this.expenseId()!, note.id).subscribe({next: () => this.load(), error: () => this.error()});
+    });
   }
 
   download(note: ExpenseNote) {

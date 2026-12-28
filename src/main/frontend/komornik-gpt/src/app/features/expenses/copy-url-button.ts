@@ -87,8 +87,11 @@ export class CopyUrlButtonComponent {
   }
 
   copyUrl(): void {
-    this.clipboard.copy(this.url);
-    this.notificationService.showInfo('Skopiowano URL rozliczenia do schowka!');
+    if (this.clipboard.copy(this.url)) {
+      this.notificationService.showInfo('Skopiowano link do rozliczenia.');
+    } else {
+      this.notificationService.showError('Nie udało się skopiować linku.');
+    }
   }
 
   share() {
@@ -101,7 +104,7 @@ export class CopyUrlButtonComponent {
         //jak coś pójdzie nie tak
       });
     } else {
-      alert('Twoja przeglądarka nie obsługuje Web Share API.');
+      this.notificationService.showInfo('Udostępnianie jest niedostępne w tej przeglądarce. Użyj przycisku „Kopiuj link”.');
     }
   }
 }

@@ -8,7 +8,7 @@ import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
 import {MatSelectHarness} from '@angular/material/select/testing';
 import {By} from '@angular/platform-browser';
 import {provideRouter, Router} from '@angular/router';
-import {of} from 'rxjs';
+import {firstValueFrom, of} from 'rxjs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {AuthService} from '../../core/services/auth.service';
 import {GroupService} from '../../core/services/group.service';
@@ -91,18 +91,21 @@ describe('AddExpenseComponent', () => {
     expect(close).toHaveBeenCalledWith(expect.objectContaining({groupId: 11, amount: 10}));
   });
 
-  it('keeps the draft when declining a duplicate and resets it after saving another', () => {
+  it('keeps the draft when declining a duplicate and resets it after saving another', async () => {
     const dialog = TestBed.inject(MatDialog).open(AddExpenseDialogComponent, {data: {group: groups[0]}});
     TestBed.tick();
     const form = dialog.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     form.expenseForm.patchValue({description: 'Obiad', amount: '10'});
     form.splitEqually();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const dialogs = TestBed.inject(MatDialog);
     form.onSubmit(true);
     http.expectOne('/api/v1/expenses/similar').flush(true);
-    expect(confirm).toHaveBeenCalled();
-    confirm.mockRestore();
+    expect(dialogs.openDialogs).toHaveLength(2);
+    const closed = firstValueFrom(dialogs.openDialogs[1].afterClosed());
+    dialogs.openDialogs[1].close(false);
+    await closed;
+    TestBed.tick();
     http.expectNone('/api/expenses');
     expect(localStorage.getItem('komornik:1:draft:11')).toContain('Obiad');
     form.onSubmit(true);

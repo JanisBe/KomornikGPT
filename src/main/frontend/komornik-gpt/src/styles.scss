@@ -33,6 +33,24 @@
   --app-snack-info: #145a76;
   --app-on-snack: #fff;
   @include mat.form-field-overrides((outlined-container-shape: var(--app-radius-small)));
+  @include mat.dialog-overrides((
+    container-color: var(--mat-sys-surface-container-lowest),
+    container-shape: var(--app-radius),
+    subhead-color: var(--mat-sys-on-surface),
+    supporting-text-color: var(--mat-sys-on-surface-variant)
+  ));
+  @include mat.button-overrides((
+    filled-container-height: 44px,
+    protected-container-height: 44px,
+    outlined-container-height: 44px,
+    text-container-height: 44px,
+    outlined-outline-color: var(--mat-sys-outline)
+  ));
+  @include mat.checkbox-overrides((
+    unselected-icon-color: var(--mat-sys-outline),
+    selected-icon-color: var(--mat-sys-primary),
+    selected-checkmark-color: var(--mat-sys-on-primary)
+  ));
   @include mat.select-overrides((panel-background-color: var(--mat-sys-surface)));
   @include mat.option-overrides((
     selected-state-layer-color: var(--mat-sys-primary-container),
@@ -89,12 +107,21 @@ mat-card {
   border: 1px solid var(--mat-sys-outline-variant);
 }
 
-button[color='warn'], mat-icon[color='warn'] {
+button[mat-icon-button][aria-pressed='true']:enabled {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+button[color='warn']:enabled, mat-icon[color='warn'] {
   color: var(--mat-sys-error);
 }
 
 button[mat-raised-button][color='warn']:enabled {
-  background: var(--mat-sys-error);
+  @include mat.button-overrides((
+    protected-container-color: var(--mat-sys-error),
+    protected-state-layer-color: var(--mat-sys-on-error),
+    protected-label-text-color: var(--mat-sys-on-error)
+  ));
   color: var(--mat-sys-on-error);
 }
 
@@ -151,13 +178,19 @@ h1, h2, h3, mat-card-title {
 }
 
 // Material draws the focus and validation outline on the entire field.
-:is(a, button, [tabindex], input, textarea, select):not(.mat-mdc-input-element, mat-form-field mat-select):focus-visible {
+:is(a, button, [tabindex], input, textarea, select):not(:where(.mat-mdc-input-element, mat-form-field mat-select, mat-checkbox input)):focus-visible {
   outline: 3px solid var(--app-focus) !important;
   outline-offset: -3px;
   transition: none;
 }
 
-[mat-flat-button]:focus-visible {
+mat-checkbox:has(input:focus-visible) .mdc-checkbox {
+  outline: 2px solid var(--app-focus);
+  outline-offset: -5px;
+  border-radius: var(--app-radius-small);
+}
+
+:is(button, a):is([mat-flat-button], [mat-raised-button]):focus-visible {
   outline-offset: 3px;
 }
 

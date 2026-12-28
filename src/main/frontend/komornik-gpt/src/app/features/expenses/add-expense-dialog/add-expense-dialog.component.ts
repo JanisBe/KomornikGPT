@@ -10,6 +10,8 @@ import {
   signal,
   viewChild
 } from '@angular/core';
+import {ConfirmDialogComponent} from '../../../shared/ui/confirm-dialog.component';
+import {of, switchMap} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ExpenseNotesComponent} from '../expense-notes.component';
 import {Draft, ExpenseToolsService, guessCategory} from '../../../core/services/expense-tools.service';
@@ -776,13 +778,14 @@ export class AddExpenseDialogComponent implements OnInit {
     if (editedShare === null || editedShare > total || otherMembers.length === 0) return;
 
     const remaining = total - editedShare;
-    const confirmed = confirm(
-      `Przypisana suma (${this.totalSplitAmount.toFixed(2)}) różni się od całkowitej kwoty (${(total / 100).toFixed(2)}).\n` +
-      `Pozostała kwota do rozdzielenia: ${(remaining / 100).toFixed(2)}\n\n` +
-      `Czy przypisać resztę po równo pomiędzy pozostałych ${otherMembers.length} użytkowników?`
-    );
-
-    if (confirmed) this.distributeAmount(remaining, otherMembers);
+    this.lastEditedField = null;
+    ConfirmDialogComponent.ask(this.dialog, {
+      title: 'Rozdziel pozostałą kwotę',
+      message: `Do podziału zostało ${(remaining / 100).toFixed(2)} ${this.expenseForm.value.currency}. Rozdzielić tę kwotę po równo między pozostałe osoby?`,
+      action: 'Rozdziel'
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed) this.distributeAmount(remaining, otherMembers);
+    });
   }
 
   private distributeAmount(cents: number, members: Group['members']) {
@@ -830,10 +833,17 @@ export class AddExpenseDialogComponent implements OnInit {
       const note = this.notes()?.value();
       if (note) expenseData.note = note;
       this.processing.set(true);
-      this.tools.similar(expenseData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: similar => {
+      this.tools.similar(expenseData).pipe(
+        switchMap(similar => similar ? ConfirmDialogComponent.ask(this.dialog, {
+          title: 'Możliwy duplikat',
+          message: 'W tej grupie jest już wydatek z taką samą nazwą, datą, kwotą, walutą i płatnikiem.',
+          action: 'Dodaj mimo to'
+        }) : of(true)),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
+        next: confirmed => {
           this.processing.set(false);
-          if (similar && !confirm('W tej grupie jest już wydatek z taką samą nazwą, datą, kwotą, walutą i płatnikiem. Dodać mimo to?')) return;
+          if (!confirmed) return;
           if (another) this.saveAndContinue(expenseData);
           else if (this.dialogRef) this.dialogRef.close(expenseData);
           else this.submitted.emit(expenseData);

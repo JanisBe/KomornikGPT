@@ -47,7 +47,7 @@ export class ConfirmEmailComponent implements OnInit {
           next: () => {
             this.message.set('Adres e-mail został pomyślnie zweryfikowany. Zostaniesz przekierowany na stronę główną.');
             setTimeout(() => {
-              void this.router.navigate(['/groups']);
+              void this.router.navigate(['/dashboard']);
             }, 3000);
           },
           error: (error) => {

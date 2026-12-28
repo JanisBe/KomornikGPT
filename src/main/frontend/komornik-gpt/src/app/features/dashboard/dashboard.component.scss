@@ -1,0 +1,207 @@
+/* Hallmark 2.0 | scope: app | custom: Komornik Material 3 */
+/* Critique: saldo i kierunek przelewów są widoczne bez rozwijania szczegółów. */
+:host {
+  display: block;
+  max-width: var(--app-max-width);
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 768px), (min-width: 1121px) {
+  .actions .tablet-add {
+    display: none;
+  }
+}
+
+.summary {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  border-radius: var(--app-radius);
+  padding: 8px var(--app-gutter);
+  margin-bottom: var(--app-gutter);
+}
+
+dl, .columns, .stack {
+  display: grid;
+  gap: var(--app-gutter);
+  align-items: start;
+}
+
+dl {
+  margin: 0;
+  padding: 16px 0;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+
+dl + dl, .estimate {
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+dt, .estimate, header, .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+dt {
+  font: var(--mat-sys-label-large);
+}
+
+dt mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+dd {
+  margin: 4px 0 0;
+  font: var(--mat-sys-title-large);
+  font-weight: 700;
+}
+
+.net dd {
+  font: var(--mat-sys-headline-large);
+  font-weight: 700;
+}
+
+.estimate {
+  padding: 8px 0;
+  flex-wrap: wrap;
+  font: var(--mat-sys-body-medium);
+}
+
+.estimate button {
+  color: inherit;
+  height: auto;
+  min-height: 40px;
+}
+
+.columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+header {
+  justify-content: space-between;
+  min-height: 44px;
+  flex-wrap: wrap;
+  padding: 12px var(--app-gutter);
+}
+
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+  font-weight: 700;
+}
+
+.summary h2 {
+  margin-top: 16px;
+}
+
+mat-card p {
+  margin: 0 var(--app-gutter) 24px;
+}
+
+.row {
+  padding: 14px var(--app-gutter);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  text-decoration: none;
+  color: inherit;
+  gap: 12px;
+}
+
+.row:last-child {
+  border-radius: 0 0 var(--app-radius) var(--app-radius);
+}
+
+.row:hover {
+  background: var(--mat-sys-surface-container-low);
+}
+
+.row > span, .row > strong {
+  min-width: 0;
+}
+
+.row mat-icon {
+  flex: none;
+}
+
+.symbol {
+  color: var(--mat-sys-primary);
+}
+
+.money {
+  display: grid;
+  margin-left: auto;
+  text-align: right;
+  font-weight: 750;
+  max-width: 52%;
+  flex-shrink: 0;
+}
+
+small {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.credit {
+  color: var(--app-success);
+}
+
+.debit {
+  color: var(--mat-sys-error);
+}
+
+.placeholder {
+  min-height: 112px;
+  border-radius: var(--app-radius);
+}
+
+.columns .placeholder {
+  background: var(--mat-sys-surface-container-lowest);
+  min-height: 220px;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .net {
+    grid-column: 1 / -1;
+  }
+  .net dd {
+    font-size: 28px;
+  }
+  dd {
+    font-size: 16px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  .row {
+    gap: 8px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .symbol {
+    display: none;
+  }
+  dt {
+    gap: 4px;
+  }
+}

@@ -1,3 +1,4 @@
+import {GroupStyleService} from '../../core/services/group-style.service';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
@@ -49,6 +50,7 @@ export class AddExpenseComponent {
   readonly loading = signal(false);
   readonly loadError = signal(false);
   readonly saving = signal(false);
+  private readonly styles = inject(GroupStyleService);
   private readonly groupService = inject(GroupService);
   private readonly expenses = inject(ExpenseService);
   private readonly notifications = inject(NotificationService);
@@ -64,7 +66,7 @@ export class AddExpenseComponent {
     this.loadError.set(false);
     this.groupService.getMyGroups().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: groups => {
-        this.groups.set(groups);
+        this.groups.set([...this.styles.ordered(groups), ...this.styles.ordered(groups, true)]);
         this.loading.set(false);
       },
       error: () => {

@@ -1,8 +1,11 @@
+import {computed, ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+import {GroupStyle, GroupStyleService} from '../../core/services/group-style.service';
+import {GroupStyleDialogComponent} from './group-style-dialog.component';
 import {GroupCardComponent} from '../../shared/ui/group-card.component';
 import {EmptyStateComponent} from '../../shared/ui/empty-state.component';
 import {PageHeaderComponent} from '../../shared/ui/page-header.component';
 import {responsiveDialog} from '../../shared/ui/responsive-dialog';
-import {ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 import {MatIconModule} from '@angular/material/icon';
@@ -53,6 +56,15 @@ import {NotificationService} from '../../core/services/notification.service';
           Nowa grupa
         </button>
       </app-page-header>
+      @if (groups().length) {
+        <div class="group-tabs">
+          <button mat-button [attr.aria-pressed]="!archive()" (click)="archive.set(false)">Aktywne</button>
+          <button mat-button [attr.aria-pressed]="archive()" (click)="archive.set(true)">
+            <mat-icon>archive</mat-icon>
+            Archiwum ({{ styles.ordered(groups(), true).length }})
+          </button>
+        </div>
+      }
       <div class="groups-grid">
         @if (loadError()) {
           <div class="empty-state">
@@ -65,14 +77,22 @@ import {NotificationService} from '../../core/services/notification.service';
             <p class="mt-3" role="status">Ładowanie grup...</p>
           </div>
         } @else {
-          @for (group of groups(); track group.id) {
-            <app-group-card [group]="group" [canManage]="canEditGroup(group)"
+          @for (group of visible(); track group.id) {
+            <app-group-card [group]="group" [styleSettings]="styles.get(group.id)"
+                            (preference)="saveStyle($event)" (customize)="customize(group.id)"
+                            [canManage]="canEditGroup(group)"
                             (edit)="editGroup(group)" (remove)="deleteGroup(group)"
                             (add)="addExpense(group)" (settle)="settleExpenses(group)" (view)="viewExpenses(group)"/>
           } @empty {
+            @if (archive()) {
+              <app-empty-state heading="Archiwum jest puste" icon="archive"/>
+            } @else if (groups().length) {
+              <app-empty-state heading="Wszystkie grupy są w archiwum" icon="archive"/>
+            } @else {
             <app-empty-state heading="Nie masz jeszcze grup" icon="groups">
               <button mat-stroked-button (click)="openCreateGroupDialog()">Utwórz pierwszą grupę</button>
             </app-empty-state>
+            }
           }
         }
       </div>
@@ -81,8 +101,19 @@ import {NotificationService} from '../../core/services/notification.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .container {
-      max-width: 1200px;
+      max-width: var(--app-max-width);
       margin: auto;
+    }
+
+    .group-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .group-tabs [aria-pressed=true] {
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
     }
     .groups-grid {
       display: grid;
@@ -90,7 +121,7 @@ import {NotificationService} from '../../core/services/notification.service';
       gap: var(--app-gutter);
     }
 
-    .loading-state, .empty-state {
+    .loading-state, .empty-state, app-empty-state {
       text-align: center;
       grid-column: 1 / -1;
     }
@@ -102,6 +133,27 @@ import {NotificationService} from '../../core/services/notification.service';
 })
 export class GroupsComponent implements OnInit {
   groups = signal<Group[]>([]);
+  readonly styles = inject(GroupStyleService);
+  readonly archive = signal(false);
+  readonly visible = computed(() => this.styles.ordered(this.groups(), this.archive()));
+
+  customize(id: number) {
+    this.dialog.open(GroupStyleDialogComponent, {data: this.styles.get(id), width: '420px'})
+      .afterClosed().subscribe(style => {
+      if (style) this.saveStyle(style);
+    });
+  }
+
+  saveStyle(value: GroupStyle) {
+    this.groupService.savePreference(value).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: saved => {
+        this.styles.update(saved);
+        this.notificationService.showSuccess('Zapisano ustawienia grupy');
+      },
+      error: () => this.notificationService.showError('Nie udało się zapisać ustawień grupy')
+    });
+  }
+
   currentUser: User | null = null;
   readonly isLoading = signal(true);
   readonly loadError = signal(false);
@@ -157,6 +209,7 @@ export class GroupsComponent implements OnInit {
       if (result) {
         this.groupService.createGroup(result).subscribe({
           next: (newGroup) => {
+            this.archive.set(false);
             this.groups.update(groups => [...groups, newGroup]);
             this.notificationService.showSuccess('Grupa została utworzona');
           },

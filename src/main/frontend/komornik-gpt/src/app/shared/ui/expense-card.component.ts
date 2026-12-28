@@ -19,9 +19,11 @@ import {Expense} from '../../core/models/expense.model';
         <span class="summary">
           <strong>{{ item.description }}</strong>
           <strong class="amount"><app-amount-display [value]="item.amount" [currency]="item.currency"/></strong>
-          <span class="meta">{{ item.category?.subCategory || 'Ogólne' }} · Płacił: {{ item.payer.name }}
+          <span class="meta">
+            <span>{{ item.category?.subCategory || 'Ogólne' }}</span>
+            <span>Płacił: {{ item.payer.name }}</span>
             @if (showDate()) {
-              · {{ item.date | date:'shortDate':'':'pl' }}
+              <span>{{ item.date | date:'shortDate':'':'pl' }}</span>
             }
           </span>
           <span class="state" [class.paid]="item.isPaid">{{ item.isPaid ? 'Rozliczono' : 'Do rozliczenia' }}</span>
@@ -122,6 +124,8 @@ import {Expense} from '../../core/models/expense.model';
     }
 
     .amount {
+      font-size: 16px;
+      font-weight: 750;
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
@@ -131,6 +135,9 @@ import {Expense} from '../../core/models/expense.model';
     }
 
     .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
       color: var(--mat-sys-on-surface-variant);
     }
 
@@ -161,6 +168,22 @@ import {Expense} from '../../core/models/expense.model';
     .splits .paid {
       background: var(--app-success-container);
       color: var(--app-on-success-container);
+    }
+
+    @media (min-width: 769px) {
+      .state {
+        grid-column: 2;
+        grid-row: 2;
+        text-align: right;
+      }
+
+      .meta {
+        grid-column: 1;
+      }
+
+      .splits {
+        padding-left: 56px;
+      }
     }
 
     @media (max-width: 400px) {

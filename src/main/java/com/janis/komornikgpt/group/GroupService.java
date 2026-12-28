@@ -1,5 +1,7 @@
 package com.janis.komornikgpt.group;
 
+import com.janis.komornikgpt.expense.ActivityDto;
+import com.janis.komornikgpt.expense.ActivityService;
 import com.janis.komornikgpt.exception.GroupNotFoundException;
 import com.janis.komornikgpt.exception.UserNotFoundException;
 import com.janis.komornikgpt.mail.EmailService;
@@ -24,6 +26,7 @@ public class GroupService {
     private final UserRepository userRepository;
     private final UserService userService;
     private final EmailService emailService;
+    private final ActivityService activity;
 
     public List<Group> findAll() {
         return groupRepository.findAll();
@@ -66,13 +69,15 @@ public class GroupService {
 
         group.setUsers(users);
         Group saved = groupRepository.save(group);
+        activity.groupChanged(saved, creator, null);
         scheduleInvitations(saved, creator, request.sendInvitationEmail(), invitations);
         return saved;
     }
 
     @Transactional
     public Group updateGroup(Long id, UpdateGroupRequest request) {
-        Group group = findById(id);
+        Group group = groupRepository.lockForChanges(id).orElseThrow(() -> new GroupNotFoundException("Group not found"));
+        var before = ActivityDto.group(group);
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UserNotFoundException(USER_NOT_FOUND));
@@ -117,6 +122,7 @@ public class GroupService {
         }
 
         Group saved = groupRepository.save(group);
+        activity.groupChanged(saved, currentUser, before);
         scheduleInvitations(saved, currentUser, request.sendInvitationEmail(), invitations);
         return saved;
     }

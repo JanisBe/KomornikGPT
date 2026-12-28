@@ -1,3 +1,4 @@
+import {ExpenseFiltersComponent} from '../../../shared/ui/expense-filters.component';
 import {AmountDisplayComponent} from '../../../shared/ui/amount-display.component';
 import {compactLayout} from '../../../shared/ui/compact-layout';
 import {EmptyStateComponent} from '../../../shared/ui/empty-state.component';
@@ -29,11 +30,11 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
   selector: 'app-my-expenses',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AmountDisplayComponent, EmptyStateComponent, PageHeaderComponent, ExpenseCardComponent, CommonModule, MatTableModule, RouterLink, MatIconModule, MatIconButton, MatTooltipModule, MatDividerModule, MatButtonModule],
+  imports: [ExpenseFiltersComponent, AmountDisplayComponent, EmptyStateComponent, PageHeaderComponent, ExpenseCardComponent, CommonModule, MatTableModule, RouterLink, MatIconModule, MatIconButton, MatTooltipModule, MatDividerModule, MatButtonModule],
   styles: [`
     :host {
       display: block;
-      max-width: 1200px;
+      max-width: var(--app-max-width);
       margin: auto;
     }
 
@@ -113,8 +114,10 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
     }
 
     .expense-table .mat-column-amount {
-      width: 100px;
+      width: 140px;
       text-align: right;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
     }
 
     .expense-table .mat-column-date {
@@ -162,6 +165,17 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
           Eksportuj do Excela
         </button>
       </app-page-header>
+      <app-expense-filters #filters [items]="allExpenses()" [byGroup]="true"/>
+      @if (filters.active()) {
+        @for (section of filters.sections(); track $index) {
+          <h2>{{ section.label }}</h2>
+          @for (expense of section.expenses; track expense.id) {
+            <a class="group-link" [routerLink]="['/groups', expense.group.id]">{{ expense.group.name }}</a>
+            <app-expense-card [expense]="expense" [showDate]="true" [deletable]="true"
+                              (edit)="editExpense(expense, expense.group)" (remove)="deleteExpense(expense)"/>
+          }
+        }
+      } @else {
       @for (group of expensesByGroupKeys(); track group.id) {
         <h2 class="sticky-header"><a [routerLink]="['/groups', group.id]" class="group-link">
           {{ group.name }}
@@ -225,12 +239,12 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
               <td mat-cell *matCellDef="let expense">
                 <button mat-icon-button color="primary"
                         (click)="editExpense(expense, group)"
-                        matTooltip="Edytuj wydatek">
+                        aria-label="Edytuj wydatek" matTooltip="Edytuj wydatek">
                   <mat-icon>edit</mat-icon>
                 </button>
                 <button mat-icon-button color="warn"
                         (click)="deleteExpense(expense)"
-                        matTooltip="Skasuj wydatek">
+                        aria-label="Skasuj wydatek" matTooltip="Skasuj wydatek">
                   <mat-icon>delete</mat-icon>
                 </button>
               </td>
@@ -243,6 +257,7 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
 
         <mat-divider class="expense-group-divider"/>
       }
+      }
     } @else if (isLoading()) {
       <p role="status">Ładowanie wydatków…</p>
     } @else if (!loadError()) {
@@ -253,6 +268,7 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
 export class MyExpensesComponent implements OnInit {
   readonly compact = compactLayout();
   currentUserId = 0;
+  readonly allExpenses = signal<Expense[]>([]);
   expensesByGroup = signal<Map<Group, Expense[]>>(new Map());
   expensesByGroupKeys = signal<Group[]>([]);
   columns = ['description', 'category', 'amount', 'date', 'actions'];
@@ -281,7 +297,6 @@ export class MyExpensesComponent implements OnInit {
         this.expenseService.deleteExpense(expense.id).subscribe({
           next: () => {
             this.loadExpenses();
-            this.notificationService.showSuccess('Usunięto wydatek');
           },
           error: (error) => {
             console.error(error);
@@ -387,6 +402,9 @@ export class MyExpensesComponent implements OnInit {
     }
   }
 
+  private readonly restoreSubscription = this.expenseService.restored$.pipe(takeUntilDestroyed())
+    .subscribe(() => this.loadExpenses());
+
   loadExpenses(): void {
     this.pendingLoad?.unsubscribe();
     this.currentUserId = this.authService.getLoggedUser()?.id ?? 0;
@@ -404,12 +422,13 @@ export class MyExpensesComponent implements OnInit {
         for (const {group, expenses} of result ?? []) {
           if (group && expenses?.length) {
             const normalizedExpenses = this.expenseService.normalizeExpenseCategories(expenses).map(expense => ({
-              ...expense,
+              ...expense, group,
               date: new Date(expense.date)
             }));
             expensesByGroup.set(group, normalizedExpenses);
           }
         }
+        this.allExpenses.set([...expensesByGroup.values()].flat());
         this.expensesByGroup.set(expensesByGroup);
         this.expensesByGroupKeys.set([...expensesByGroup.keys()]);
         this.isLoading.set(false);

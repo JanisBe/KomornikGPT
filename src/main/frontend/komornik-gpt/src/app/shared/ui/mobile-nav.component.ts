@@ -63,7 +63,8 @@ import {MatIcon} from '@angular/material/icon';
 })
 export class MobileNavComponent {
   readonly links = [
-    {path: '/add-expense', icon: 'add_circle', label: 'Dodaj wydatek'},
+    {path: '/dashboard', icon: 'space_dashboard', label: 'Pulpit'},
+    {path: '/add-expense', icon: 'add_circle', label: 'Dodaj'},
     {path: '/groups', icon: 'groups', label: 'Grupy'},
     {path: '/expenses', icon: 'receipt_long', label: 'Wydatki'}
   ];

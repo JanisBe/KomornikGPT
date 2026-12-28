@@ -96,6 +96,7 @@ src/main/java/com/janis/komornikgpt/
 │   └── WebConfig.java        ← CORS / MVC config
 │
 ├── expense/                  ← Expense domain
+│   ├── DashboardRestController.java / DashboardService.java / DashboardDto.java
 │   ├── ExpenseRestController.java
 │   ├── ExpenseService.java
 │   ├── ExpenseSettlementService.java
@@ -133,8 +134,8 @@ src/main/java/com/janis/komornikgpt/
 
 - **Layered architecture:** `Controller → Service → Repository`. No cross-layer skipping.
 - **DTO pattern:** Entities are never exposed directly; use `*Dto` / `*Request` / `*Response` records or classes.
-- **Database Schema:** Handled by Hibernate auto-DDL (`spring.jpa.hibernate.ddl-auto=update` or `create`). Flyway or
-  Liquibase are **not** currently used.
+- **Database schema:** Flyway migrations live in `src/main/resources/db/migration`. Hibernate uses
+  `update` locally and `validate` in production. Group activity starts with V4.
 - **Flat packages per domain:** All classes for a domain live in one package (no sub-packages like `controller/`,
   `service/`). New domains should follow the same convention.
 - **REST controllers:** Return `ResponseEntity<T>`. Annotated with `@RestController`. Path prefix `/api/v1/...`. No
@@ -203,6 +204,8 @@ src/main/frontend/komornik-gpt/
 │       │   └── config/
 │       │
 │       └── features/               ← Feature modules (lazy-loaded)
+│           ├── insights/           ← Group activity, undo and per-currency analytics
+│           ├── dashboard/          ← Signed-in home, balances, transfers and recent expenses
 │           ├── auth/               ← Login, Register, OAuth callback, password flows
 │           ├── groups/             ← Groups list, group details, group form
 │           ├── expenses/           ← Add/view/edit expenses, my-expenses, dialogs
@@ -232,9 +235,18 @@ src/main/frontend/komornik-gpt/
 - **CSRF:** Angular's built-in XSRF handling configured in `app.config.ts` (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN`
   header).
 - **Theming:** Material 3 uses `mat.theme` in `src/styles.scss`. `ThemeService` sets `data-theme` on the document root.
+  The teal palette uses light/dark CSS tokens. Manrope is bundled via `@fontsource-variable/manrope`. The environment
+  diagnostics route `/o` matches only in non-production builds.
 - **Shared UI:** Use standalone components in `src/app/shared/ui/` for group and expense cards, balances, category
   selection, mobile navigation and page states. Spread `responsiveDialog` into large form dialog configs. CSS switches
   to full screen at 768px.
+- **Dashboard:** `/dashboard` loads `GET /api/v1/dashboard` for the authenticated user's memberships. Transfers use the
+  existing settlement algorithm per group and currency. Only `?pln=true` requests an NBP estimate. The dashboard links
+  to the eight most recently updated expenses and the full change history.
+- **Insights:** `GET /api/v1/activity` uses a descending ID cursor. `POST /api/v1/activity/{id}/undo` reverses the
+  author's latest eligible unpaid expense operation if it is still the newest group event. Group deletion cascades to
+  its history. `GET /api/v1/analytics` provides expense shares and monthly balance movements for current memberships.
+  Analytics keeps currencies separate and uses integer minor units in the UI.
 - **Testing:** Run Vitest with jsdom via `pnpm test --watch=false`. Adhere to modern Angular testing practices, using
   `TestBed` combined with
   Component Harnesses (e.g. for Angular Material) where possible.

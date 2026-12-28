@@ -98,7 +98,8 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
                   <mat-form-field appearance="outline">
                     <mat-label>Obecne hasło</mat-label>
                     <input matInput [type]="hideCurrent ? 'password' : 'text'" formControlName="currentPassword">
-                    <button mat-icon-button matSuffix (click)="hideCurrent = !hideCurrent" type="button">
+                    <button mat-icon-button matSuffix [attr.aria-label]="hideCurrent ? 'Pokaż obecne hasło' : 'Ukryj obecne hasło'"
+                            (click)="hideCurrent = !hideCurrent" type="button">
                       <mat-icon>{{ hideCurrent ? 'visibility_off' : 'visibility' }}</mat-icon>
                     </button>
                     @if (profileForm.get('currentPassword')?.errors?.['required'] && profileForm.get('currentPassword')?.touched) {
@@ -111,7 +112,8 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
                   <mat-form-field appearance="outline">
                     <mat-label>Nowe hasło</mat-label>
                     <input matInput [type]="hideNew ? 'password' : 'text'" formControlName="newPassword">
-                    <button mat-icon-button matSuffix (click)="hideNew = !hideNew" type="button">
+                    <button mat-icon-button matSuffix [attr.aria-label]="hideNew ? 'Pokaż nowe hasło' : 'Ukryj nowe hasło'"
+                            (click)="hideNew = !hideNew" type="button">
                       <mat-icon>{{ hideNew ? 'visibility_off' : 'visibility' }}</mat-icon>
                     </button>
                     @if (profileForm.get('newPassword')?.errors?.['minlength'] && profileForm.get('newPassword')?.touched) {
@@ -124,7 +126,8 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
                   <mat-form-field appearance="outline">
                     <mat-label>Potwierdź nowe hasło</mat-label>
                     <input matInput [type]="hideConfirm ? 'password' : 'text'" formControlName="confirmNewPassword">
-                    <button mat-icon-button matSuffix (click)="hideConfirm = !hideConfirm" type="button">
+                    <button mat-icon-button matSuffix [attr.aria-label]="hideConfirm ? 'Pokaż powtórzone hasło' : 'Ukryj powtórzone hasło'"
+                            (click)="hideConfirm = !hideConfirm" type="button">
                       <mat-icon>{{ hideConfirm ? 'visibility_off' : 'visibility' }}</mat-icon>
                     </button>
                     @if (profileForm.get('confirmNewPassword')?.errors?.['required'] && profileForm.get('confirmNewPassword')?.touched) {
@@ -171,27 +174,33 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
 
                   <div class="registered-devices-section">
                     <h4>Zarejestrowane urządzenia</h4>
-                    <mat-list>
-                      @for (cred of credentials(); track cred.id) {
-                        <mat-list-item class="device-item">
-                          <mat-icon matListItemIcon>devices</mat-icon>
-                          <div matListItemTitle>{{ cred.label }}</div>
-                          <div matListItemLine class="device-meta">
-                            Dodano: {{ cred.created | date:'shortDate' }}
-                          </div>
-                          <button mat-icon-button matListItemMeta color="warn" type="button"
-                                  (click)="deletePasskey(cred.id)"
-                                  title="Usuń to urządzenie">
-                            <mat-icon>delete</mat-icon>
-                          </button>
-                        </mat-list-item>
-                      }
-                      @if (credentials().length === 0) {
-                        <mat-list-item>
-                          <span class="no-devices-text">Brak zarejestrowanych urządzeń.</span>
-                        </mat-list-item>
-                      }
-                    </mat-list>
+                    @if (devicesState() === 'loading') {
+                      <p role="status">Ładowanie urządzeń…</p>
+                    } @else if (devicesState() === 'error') {
+                      <p role="alert">Nie udało się pobrać listy urządzeń.</p>
+                      <button type="button" mat-stroked-button (click)="loadPasskeys()">Spróbuj ponownie</button>
+                    } @else {
+                      <mat-list>
+                        @for (cred of credentials(); track cred.id) {
+                          <mat-list-item class="device-item">
+                            <mat-icon matListItemIcon>devices</mat-icon>
+                            <div matListItemTitle>{{ cred.label }}</div>
+                            <div matListItemLine class="device-meta">
+                              Dodano: {{ cred.created | date:'shortDate' }}
+                            </div>
+                            <button mat-icon-button matListItemMeta color="warn" type="button"
+                                    (click)="deletePasskey(cred.id)"
+                                    [attr.aria-label]="'Usuń urządzenie ' + cred.label" title="Usuń to urządzenie">
+                              <mat-icon>delete</mat-icon>
+                            </button>
+                          </mat-list-item>
+                        } @empty {
+                          <mat-list-item>
+                            <span class="no-devices-text">Brak zarejestrowanych urządzeń.</span>
+                          </mat-list-item>
+                        }
+                      </mat-list>
+                    }
                   </div>
                 </div>
               }
@@ -236,7 +245,9 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
 
     .profile-card {
       width: 100%;
-      max-width: 600px;
+      max-width: 640px;
+      padding: clamp(0px, 2vw, 16px);
+      box-sizing: border-box;
       min-width: 0;
       overflow-wrap: anywhere;
     }
@@ -338,6 +349,7 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
       color: inherit;
       display: block;
       width: 100%;
+      box-sizing: border-box;
       padding: 16px;
     }
 
@@ -358,6 +370,7 @@ export class ProfileComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly groupService = inject(GroupService);
   private readonly notificationService = inject(NotificationService);
+  readonly devicesState = signal<'loading' | 'ready' | 'error'>('loading');
   readonly credentials = signal<WebAuthnCredentialDto[]>([]);
   readonly isPasskeyLoading = signal(false);
   readonly isBiometricsSupported = signal(false);
@@ -415,9 +428,13 @@ export class ProfileComponent implements OnInit {
   }
 
   loadPasskeys(): void {
+    this.devicesState.set('loading');
     this.webAuthnService.getCredentials().subscribe({
-      next: (creds) => this.credentials.set(creds),
-      error: (err) => console.error('Failed to load passkeys', err)
+      next: creds => {
+        this.credentials.set(creds);
+        this.devicesState.set('ready');
+      },
+      error: () => this.devicesState.set('error')
     });
   }
 

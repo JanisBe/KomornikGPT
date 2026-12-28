@@ -1,17 +1,18 @@
-import {Routes} from '@angular/router';
+import {environment} from '../environments/environment';
+import {Router, Routes} from '@angular/router';
 import {LayoutComponent} from './layout/layout.component';
 import {AuthService} from './core/services/auth.service';
 import {inject} from '@angular/core';
 import {AuthGuard} from './core/guards/auth.guard';
 
-const redirectToGroupsIfAuthenticated = () => {
+const redirectToDashboardIfAuthenticated = () => {
   const authService = inject(AuthService);
   // Don't redirect if URL contains token
   if (window.location.href.includes('token=')) {
     return true;
   }
   if (authService.isAuthenticated()) {
-    return ['/groups'];
+    return inject(Router).parseUrl('/dashboard');
   }
   return true;
 };
@@ -23,13 +24,13 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        redirectTo: 'groups',
+        redirectTo: 'dashboard',
         pathMatch: 'full'
       },
       {
         path: 'login',
         loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent),
-        canActivate: [redirectToGroupsIfAuthenticated]
+        canActivate: [redirectToDashboardIfAuthenticated]
       },
       {
         path: 'set-password',
@@ -64,6 +65,21 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/confirm-email.component').then(m => m.ConfirmEmailComponent)
       },
       {
+        path: 'dashboard',
+        loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
+        canActivate: [AuthGuard]
+      },
+      {
+        path: 'activity',
+        loadComponent: () => import('./features/insights/history.component').then(m => m.HistoryComponent),
+        canActivate: [AuthGuard]
+      },
+      {
+        path: 'analytics',
+        loadComponent: () => import('./features/insights/analytics.component').then(m => m.AnalyticsComponent),
+        canActivate: [AuthGuard]
+      },
+      {
         path: 'groups',
         loadComponent: () => import('./features/groups/groups.component').then(m => m.GroupsComponent),
         canActivate: [AuthGuard]
@@ -93,12 +109,13 @@ export const routes: Routes = [
       },
       {
         path: 'o',
+        canMatch: [() => !environment.production],
         loadComponent: () => import('./features/about/about.component').then(m => m.AboutComponent)
       }
     ]
   },
   {
     path: '**',
-    redirectTo: 'groups'
+    redirectTo: 'dashboard'
   }
 ];

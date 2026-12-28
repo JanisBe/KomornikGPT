@@ -93,8 +93,10 @@ public class ExpenseRestController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Usuń wydatek")
     public ResponseEntity<Void> deleteExpense(@PathVariable Long id, Principal principal) {
-        expenseService.deleteExpense(id, principal);
-        return ResponseEntity.noContent().build();
+        long event = expenseService.deleteExpense(id, principal);
+        var response = ResponseEntity.noContent();
+        if (event > 0) response.header("X-Undo-Activity", Long.toString(event));
+        return response.build();
     }
 
     @GetMapping("/recalculate/{id}")
@@ -106,8 +108,8 @@ public class ExpenseRestController {
 
     @PostMapping("/groups/{groupId}/settle")
     @Operation(summary = "Rozlicz grupę", description = "Rozlicza zaległe wyliczenia i oznacza długi jako opłacone.")
-    public ResponseEntity<Void> settleGroup(@PathVariable Long groupId) {
-        expenseSettlementService.settleGroup(groupId);
+    public ResponseEntity<Void> settleGroup(@PathVariable Long groupId, Principal principal) {
+        expenseService.settleGroup(groupId, principal);
         return ResponseEntity.noContent().build();
     }
 

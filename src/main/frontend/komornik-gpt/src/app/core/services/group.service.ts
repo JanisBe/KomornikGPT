@@ -1,3 +1,4 @@
+import {GroupStyle} from './group-style.service';
 import {inject, Injectable} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {map, Observable} from 'rxjs';
@@ -10,6 +11,14 @@ import {environment} from '../../../environments/environment';
 export class GroupService {
   private readonly apiUrl = `${environment.apiUrl}/groups`;
   private readonly http = inject(HttpClient);
+
+  preferences() {
+    return this.http.get<GroupStyle[]>(environment.apiUrl + '/v1/groups/preferences');
+  }
+
+  savePreference(value: GroupStyle) {
+    return this.http.put<GroupStyle>(environment.apiUrl + '/v1/groups/preferences', value);
+  }
 
   getGroups(): Observable<Group[]> {
     return this.http.get<GroupResponse[]>(this.apiUrl).pipe(

@@ -26,7 +26,7 @@ class GroupInvitationTest {
     private final UserRepository users = mock(UserRepository.class);
     private final UserService userService = mock(UserService.class);
     private final EmailService mail = mock(EmailService.class);
-    private final GroupService service = new GroupService(groups, users, userService, mail);
+    private final GroupService service = new GroupService(groups, users, userService, mail, mock(com.janis.komornikgpt.expense.ActivityService.class));
     private final User owner = User.builder().id(1L).username("owner").build();
     private final List<Currency> currencies = List.of(Currency.PLN);
 
@@ -83,7 +83,7 @@ class GroupInvitationTest {
         group.setId(7L);
         group.setCreatedBy(owner);
         group.setUsers(List.of(owner));
-        when(groups.findById(7L)).thenReturn(Optional.of(group));
+        when(groups.lockForChanges(7L)).thenReturn(Optional.of(group));
         User guest = User.builder().id(2L).email("guest@example.com").build();
         when(userService.createUserWithoutPassword(any())).thenReturn(new UserCreationResult(guest, true, "setup"));
 

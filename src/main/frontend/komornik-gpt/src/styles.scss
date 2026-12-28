@@ -1,12 +1,38 @@
+/* Hallmark 2.0 | redesign: restyle | scope: app | custom: morski, Manrope */
+/* Critique: saldo i kwota mają pierwszeństwo przed akcjami pomocniczymi. */
 @use '@angular/material' as mat;
+@use '@fontsource-variable/manrope/index.css';
 
 :root {
   @include mat.theme((
-    color: mat.$azure-palette,
-    typography: Roboto,
+    color: mat.$cyan-palette,
+    typography: 'Manrope Variable',
     density: 0
   ));
   color-scheme: light;
+  --mat-sys-primary: light-dark(#006b60, #72dfca);
+  --mat-sys-on-primary: light-dark(#fff, #00382f);
+  --mat-sys-primary-container: light-dark(#bcf5e8, #004f45);
+  --mat-sys-on-primary-container: light-dark(#00362e, #a4f5e2);
+  --mat-sys-surface: light-dark(#fbfdfc, #101816);
+  --mat-sys-surface-container-low: light-dark(#f1f6f4, #151f1d);
+  --mat-sys-surface-container-lowest: light-dark(#fff, #0d1413);
+  --mat-sys-outline-variant: light-dark(#d3e1dd, #364a45);
+  --group-blue: light-dark(#245aa7, #a4c7ff);
+  --group-orange: light-dark(#954400, #ffbd82);
+  --group-rose: light-dark(#a02a58, #ffabc7);
+  --group-violet: light-dark(#7041aa, #d6b7ff);
+  --group-green: light-dark(#3c6b18, #b0db89);
+  --app-radius-small: 12px;
+  --app-radius-medium: 16px;
+  --mat-sys-outline: light-dark(#617470, #93aba5);
+  --app-max-width: 1200px;
+  --app-focus: light-dark(#00554d, #9cfce7);
+  --app-snack-success: #21683b;
+  --app-snack-error: #ac2727;
+  --app-snack-info: #145a76;
+  --app-on-snack: #fff;
+  @include mat.form-field-overrides((outlined-container-shape: var(--app-radius-small)));
   --app-background: var(--mat-sys-surface-container-low);
   --app-info-container: var(--mat-sys-primary-container);
   --app-on-info-container: var(--mat-sys-on-primary-container);
@@ -32,6 +58,7 @@
 html, body {
   margin: 0;
   height: 100%;
+  overflow-x: clip;
   font: var(--mat-sys-body-large);
   background: var(--app-background);
   color: var(--mat-sys-on-surface);
@@ -57,19 +84,19 @@ button[mat-raised-button][color='warn']:enabled {
 .cdk-overlay-pane.app-dialog {
   width: min(800px, 92vw);
   max-height: 90dvh;
-  @include mat.dialog-overrides((container-max-width: 100vw, container-small-max-width: 100vw, container-min-width: 0));
+  @include mat.dialog-overrides((container-max-width: 100%, container-small-max-width: 100%, container-min-width: 0));
 }
 
 @media (max-width: 768px) {
   .cdk-overlay-pane.app-dialog {
-    width: 100vw;
+    width: 100%;
     height: 100dvh;
     max-height: 100dvh;
     @include mat.dialog-overrides((container-shape: 0));
   }
   .mobile-list {
     display: block;
-    border-radius: 16px;
+    border-radius: var(--app-radius-medium);
     overflow: hidden;
   }
   .app-dialog button[mat-flat-button] {
@@ -80,21 +107,91 @@ button[mat-raised-button][color='warn']:enabled {
   }
 }
 
+h1, h2, h3, mat-card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(a, button, [tabindex], input, textarea, select):focus-visible {
+  outline: 3px solid var(--app-focus) !important;
+  outline-offset: -3px;
+  transition: none;
+}
+
+[mat-flat-button]:focus-visible {
+  outline-offset: 3px;
+}
+
+mat-form-field:has(input:focus-visible, textarea:focus-visible) .mat-mdc-text-field-wrapper {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+  border-radius: var(--app-radius-small);
+}
+
+mat-form-field :is(input, textarea):focus-visible {
+  outline: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mat-mdc-dialog-surface, app-page-header {
+    animation: enter-surface 160ms ease-out;
+  }
+  @keyframes enter-surface {
+    from {
+      opacity: .7;
+      transform: translateY(4px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Snackbar styles */
 .success-snackbar {
-  --mat-snack-bar-container-color: #287438;
-  --mat-snack-bar-supporting-text-color: white;
-  --mat-snack-bar-button-color: white;
+  --mat-snack-bar-container-color: var(--app-snack-success);
+  --mat-snack-bar-supporting-text-color: var(--app-on-snack);
+  --mat-snack-bar-button-color: var(--app-on-snack);
 }
 
 .error-snackbar {
-  --mat-snack-bar-container-color: #d32f2f;
-  --mat-snack-bar-supporting-text-color: white;
-  --mat-snack-bar-button-color: white;
+  --mat-snack-bar-container-color: var(--app-snack-error);
+  --mat-snack-bar-supporting-text-color: var(--app-on-snack);
+  --mat-snack-bar-button-color: var(--app-on-snack);
 }
 
 .info-snackbar {
-  --mat-snack-bar-container-color: #175ca4;
-  --mat-snack-bar-supporting-text-color: white;
-  --mat-snack-bar-button-color: white;
+  --mat-snack-bar-container-color: var(--app-snack-info);
+  --mat-snack-bar-supporting-text-color: var(--app-on-snack);
+  --mat-snack-bar-button-color: var(--app-on-snack);
+}
+
+mat-icon[data-group-color="teal"] {
+  color: var(--mat-sys-primary);
+}
+
+mat-icon[data-group-color="blue"] {
+  color: var(--group-blue);
+}
+
+mat-icon[data-group-color="orange"] {
+  color: var(--group-orange);
+}
+
+mat-icon[data-group-color="rose"] {
+  color: var(--group-rose);
+}
+
+mat-icon[data-group-color="violet"] {
+  color: var(--group-violet);
+}
+
+mat-icon[data-group-color="green"] {
+  color: var(--group-green);
 }

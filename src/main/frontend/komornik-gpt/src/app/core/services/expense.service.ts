@@ -1,7 +1,9 @@
+import {ExpenseToolsService} from './expense-tools.service';
 import {AuthService} from './auth.service';
 import {inject, Injectable} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
-import {Observable} from 'rxjs';
+import {map, Observable, Subject, switchMap} from 'rxjs';
+import {InsightsService} from './insights.service';
 import {environment} from '../../../environments/environment';
 import {CreateExpenseDto, Expense, GroupedExpenses, SettlementDto} from '../models/expense.model';
 import {tap} from 'rxjs/operators';
@@ -15,6 +17,11 @@ import {DEFAULT_CATEGORY, enumValueToCategory, type ExpenseCategory} from '../mo
 export class ExpenseService {
   private readonly apiUrl = `${environment.apiUrl}/expenses`;
   private readonly auth = inject(AuthService);
+  readonly addedAnother = new Subject<void>();
+  private readonly tools = inject(ExpenseToolsService);
+  private readonly insights = inject(InsightsService);
+  private readonly restored = new Subject<void>();
+  readonly restored$ = this.restored.asObservable();
   private readonly http = inject(HttpClient);
   private readonly notificationService = inject(NotificationService);
 
@@ -47,8 +54,10 @@ export class ExpenseService {
 
   createExpense(expense: CreateExpenseDto): Observable<Expense> {
     const key = this.lastGroupKey;
-    return this.http.post<Expense & { message: string }>(`${this.apiUrl}`, expense).pipe(
-      tap((response) => {
+    return this.tools.create(expense).pipe(
+      tap((response: Expense & { message?: string }) => {
+        this.tools.rememberCategory(expense.category);
+        this.tools.clearDraft(expense.groupId);
         try {
           if (key) localStorage.setItem(key, String(expense.groupId));
         } catch {
@@ -85,13 +94,31 @@ export class ExpenseService {
   updateExpense(id: number, expense: CreateExpenseDto): Observable<Expense> {
     return this.http.put<Expense>(`${this.apiUrl}/${id}`, expense).pipe(
       tap(() => {
+        this.tools.rememberCategory(expense.category);
         this.notificationService.showInfo('Wydatek został zaktualizowany');
       })
     );
   }
 
   deleteExpense(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, {observe: 'response'}).pipe(
+      map(response => {
+        const event = Number(response.headers.get('X-Undo-Activity'));
+        if (!event) {
+          this.notificationService.showSuccess('Usunięto wydatek');
+          return;
+        }
+        this.notificationService.offerUndo('Usunięto wydatek').pipe(
+          switchMap(() => this.insights.undo(event))
+        ).subscribe({
+          next: () => {
+            this.restored.next();
+            this.notificationService.showSuccess('Przywrócono wydatek');
+          },
+          error: () => this.notificationService.showError('Nie można cofnąć usunięcia. Sprawdź historię zmian.')
+        });
+      })
+    );
   }
 
   getExpenseForUser(userId: number): Observable<GroupExpenses[]> {

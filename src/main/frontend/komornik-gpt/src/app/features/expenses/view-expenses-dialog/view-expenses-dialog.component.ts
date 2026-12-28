@@ -1,3 +1,5 @@
+import {ExpenseFiltersComponent} from '../../../shared/ui/expense-filters.component';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {compactLayout} from '../../../shared/ui/compact-layout';
 import {responsiveDialog} from '../../../shared/ui/responsive-dialog';
 import {ExpenseCardComponent} from '../../../shared/ui/expense-card.component';
@@ -8,7 +10,7 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {Group} from '../../../core/models/group.model';
-import {Expense, GroupedExpenses} from '../../../core/models/expense.model';
+import {Expense} from '../../../core/models/expense.model';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {AddExpenseDialogComponent} from '../add-expense-dialog/add-expense-dialog.component';
 import {ConfirmDeleteDialogComponent} from './confirm-delete-dialog.component';
@@ -20,7 +22,7 @@ import {NotificationService} from '../../../core/services/notification.service';
 @Component({
   selector: 'app-view-expenses-dialog',
   standalone: true,
-  imports: [ExpenseCardComponent,
+  imports: [ExpenseFiltersComponent, ExpenseCardComponent,
     CommonModule,
     MatDialogModule,
     MatButtonModule,
@@ -43,10 +45,11 @@ import {NotificationService} from '../../../core/services/notification.service';
       </div>
 
       <mat-dialog-content>
-        @for (group of groupedExpenses; track group.date) {
+        <app-expense-filters #filters [items]="expenses"/>
+        @for (group of filters.sections(); track group.label) {
           <div class="date-group">
             <div class="date-header">
-              {{ group.date | date:'shortDate':'':'pl' }}
+              {{ group.label }}
             </div>
             @if (compact()) {
               <div class="mobile-list">
@@ -289,7 +292,6 @@ import {NotificationService} from '../../../core/services/notification.service';
 export class ViewExpensesDialogComponent implements OnInit {
   readonly compact = compactLayout();
   expenses: Expense[] = [];
-  groupedExpenses: GroupedExpenses[] = [];
 
   public data = inject<{ group: Group }>(MAT_DIALOG_DATA);
   private readonly expenseService = inject(ExpenseService);
@@ -301,11 +303,13 @@ export class ViewExpensesDialogComponent implements OnInit {
     this.loadExpenses();
   }
 
+  private readonly restoreSubscription = this.expenseService.restored$.pipe(takeUntilDestroyed())
+    .subscribe(() => this.loadExpenses());
+
   loadExpenses() {
     this.expenseService.getExpensesByGroup(this.data.group.id).subscribe({
       next: (expenses) => {
         this.expenses = this.expenseService.normalizeExpenseCategories(expenses);
-        this.groupedExpenses = this.expenseService.groupExpensesByDay(this.expenses);
       },
       error: (error) => {
         console.error(error);
@@ -325,8 +329,6 @@ export class ViewExpensesDialogComponent implements OnInit {
         this.expenseService.deleteExpense(expense.id).subscribe({
           next: () => {
             this.expenses = this.expenses.filter(e => e.id !== expense.id);
-            this.groupedExpenses = this.expenseService.groupExpensesByDay(this.expenses);
-            this.notificationService.showSuccess('Usunięto wydatek');
           },
           error: (error) => {
             console.error(error);

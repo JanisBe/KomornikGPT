@@ -1,3 +1,5 @@
+import {ExpenseFiltersComponent} from '../../shared/ui/expense-filters.component';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {EmptyStateComponent} from '../../shared/ui/empty-state.component';
 import {MemberAvatarComponent} from '../../shared/ui/member-avatar.component';
 import {responsiveDialog} from '../../shared/ui/responsive-dialog';
@@ -23,7 +25,7 @@ import {ExpenseService} from '../../core/services/expense.service';
 import {User} from '../../core/models/user.model';
 import {EditGroupDialogComponent} from './edit-group-dialog/edit-group-dialog.component';
 import {DeleteGroupDialogComponent} from './delete-group-dialog/delete-group-dialog.component';
-import {Expense, GroupedExpenses} from '../../core/models/expense.model';
+import {Expense} from '../../core/models/expense.model';
 import {MatTabsModule} from '@angular/material/tabs';
 import {CommonModule} from '@angular/common';
 import {CopyUrlButtonComponent} from '../expenses/copy-url-button';
@@ -33,7 +35,7 @@ import {NotificationService} from '../../core/services/notification.service';
 @Component({
   selector: 'app-group-details',
   standalone: true,
-  imports: [EmptyStateComponent, MemberAvatarComponent, BalanceSummaryComponent, ExpenseCardComponent, RouterModule, MatCardModule, MatIconModule, MatButtonModule, MatListModule, MatProgressSpinner, MatTooltipModule, MatMenuModule, MatTabsModule, CommonModule, CopyUrlButtonComponent],
+  imports: [ExpenseFiltersComponent, EmptyStateComponent, MemberAvatarComponent, BalanceSummaryComponent, ExpenseCardComponent, RouterModule, MatCardModule, MatIconModule, MatButtonModule, MatListModule, MatProgressSpinner, MatTooltipModule, MatMenuModule, MatTabsModule, CommonModule, CopyUrlButtonComponent],
   template: `
     @if (group; as g) {
       <div class="container">
@@ -73,6 +75,14 @@ import {NotificationService} from '../../core/services/notification.service';
                   <mat-icon>more_vert</mat-icon>
                 </button>
                 <mat-menu #cardMenu="matMenu" xPosition="before">
+                  @if (currentUser && isMember) {
+                    <a mat-menu-item routerLink="/activity" [queryParams]="{group: g.id}">
+                      <mat-icon>history</mat-icon>Historia zmian
+                    </a>
+                    <a mat-menu-item routerLink="/analytics" [queryParams]="{group: g.id}">
+                      <mat-icon>bar_chart</mat-icon>Statystyki
+                    </a>
+                  }
                   <button mat-menu-item (click)="editGroup(group)" [disabled]="!canEditGroup(group)">
                     <mat-icon>edit</mat-icon>
                     <span>Edytuj grupę</span>
@@ -105,16 +115,17 @@ import {NotificationService} from '../../core/services/notification.service';
                     <p role="alert">Nie udało się pobrać wydatków.</p>
                     <button mat-stroked-button (click)="loadExpenses()">Spróbuj ponownie</button>
                   </div>
-                } @else if (groupedExpenses.length === 0) {
+                } @else if (expenses.length === 0) {
                   <app-empty-state icon="receipt_long" heading="Brak wydatków">
                     <button mat-stroked-button (click)="addExpense(group)">Dodaj pierwszy wydatek</button>
                   </app-empty-state>
                 } @else {
+                  <app-expense-filters #filters [items]="expenses"/>
                   <div class="expenses-content">
-                    @for (expenseGroup of groupedExpenses; track expenseGroup.date) {
+                    @for (expenseGroup of filters.sections(); track expenseGroup.label) {
                       <div class="date-group">
                         <div class="date-header">
-                          {{ expenseGroup.date | date:'shortDate':'':'pl' }}
+                          {{ expenseGroup.label }}
                         </div>
                         <div class="expenses-list">
                           @for (expense of expenseGroup.expenses; track expense.id) {
@@ -172,7 +183,7 @@ import {NotificationService} from '../../core/services/notification.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .container {
-      max-width: 1200px;
+      max-width: var(--app-max-width);
       margin: 0 auto;
       padding: 0;
       display: flex;
@@ -217,7 +228,7 @@ import {NotificationService} from '../../core/services/notification.service';
       line-height: 1.2;
       margin: 0;
       font-size: 28px;
-      font-weight: 500;
+      font-weight: 750;
     }
 
     .description {
@@ -257,7 +268,7 @@ import {NotificationService} from '../../core/services/notification.service';
       border: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
       border-radius: 8px;
       background: var(--mat-sys-surface-container-low, #fafafa);
-      transition: background-color 0.2s ease;
+      overflow-wrap: anywhere;
     }
 
     .member-card:hover {
@@ -310,11 +321,6 @@ import {NotificationService} from '../../core/services/notification.service';
       padding: 24px;
     }
 
-    .date-group {
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: 9px;
-    }
-
     .date-group + .date-group {
       margin-top: 20px;
     }
@@ -327,15 +333,14 @@ import {NotificationService} from '../../core/services/notification.service';
     }
 
     .date-header {
-      background: var(--mat-sys-surface-container, #f5f5f5);
-      padding: 12px 16px;
+      background: var(--mat-sys-surface-container-low);
+      color: var(--mat-sys-primary);
+      padding: 10px 12px;
       font-size: 16px;
       font-weight: 500;
-      border-radius: 8px 8px 0 0;
+      border-radius: var(--app-radius-small) var(--app-radius-small) 0 0;
       border-bottom: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
-      position: sticky;
-      top: 0;
-      z-index: 1;
+      font-variant-numeric: tabular-nums;
     }
 
     .expenses-list {
@@ -414,7 +419,6 @@ export class GroupDetailsComponent implements OnInit {
   }
 
   expenses: Expense[] = [];
-  groupedExpenses: GroupedExpenses[] = [];
   expensesLoading = signal(false);
   selectedTabIndex = 0;
   viewToken: string | null = null;
@@ -458,6 +462,12 @@ export class GroupDetailsComponent implements OnInit {
     });
   }
 
+  private readonly addSubscription = this.expenseService.addedAnother.pipe(takeUntilDestroyed())
+    .subscribe(() => this.loadExpenses());
+
+  private readonly restoreSubscription = this.expenseService.restored$.pipe(takeUntilDestroyed())
+    .subscribe(() => this.loadExpenses());
+
   loadExpenses(): void {
     if (!this.group) return;
 
@@ -466,7 +476,6 @@ export class GroupDetailsComponent implements OnInit {
     this.expenseService.getExpensesByGroup(this.group.id, this.viewToken).subscribe({
       next: (expenses) => {
         this.expenses = this.expenseService.normalizeExpenseCategories(expenses);
-        this.groupedExpenses = this.expenseService.groupExpensesByDay(this.expenses);
         this.expensesLoading.set(false);
       },
       error: (error) => {

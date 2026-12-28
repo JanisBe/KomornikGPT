@@ -156,7 +156,7 @@ export class AuthService {
           this.currentUserSubject.next(user);
           // Only navigate if we're on the login page
           if (this.router.url === '/login') {
-            void this.router.navigate(['/groups']);
+            void this.router.navigate(['/dashboard']);
           }
         } else {
           this.currentUserSubject.next(null);

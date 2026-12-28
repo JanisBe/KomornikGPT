@@ -1,3 +1,5 @@
+import {ExpenseFiltersComponent} from '../../shared/ui/expense-filters.component';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ConfirmDeleteDialogComponent} from './view-expenses-dialog/confirm-delete-dialog.component';
 import {compactLayout} from '../../shared/ui/compact-layout';
 import {responsiveDialog} from '../../shared/ui/responsive-dialog';
@@ -8,7 +10,7 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {Group} from '../../core/models/group.model';
-import {Expense, GroupedExpenses} from '../../core/models/expense.model';
+import {Expense} from '../../core/models/expense.model';
 import {ExpenseService} from '../../core/services/expense.service';
 import {CopyUrlButtonComponent} from './copy-url-button';
 import {ActivatedRoute, Router} from '@angular/router';
@@ -26,7 +28,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
 @Component({
   selector: 'app-view-expenses',
   standalone: true,
-  imports: [ExpenseCardComponent,
+  imports: [ExpenseFiltersComponent, ExpenseCardComponent,
     CommonModule,
     MatButtonModule,
     MatIconModule,
@@ -58,10 +60,11 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
             <mat-spinner></mat-spinner>
           </div>
         } @else {
+          <app-expense-filters #filters [items]="expenses"/>
           @if (compact()) {
             <div class="mobile-list">
-              @for (group of groupedExpenses; track group.date) {
-                <h3>{{ group.date | date:'shortDate':'':'pl' }}</h3>
+              @for (group of filters.sections(); track group.label) {
+                <h3>{{ group.label }}</h3>
                 @for (expense of group.expenses; track expense.id) {
                   <app-expense-card [expense]="expense" [editable]="!!currentUser?.authenticated"
                                     [deletable]="!!currentUser?.authenticated"
@@ -85,10 +88,10 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
                 </tr>
                 </thead>
                 <tbody>
-                  @for (group of groupedExpenses; track group.date) {
+                  @for (group of filters.sections(); track group.label) {
                     <tr class="date-header-row">
                       <td [attr.colspan]="currentUser?.authenticated ? 6 : 5">
-                        {{ group.date | date:'shortDate':'':'pl' }}
+                        {{ group.label }}
                       </td>
                     </tr>
                     @for (expense of group.expenses; track expense.id) {
@@ -138,7 +141,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
                         @if (currentUser?.authenticated) {
                           <td data-label="Akcje" class="actions-cell">
                             <button mat-icon-button
-                                    class="delete-button"
+                                    class="delete-button" [attr.aria-label]="'Usuń wydatek ' + expense.description"
                                     (click)="deleteExpense(expense)"
                                     matTooltip="Usuń wydatek"
                                     color="warn">
@@ -268,9 +271,15 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       margin-bottom: 32px;
     }
 
+    .expense-row td:nth-child(3), .expenses-table th:nth-child(3) {
+      text-align: right;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
     .date-header-row td {
-      background: var(--mat-sys-surface-container-high);
-      color: var(--mat-sys-on-surface);
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-primary);
       padding: 12px 16px;
       font-size: 16px;
       font-weight: 500;
@@ -395,7 +404,6 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
 export class ViewExpensesComponent implements OnInit {
   readonly compact = compactLayout();
   expenses: Expense[] = [];
-  groupedExpenses: GroupedExpenses[] = [];
   group: Group | null = null;
   loading = signal(true);
   private readonly viewer = signal<User | null>(null);
@@ -439,6 +447,9 @@ export class ViewExpensesComponent implements OnInit {
     )
   }
 
+  private readonly restoreSubscription = this.expenseService.restored$.pipe(takeUntilDestroyed())
+    .subscribe(() => this.loadExpenses());
+
   loadExpenses() {
     this.loading.set(true);
     if (!this.group) {
@@ -448,7 +459,6 @@ export class ViewExpensesComponent implements OnInit {
     this.expenseService.getExpensesByGroup(this.group.id, this.viewToken).subscribe({
       next: (expenses) => {
         this.expenses = this.expenseService.normalizeExpenseCategories(expenses);
-        this.groupedExpenses = this.expenseService.groupExpensesByDay(this.expenses);
         this.loading.set(false);
       },
       error: (error) => {
@@ -502,7 +512,6 @@ export class ViewExpensesComponent implements OnInit {
       if (confirmed !== true) return;
       this.expenseService.deleteExpense(expense.id).subscribe({
         next: () => {
-          this.notificationService.showSuccess('Wydatek został usunięty');
           this.loadExpenses();
         },
         error: (error) => {

@@ -20,13 +20,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/groups")
 @RequiredArgsConstructor
-@Tag(name = "Group", description = "Endpointy do zarządzania grupami wydatków")
+@Tag(name = "Group", description = "Endpointy do zarzÄ…dzania grupami wydatkĂłw")
 public class GroupRestController {
     private final GroupService groupService;
     private final UserService userService;
 
     @GetMapping
-    @Operation(summary = "Pobierz wszystkie grupy", description = "Zwraca listę wszystkich dostępnych grup.")
+    @Operation(summary = "Pobierz wszystkie grupy", description = "Zwraca listÄ™ wszystkich dostÄ™pnych grup.")
     public ResponseEntity<List<GroupDto>> getAllGroups() {
         List<GroupDto> groups = groupService.findAll().stream()
                 .map(GroupDto::fromGroup)
@@ -35,7 +35,7 @@ public class GroupRestController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Pobierz grupę po ID", description = "Zwraca szczegóły wybranej grupy wraz z listą członków.")
+    @Operation(summary = "Pobierz grupÄ™ po ID", description = "Zwraca szczegĂłĹ‚y wybranej grupy wraz z listÄ… czĹ‚onkĂłw.")
     public ResponseEntity<GroupDto> getGroupById(@PathVariable Long id, @RequestParam(required = false) String viewToken, Principal principal) {
         Group group = groupService.findById(id);
         if (group.isPublic() && viewToken != null && viewToken.equals(group.getViewToken())) {
@@ -48,11 +48,11 @@ public class GroupRestController {
             }
         }
 
-        throw new GroupNotFoundException("Nie znaleziono grupy lub nie masz dostępu do niej: " + id);
+        throw new GroupNotFoundException("Nie znaleziono grupy lub nie masz dostÄ™pu do niej: " + id);
     }
 
     @PostMapping
-    @Operation(summary = "Utwórz nową grupę", description = "Tworzy nową grupę wydatków na podstawie przekazanych danych.")
+    @Operation(summary = "UtwĂłrz nowÄ… grupÄ™", description = "Tworzy nowÄ… grupÄ™ wydatkĂłw na podstawie przekazanych danych.")
     public ResponseEntity<GroupDto> createGroup(@Valid @RequestBody CreateGroupRequest request) {
         Group createdGroup = groupService.createGroup(request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -60,7 +60,7 @@ public class GroupRestController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Zaktualizuj grupę", description = "Aktualizuje dane dla grupy o podanym ID.")
+    @Operation(summary = "Zaktualizuj grupÄ™", description = "Aktualizuje dane dla grupy o podanym ID.")
     public ResponseEntity<GroupDto> updateGroup(
             @PathVariable Long id,
             @Valid @RequestBody UpdateGroupRequest request) {
@@ -69,14 +69,14 @@ public class GroupRestController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Usuń grupę", description = "Usuwa grupę o podanym ID. Wymaga odpowiednich uprawnień.")
+    @Operation(summary = "UsuĹ„ grupÄ™", description = "Usuwa grupÄ™ o podanym ID. Wymaga odpowiednich uprawnieĹ„.")
     public ResponseEntity<Void> deleteGroup(@PathVariable Long id) {
         groupService.deleteGroup(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/my")
-    @Operation(summary = "Pobierz moje grupy", description = "Zwraca listę grup, do których należy obecnie zalogowany użytkownik.")
+    @Operation(summary = "Pobierz moje grupy", description = "Zwraca listÄ™ grup, do ktĂłrych naleĹĽy obecnie zalogowany uĹĽytkownik.")
     public ResponseEntity<List<GroupDto>> getMyGroups() {
         List<GroupDto> groups = groupService.findGroupsForCurrentUser().stream()
                 .map(GroupDto::fromGroup)

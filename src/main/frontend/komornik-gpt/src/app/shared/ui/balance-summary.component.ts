@@ -30,13 +30,14 @@ import {Expense} from '../../core/models/expense.model';
       align-items: center;
       flex-wrap: wrap;
       gap: 8px 24px;
-      padding: 14px var(--app-gutter);
+      padding: 24px var(--app-gutter);
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
       font: var(--mat-sys-label-large);
     }
 
     .balances {
+      min-width: 0;
       margin-left: auto;
       display: grid;
       gap: 6px;
@@ -44,7 +45,7 @@ import {Expense} from '../../core/models/expense.model';
 
     .balances div {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 84px;
+      grid-template-columns: minmax(0, 1fr) 7em;
       align-items: center;
       gap: 8px;
     }
@@ -57,7 +58,8 @@ import {Expense} from '../../core/models/expense.model';
     @media (max-width: 480px) {
       section {
         display: grid;
-        gap: 4px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
       }
 
       .balances {
@@ -70,7 +72,9 @@ import {Expense} from '../../core/models/expense.model';
     }
 
     strong {
-      font: var(--mat-sys-title-large);
+      font: var(--mat-sys-headline-medium);
+      font-size: clamp(22px, 4vw, 36px);
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
       margin-right: 4px;
     }

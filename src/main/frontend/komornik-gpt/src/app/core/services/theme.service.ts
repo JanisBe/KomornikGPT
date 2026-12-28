@@ -46,6 +46,6 @@ export class ThemeService {
     this.theme.set(theme);
     this.document.documentElement.dataset['theme'] = theme;
     this.document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark-theme' ? '#101418' : '#f8f9ff');
+      ?.setAttribute('content', theme === 'dark-theme' ? '#101816' : '#fbfdfc');
   }
 }

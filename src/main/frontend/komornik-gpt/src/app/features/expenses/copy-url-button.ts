@@ -1,3 +1,6 @@
+import {MatMenuModule} from '@angular/material/menu';
+import {MatDialog} from '@angular/material/dialog';
+import {ShareQrComponent} from './share-qr.component';
 import {ChangeDetectionStrategy, Component, inject, Input, OnInit} from '@angular/core';
 import {Clipboard, ClipboardModule} from '@angular/cdk/clipboard';
 import {NotificationService} from '../../core/services/notification.service';
@@ -10,7 +13,7 @@ import {MatTooltipModule} from '@angular/material/tooltip';
   selector: 'app-copy-url-button',
   standalone: true,
   imports: [
-    ClipboardModule,
+    ClipboardModule, MatMenuModule,
     MatIconModule,
     MatButtonModule,
     MatTooltipModule
@@ -20,10 +23,20 @@ import {MatTooltipModule} from '@angular/material/tooltip';
     <button matTooltip="Skopiuj link do tego rozliczenia" mat-icon-button (click)="copyUrl()" aria-label="Kopiuj link">
       <mat-icon class="copy-icon">content_copy</mat-icon>
     </button>
-      <button matTooltip="Wyślij link do tego rozliczenia" mat-icon-button (click)="share()"
+      <button matTooltip="Wyślij link do tego rozliczenia" mat-icon-button [matMenuTriggerFor]="shareMenu"
               aria-label="Udostępnij link">
         <mat-icon class="copy-icon">share</mat-icon>
       </button>
+      <mat-menu #shareMenu="matMenu">
+        <button mat-menu-item (click)="qr()">
+          <mat-icon>qr_code</mat-icon>
+          Pokaż kod QR
+        </button>
+        <button mat-menu-item (click)="share()">
+          <mat-icon>share</mat-icon>
+          Wyślij link
+        </button>
+      </mat-menu>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,6 +67,24 @@ export class CopyUrlButtonComponent implements OnInit {
     this.url = window.location.origin + '/groups/' + this.groupId + '/expenses';
     if (this.viewToken) {
       this.url += '?token=' + this.viewToken;
+    }
+  }
+
+  private readonly dialog = inject(MatDialog);
+
+  async qr() {
+    try {
+      const {default: qrcode} = await import('qrcode-generator');
+      const qr = qrcode(0, 'M');
+      qr.addData(this.url);
+      qr.make();
+      const image = qr.createDataURL(8, 16);
+      this.dialog.open(ShareQrComponent, {
+        width: '400px',
+        data: {image, name: this.groupName, publicLink: !!this.viewToken}
+      });
+    } catch {
+      this.notificationService.showError('Nie udało się utworzyć kodu QR');
     }
   }
 

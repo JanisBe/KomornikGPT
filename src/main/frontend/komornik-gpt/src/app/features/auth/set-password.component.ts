@@ -58,7 +58,7 @@ import {finalize} from "rxjs";
       <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || isLoading()">
         {{ isLoading() ? 'Zapisywanie...' : 'Zapisz hasło' }}
       </button>
-      <button mat-flat-button color="primary" type="button" [routerLink]="['/groups']" [disabled]="isLoading()">
+      <button mat-flat-button color="primary" type="button" [routerLink]="['/dashboard']" [disabled]="isLoading()">
         Pomiń tym razem
       </button>
     </form>
@@ -119,7 +119,7 @@ export class SetPasswordComponent implements OnInit {
         .subscribe({
           next: () => {
             this.notificationService.showSuccess('Hasło zostało zaktualizowane.');
-            void this.router.navigate(['/groups']);
+            void this.router.navigate(['/dashboard']);
           },
           error: (error) => {
             if (error.status === 404) {

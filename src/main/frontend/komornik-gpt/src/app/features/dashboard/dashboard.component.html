@@ -1,0 +1,164 @@
+<app-page-header [heading]="data()?.name ? 'Cześć, ' + data()?.name + '!' : 'Pulpit'">
+  @if (data()?.groups?.length) {
+    <div class="actions">
+      <a mat-button routerLink="/analytics">
+        <mat-icon>bar_chart</mat-icon>
+        Statystyki</a>
+      <a class="tablet-add" mat-flat-button routerLink="/add-expense">
+        <mat-icon>add</mat-icon>
+        Dodaj wydatek</a>
+      <button (click)="load(estimateRequested())" [disabled]="loading()" aria-label="Odśwież pulpit"
+              mat-icon-button title="Odśwież pulpit">
+        <mat-icon>refresh</mat-icon>
+      </button>
+    </div>
+  }
+</app-page-header>
+
+@if (data(); as dashboard) {
+  @if (dashboard.groups.length) {
+    @if (failed()) {
+      <p role="alert">Nie udało się odświeżyć pulpitu. Widzisz poprzednie dane.
+        <button (click)="load(estimateRequested())" mat-button>Spróbuj ponownie</button>
+      </p>
+    } @else if (loading() && !estimateRequested()) {
+      <p role="status">Odświeżanie pulpitu…</p>
+    }
+    <section aria-label="Saldo ze wszystkich grup" class="summary">
+      @for (total of dashboard.totals; track total.currency) {
+        <dl>
+          <div class="net">
+            <dt>Twoje saldo</dt>
+            <dd>
+              <app-amount-display [currency]="total.currency" [signed]="true" [value]="total.net"/>
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <mat-icon>south_west</mat-icon>
+              Do odbioru
+            </dt>
+            <dd>
+              <app-amount-display [currency]="total.currency" [value]="total.incoming"/>
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <mat-icon>north_east</mat-icon>
+              Do oddania
+            </dt>
+            <dd>
+              <app-amount-display [currency]="total.currency" [value]="total.outgoing"/>
+            </dd>
+          </div>
+        </dl>
+      } @empty {
+        <h2>Saldo zerowe</h2>
+        <p>Nie masz otwartych rozliczeń.</p>
+      }
+      @if (foreign()) {
+        <div aria-live="polite" class="estimate">
+          @if (loading() && estimateRequested()) {
+            <span>Pobieranie kursów NBP…</span>
+          } @else if (estimateRequested() && !failed() && dashboard.estimatedPln === null) {
+            <span>Nie udało się przeliczyć salda. Kwoty w walutach pozostają widoczne.</span>
+            <button (click)="load(true)" mat-button>Spróbuj ponownie</button>
+          } @else if (dashboard.estimatedPln !== null) {
+            <span>Łączne saldo według kursów NBP (orientacyjnie)</span>
+            <strong>
+              <app-amount-display [signed]="true" [value]="dashboard.estimatedPln" currency="PLN"/>
+            </strong>
+          } @else {
+            <button (click)="load(true)" mat-button>
+              <mat-icon>currency_exchange</mat-icon>
+              Przelicz saldo na PLN według NBP
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="columns">
+      <div class="stack">
+        <mat-card>
+          <header><h2>Twoje grupy</h2><a mat-button routerLink="/groups">Zarządzaj</a></header>
+          @for (group of recentGroups(); track group.id) {
+            <a [routerLink]="['/groups', group.id]" class="row">
+              <mat-icon [attr.data-group-color]="styles.get(group.id).color"
+                        class="symbol">{{ styles.get(group.id).icon }}
+              </mat-icon>
+              <strong>{{ group.name }}</strong>
+              <span class="money">
+                @for (balance of group.balances; track balance.currency) {
+                  <app-amount-display [class.credit]="balance.amount > 0" [class.debit]="balance.amount < 0"
+                                      [currency]="balance.currency" [signed]="true" [value]="balance.amount"/>
+                } @empty {
+                  <small>Saldo zerowe</small>
+                }
+              </span>
+              <mat-icon>chevron_right</mat-icon>
+            </a>
+          } @empty {
+            <p>Wszystkie grupy są w archiwum. Ich salda nadal wliczają się do podsumowania.</p>
+          }
+        </mat-card>
+
+        <mat-card>
+          <header><h2>Rozliczenia z osobami</h2></header>
+          @for (transfer of dashboard.transfers; track $index) {
+            <a [routerLink]="['/groups', transfer.groupId]" class="row">
+              <mat-icon [class.credit]="transfer.amount > 0" [class.debit]="transfer.amount < 0">
+                {{ transfer.amount > 0 ? 'south_west' : 'north_east' }}
+              </mat-icon>
+              <span><strong>{{ transfer.name }}</strong><small>{{ groupNames().get(transfer.groupId) }}</small></span>
+              <span class="money">
+                <app-amount-display [currency]="transfer.currency" [signed]="true" [value]="transfer.amount"/>
+                <small>{{ transfer.amount > 0 ? 'do odbioru' : 'do oddania' }}</small>
+              </span>
+            </a>
+          } @empty {
+            <p>Nie masz zaległych przelewów.</p>
+          }
+        </mat-card>
+      </div>
+
+      <mat-card>
+        <header><h2>Ostatnie wydatki</h2><a mat-button routerLink="/activity">Historia zmian</a></header>
+        @for (item of dashboard.activity; track item.id) {
+          <a [routerLink]="['/groups', item.groupId]" class="row">
+            <mat-icon class="symbol">{{ item.paid ? 'task_alt' : 'receipt_long' }}</mat-icon>
+            <span>
+              <strong>{{ item.description }}</strong>
+              <small>{{ groupNames().get(item.groupId) }}</small>
+              <small>Płatnik: {{ item.payer }}</small>
+            </span>
+            <span class="money">
+              <app-amount-display [currency]="item.currency" [value]="item.amount"/>
+              <small>{{ item.time | date:'dd.MM.yyyy, HH:mm' }}</small>
+              @if (item.paid) {
+                <small class="credit">Rozliczono</small>
+              }
+            </span>
+          </a>
+        } @empty {
+          <p>Tu zobaczysz ostatnio dodane i aktualizowane wydatki.</p>
+        }
+      </mat-card>
+    </div>
+  } @else {
+    <app-empty-state heading="Zacznij od pierwszej grupy" icon="groups">
+      <p>Po dodaniu wydatków zobaczysz tutaj swoje saldo i rozliczenia.</p>
+      <a mat-flat-button routerLink="/groups">Przejdź do grup</a>
+    </app-empty-state>
+  }
+} @else if (failed()) {
+  <app-empty-state heading="Nie udało się wczytać pulpitu" icon="cloud_off">
+    <button (click)="load()" mat-stroked-button>Spróbuj ponownie</button>
+  </app-empty-state>
+} @else {
+  <section class="summary placeholder" role="status">Ładowanie salda i grup…</section>
+  <div aria-hidden="true" class="columns">
+    <div class="placeholder"></div>
+    <div class="placeholder"></div>
+  </div>
+}

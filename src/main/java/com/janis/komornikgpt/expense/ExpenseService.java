@@ -35,22 +35,55 @@ public class ExpenseService {
     private final GroupRepository groupRepository;
     private final GroupService groupService;
     private final NBPExchangeService nbpExchangeService;
+    private final ActivityService activity;
+    private final ExpenseNoteService notes;
+    private final ExpenseSettlementService settlements;
+
+    @Transactional(readOnly = true)
+    public boolean similar(CreateExpenseRequest request, Principal principal) {
+        if (!groupService.isUserMemberOfGroup(principal.getName(), request.groupId())) {
+            throw new AccessDeniedException("Not a member");
+        }
+        LocalDateTime start = request.date().toLocalDate().atStartOfDay();
+        return expenseRepository.countSimilar(request.groupId(), request.payerId(), request.description(),
+                request.amount(), request.currency(), start, start.plusDays(1)) > 0;
+    }
+
+    @Transactional(rollbackFor = java.io.IOException.class)
+    public Expense createWithNote(CreateExpenseRequest request, Principal principal, String body,
+                                  org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+        Expense expense = createExpense(request, principal);
+        notes.add(expense.getId(), principal.getName(), body, file);
+        return expense;
+    }
+
+    private Group lockGroup(Long id, Principal principal) {
+        if (id == null) throw new ResourceNotFoundException(EXPENSE_NOT_FOUND);
+        Group group = groupRepository.lockForChanges(id)
+                .orElseThrow(() -> new GroupNotFoundException("Group not found"));
+        if (!groupService.isUserMemberOfGroup(principal.getName(), id)) {
+            throw new AccessDeniedException("Not a member");
+        }
+        return group;
+    }
+
+    @Transactional
+    public void settleGroup(Long groupId, Principal principal) {
+        lockGroup(groupId, principal);
+        User actor = activity.viewer(principal.getName());
+        for (Expense expense : settlements.settleGroup(groupId)) {
+            var paid = ActivityDto.expense(expense);
+            activity.entry(expense, actor, Activity.Kind.SETTLED, paid.withoutPayment());
+        }
+    }
 
     @Transactional
     public Expense createExpense(CreateExpenseRequest request, Principal principal) {
-        // Check if user is member of the group
-        boolean member = Boolean.TRUE.equals(measure("membership",
-                () -> groupService.isUserMemberOfGroup(principal.getName(), request.groupId())));
-        if (!member) {
-            throw new AccessDeniedException("You are not a member of this group");
-        }
+        Group group = measure("membership", () -> lockGroup(request.groupId(), principal));
 
         User payer = measure("payer_lookup", () -> userRepository.findById(request.payerId()))
                 .orElseThrow(
                         () -> new UserNotFoundException(USER_NOT_FOUND_PREFIX + request.payerId()));
-        Group group = measure("group_lookup", () -> groupRepository.findById(request.groupId()))
-                .orElseThrow(
-                        () -> new GroupNotFoundException("Group not found with id: " + request.groupId()));
 
         Expense expense = new Expense();
         expense.setDescription(request.description());
@@ -65,7 +98,9 @@ public class ExpenseService {
             return null;
         });
 
-        return measure("repository_save", () -> expenseRepository.save(expense));
+        Expense saved = measure("repository_save", () -> expenseRepository.save(expense));
+        activity.entry(saved, activity.viewer(principal.getName()), Activity.Kind.CREATED, null);
+        return saved;
     }
 
     private void assignSplits(SplitContainer request, Expense expense) {
@@ -80,16 +115,16 @@ public class ExpenseService {
     }
 
     @Transactional
-    public void deleteExpense(Long id, Principal principal) {
+    public long deleteExpense(Long id, Principal principal) {
+        lockGroup(expenseRepository.groupForExpense(id), principal);
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND));
 
-        // Check if user is member of the group
-        if (!groupService.isUserMemberOfGroup(principal.getName(), expense.getGroup().getId())) {
-            throw new AccessDeniedException("You are not a member of this group");
-        }
+        var before = ActivityDto.expense(expense);
 
+        long event = activity.entry(expense, activity.viewer(principal.getName()), Activity.Kind.DELETED, before);
         expenseRepository.delete(expense);
+        return before.paid() ? 0 : event;
     }
 
     public List<Expense> findAllByGroupId(Long groupId, Principal principal, String viewToken) {
@@ -165,13 +200,11 @@ public class ExpenseService {
 
     @Transactional
     public Expense updateExpense(Long id, UpdateExpenseRequest request, Principal principal) {
+        lockGroup(expenseRepository.groupForExpense(id), principal);
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND));
 
-        // Check if user is member of the group
-        if (!groupService.isUserMemberOfGroup(principal.getName(), expense.getGroup().getId())) {
-            throw new AccessDeniedException("You are not a member of this group");
-        }
+        var before = ActivityDto.expense(expense);
 
         // Update expense fields
         expense.setDescription(request.description());
@@ -187,6 +220,7 @@ public class ExpenseService {
         expense.getSplits().clear();
         assignSplits(request, expense);
 
+        activity.entry(expense, activity.viewer(principal.getName()), Activity.Kind.EDITED, before);
         return expenseRepository.save(expense);
     }
 

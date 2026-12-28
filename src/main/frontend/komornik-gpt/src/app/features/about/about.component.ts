@@ -27,6 +27,10 @@ import {environment} from '../../../environments/environment';
   styles: `table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+    max-width: 800px;
+    margin: auto;
   }
 
   th, td {

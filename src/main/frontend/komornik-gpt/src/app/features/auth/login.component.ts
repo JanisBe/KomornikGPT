@@ -38,7 +38,7 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     <div class="login-container">
       <mat-card class="login-card">
         <mat-card-header>
-          <mat-card-title>Zaloguj się</mat-card-title>
+          <mat-card-title role="heading" aria-level="1">Zaloguj się</mat-card-title>
         </mat-card-header>
 
         @if (isLoading()) {
@@ -69,7 +69,7 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
             </mat-form-field>
 
             @if (errorMessage) {
-              <div class="error-message">{{ errorMessage }}</div>
+              <div role="alert" class="error-message">{{ errorMessage }}</div>
             }
 
             <div class="form-actions">
@@ -108,25 +108,25 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
 
           <div class="social-login-container">
             <div class="social-login">
-              <button mat-raised-button
+              <button mat-stroked-button
                       class="google-btn"
                       (click)="loginWithGoogle()"
                       [disabled]="isLoading()">
-                <img src="assets/google-logo.svg" alt="Google logo" class="social-icon">
+                <img src="assets/google-logo.svg" alt="" class="social-icon">
                 Zaloguj Googlem
               </button>
-              <button mat-raised-button
+              <button mat-stroked-button
                       class="facebook-btn"
                       (click)="loginWithFacebook()"
                       [disabled]="isLoading()">
-                <img src="assets/facebook-logo.svg" alt="Facebook logo" class="social-icon">
+                <img src="assets/facebook-logo.svg" alt="" class="social-icon">
                 Zaloguj Facebookiem
               </button>
-              <button mat-raised-button
+              <button mat-stroked-button
                       class="github-btn"
                       (click)="loginWithGithub()"
                       [disabled]="isLoading()">
-                <img src="assets/github-logo.svg" alt="GitHub logo" class="social-icon" style="background: white">
+                <img src="assets/github-logo.svg" alt="" class="social-icon">
                 Zaloguj GitHubem
               </button>
             </div>
@@ -168,7 +168,15 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
 
     .login-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 448px;
+      padding: clamp(0px, 2vw, 16px);
+      box-sizing: border-box;
+    }
+
+    mat-card-title {
+      font-weight: 750;
+      line-height: 1.3;
+      font-size: 26px;
     }
 
     mat-card-header {
@@ -176,15 +184,11 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
       margin-bottom: 20px;
     }
 
-    mat-card-title {
-      font-size: 24px;
-      margin: 0;
-    }
 
     mat-form-field {
       width: 100%;
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
     }
 
     .form-actions {
@@ -200,11 +204,12 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     .form-actions button {
       width: 100%;
       padding: 8px;
+      min-height: 44px;
     }
 
     .register-link {
       text-align: center;
-      margin: 16px 0;
+      margin: 4px 0;
       width: 100%;
     }
 
@@ -253,35 +258,25 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
       margin-right: 8px;
     }
 
-    .google-btn {
+    .social-login button {
       height: 44px;
-      font-family: 'Roboto', sans-serif;
-      font-weight: 500;
+      margin: 0;
+      color: var(--mat-sys-on-surface);
     }
 
-    .facebook-btn {
-      height: 44px;
-      font-weight: 500;
+    .social-icon {
+      vertical-align: middle;
     }
 
-    .google-btn, .facebook-btn {
-      background-color: var(--mat-sys-surface-container-low, white);
-      color: var(--mat-sys-on-surface, black);
-      border: 1px solid var(--mat-sys-outline, #dadce0);
-    }
-
-    .github-btn {
-      background-color: #24292F;
-      color: white;
-      height: 44px;
-      font-weight: 500;
+    :host-context([data-theme="dark-theme"]) .github-btn img {
+      filter: brightness(0) invert(1);
     }
 
     .divider {
       display: flex;
       align-items: center;
       gap: 16px;
-      margin: 24px 0;
+      margin: 12px 0 16px;
     }
 
     .divider mat-divider {
@@ -355,7 +350,7 @@ export class LoginComponent implements OnInit {
         if (requiresPassword) {
           void this.router.navigate(['/set-password']);
         } else {
-          void this.router.navigate(['/groups']);
+          void this.router.navigate(['/dashboard']);
         }
       }
 
@@ -377,7 +372,7 @@ export class LoginComponent implements OnInit {
       await this.webAuthnService.loginWithPasskey();
       this.isLoading.set(false);
       this.notificationService.showSuccess('Zalogowano pomyślnie!');
-      await this.router.navigate(['/groups']);
+      await this.router.navigate(['/dashboard']);
     } catch (error) {
       this.isLoading.set(false);
       if (error instanceof Error && error.name === 'NotAllowedError') {
@@ -457,10 +452,10 @@ export class LoginComponent implements OnInit {
         if (!enrolled && user.id) {
           this.webAuthnService.dismissPrompt(user.id);
         }
-        void this.router.navigate(['/groups']);
+        void this.router.navigate(['/dashboard']);
       });
     } else {
-      void this.router.navigate(['/groups']);
+      void this.router.navigate(['/dashboard']);
     }
   }
 

@@ -26,6 +26,7 @@ export interface Expense {
 }
 
 export interface CreateExpenseDto {
+  note?: { body: string; file?: File };
   description: string;
   amount: number;
   currency: Currency;

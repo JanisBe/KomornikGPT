@@ -85,11 +85,18 @@ import {ExpenseService} from '../../../core/services/expense.service';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    .mat-column-amount, .transfer strong {
+      text-align: right;
+      font-weight: 750;
+      color: var(--mat-sys-primary);
+    }
+
     .transfer {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 6px;
+      gap: 12px;
+      align-items: baseline;
       padding: 16px;
       background: var(--mat-sys-surface);
       overflow-wrap: anywhere;
@@ -103,7 +110,8 @@ import {ExpenseService} from '../../../core/services/expense.service';
     }
 
     th, td {
-      padding: 8px;
+      overflow-wrap: anywhere;
+      padding: 12px;
     }
   `]
 })

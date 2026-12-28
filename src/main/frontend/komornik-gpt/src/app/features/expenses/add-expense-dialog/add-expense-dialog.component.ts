@@ -1,8 +1,28 @@
+import {Router} from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+  viewChild
+} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ExpenseNotesComponent} from '../expense-notes.component';
+import {Draft, ExpenseToolsService, guessCategory} from '../../../core/services/expense-tools.service';
+import {
+  categoryToEnumValue,
+  DEFAULT_CATEGORY,
+  enumValueToCategory,
+  ExpenseCategory
+} from '../../../core/models/expense-category.model';
 import {compactLayout} from '../../../shared/ui/compact-layout';
 import {ConfirmDeleteDialogComponent} from '../view-expenses-dialog/confirm-delete-dialog.component';
 import {MatBottomSheet} from '@angular/material/bottom-sheet';
 import {CategoryPickerComponent} from '../../../shared/ui/category-picker.component';
-import {ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
@@ -19,7 +39,6 @@ import {Currency} from '../../../core/models/currency.model';
 import {CreateExpenseDto, Expense} from '../../../core/models/expense.model';
 import {DATE_PROVIDERS} from '../../../core/config/date.config';
 import {AuthService} from '../../../core/services/auth.service';
-import {categoryToEnumValue, DEFAULT_CATEGORY, ExpenseCategory} from '../../../core/models/expense-category.model';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {NotificationService} from '../../../core/services/notification.service';
 import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
@@ -28,7 +47,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
   selector: 'app-add-expense-dialog',
   standalone: true,
   imports: [
-    CommonModule,
+    ExpenseNotesComponent, CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
@@ -61,10 +80,25 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       }
       <form [formGroup]="expenseForm" (ngSubmit)="onSubmit()">
         <mat-dialog-content>
+          @if (isEditMode) {
+            <button type="button" mat-stroked-button (click)="duplicate()">
+              <mat-icon>content_copy</mat-icon>
+              Duplikuj wydatek
+            </button>
+          } @else if (draft(); as saved) {
+            <div class="draft">
+              <span>Szkic: {{ saved.description || 'Bez nazwy' }}</span>
+              <button type="button" mat-button (click)="restoreDraft(saved)">Wznów</button>
+              <button type="button" mat-button (click)="forgetDraft()">Odrzuć</button>
+            </div>
+          }
+          @if (copied()) {
+            <p role="status">Kopia wydatku z dzisiejszą datą. Sprawdź kwotę i podział.</p>
+          }
           @if (!dialogRef) {
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Grupa</mat-label>
-              <mat-select [value]="group" (selectionChange)="changeGroup($event.value)" [disabled]="saving()">
+              <mat-select [value]="group" (selectionChange)="changeGroup($event.value)" [disabled]="busy()">
                 @for (option of groups(); track option.id) {
                   <mat-option [value]="option">{{ option.name }}</mat-option>
                 }
@@ -75,13 +109,14 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
           <div class="form-row category-name-row">
             <button type="button" class="category-selector" (click)="pickCategory()" aria-haspopup="dialog">
               <mat-icon>{{ selectedCategory().icon }}</mat-icon>
-              <span>Kategoria · {{ selectedCategory().subCategory }}</span>
+              <span>Kategoria: {{ selectedCategory().subCategory }}</span>
               <mat-icon>expand_more</mat-icon>
             </button>
             <div class="form-field flex-1">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Nazwa wydatku</mat-label>
-                <input matInput formControlName="description" required placeholder="Nazwa wydatku"/>
+                <input matInput formControlName="description" (input)="suggest($any($event.target).value)" required
+                       placeholder="Nazwa wydatku"/>
                 <mat-icon matSuffix>description</mat-icon>
                 @if (expenseForm.get('description')?.errors?.['required']) {
                   <mat-error>Nazwa wydatku jest wymagana</mat-error>
@@ -90,6 +125,12 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             </div>
           </div>
 
+          @if (suggestion(); as proposed) {
+            <button mat-button type="button" (click)="choose(proposed)">
+              <mat-icon>{{ proposed.icon }}</mat-icon>
+              Użyj kategorii: {{ proposed.subCategory }}
+            </button>
+          }
           <div class="form-row">
             <div class="form-field amount-field">
               <mat-form-field appearance="outline" class="full-width">
@@ -108,6 +149,9 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                         (click)="calculateMode.set(!calculateMode()); amountInput.focus()">
                   <mat-icon>{{ calculateMode() ? 'dialpad' : 'calculate' }}</mat-icon>
                 </button>
+                @if (totalAmountCents !== null && expression()) {
+                  <mat-hint>Wynik: {{ totalAmountCents / 100 | number:'1.2-2':'pl' }}</mat-hint>
+                }
                 @if (expenseForm.get('amount')?.errors?.['required']) {
                   <mat-error>Kwota jest wymagana</mat-error>
                 }
@@ -178,7 +222,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             </div>
 
             @if (totalSplitAmount > 0) {
-              <div class="total-info">
+              <div class="total-info" aria-live="polite">
                   <span [class.error]="!isSplitValid">
                     W sumie: {{ totalSplitAmount | number: '1.2-2':'pl' }}
                     @if (totalAmountCents !== null) {
@@ -219,6 +263,21 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               }
             </div>
           </div>
+          <app-expense-notes (modified)="storeDraft()" [expenseId]="isEditMode ? editedId : undefined"/>
+          @if (!isEditMode) {
+            <div class="draft">
+              <button mat-button type="button" [disabled]="busy()" (click)="storeDraft(true)">
+                <mat-icon>save</mat-icon>
+                Zapisz szkic
+              </button>
+              <button mat-stroked-button type="button" [disabled]="busy() || !expenseForm.valid || !isSplitValid"
+                      (click)="onSubmit(true)">Zapisz i dodaj kolejny
+              </button>
+            </div>
+            @if (draftStored()) {
+              <small role="status">Szkic zapisany na tym urządzeniu bez pliku.</small>
+            }
+          }
         </mat-dialog-content>
 
         <mat-dialog-actions>
@@ -235,16 +294,16 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               }
             </div>
             <div class="right-actions">
-              <button mat-button type="button" (click)="cancel()" [disabled]="saving()">
+              <button mat-button type="button" (click)="cancel()" [disabled]="busy()">
                 <mat-icon>close</mat-icon>
                 Anuluj
               </button>
               <button mat-flat-button
                       color="primary"
                       type="submit"
-                      [disabled]="saving() || !expenseForm.valid || !isSplitValid">
+                      [disabled]="busy() || !expenseForm.valid || !isSplitValid">
                 <mat-icon>add_circle</mat-icon>
-                @if (saving()) {
+                @if (busy()) {
                   Zapisywanie…
                 } @else if (this.isEditMode) {
                   Zapisz wydatek
@@ -260,6 +319,28 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    .draft {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--mat-sys-surface-container-low);
+      padding: 12px;
+      border-radius: var(--app-radius-small);
+      overflow-wrap: anywhere;
+      margin-block: 12px;
+    }
+
+    .draft button {
+      height: auto;
+      min-height: 44px;
+    }
+
+    small {
+      color: var(--mat-sys-on-surface-variant);
+    }
+
     :host {
       display: flex;
       flex-direction: column;
@@ -384,6 +465,12 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       gap: 20px;
     }
 
+    .amount-field input {
+      font-size: 20px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
     .amount-field {
       flex: 2;
     }
@@ -414,15 +501,16 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
 
     .splits-container {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       gap: 16px;
     }
 
     .total-info {
       margin: 16px 0;
       padding: 12px;
-      background-color: var(--mat-sys-surface-container-high);
-      border-radius: 16px;
+      color: var(--mat-sys-on-surface);
+      font-variant-numeric: tabular-nums;
+      border-top: 1px solid var(--mat-sys-outline-variant);
       font-size: 14px;
     }
 
@@ -535,6 +623,78 @@ export class AddExpenseDialogComponent implements OnInit {
     expense?: Expense;
     isEdit?: boolean;
   }>(MAT_DIALOG_DATA, {optional: true});
+  readonly editedId = this.data?.expense?.id;
+  readonly draft = signal<Draft | null>(null);
+  readonly copied = signal(false);
+  readonly draftStored = signal(false);
+  readonly suggestion = signal<ExpenseCategory | undefined>(undefined);
+  private readonly tools = inject(ExpenseToolsService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly notes = viewChild(ExpenseNotesComponent);
+  private readonly processing = signal(false);
+  private switching = false;
+
+  busy() {
+    return this.processing() || this.saving();
+  }
+
+  expression() {
+    return /[+-]/.test(String(this.expenseForm.value.amount));
+  }
+
+  duplicate() {
+    if (!this.data?.expense) return;
+    this.tools.duplicate(this.data.expense, this.group.id);
+    this.dialogRef?.close();
+    void this.router.navigate(['/add-expense']);
+  }
+
+  suggest(name: string) {
+    const proposed = guessCategory(name);
+    this.suggestion.set(proposed !== this.selectedCategory() ? proposed : undefined);
+  }
+
+  choose(category: ExpenseCategory) {
+    this.selectedCategory.set(category);
+    this.suggestion.set(undefined);
+    this.storeDraft();
+  }
+
+  storeDraft(explicit = false) {
+    if (this.isEditMode || this.switching || !this.group || this.draft() && !explicit) return;
+    const value = this.expenseForm.getRawValue();
+    if (!explicit && !value.description && !value.amount && !this.notes()?.body()) return;
+    const saved = this.tools.saveDraft({
+      ...value, groupId: this.group.id, category: categoryToEnumValue(this.selectedCategory()),
+      comment: this.notes()?.body() ?? ''
+    });
+    this.draftStored.set(saved);
+    if (explicit && saved) this.draft.set(null);
+    if (explicit && !saved) this.notificationService.showError('Nie można zapisać szkicu w tej przeglądarce.');
+  }
+
+  forgetDraft() {
+    this.tools.clearDraft(this.group.id);
+    this.draft.set(null);
+    this.draftStored.set(false);
+  }
+
+  restoreDraft(draft: Draft) {
+    this.switching = true;
+    const validPayer = this.group.members.some(m => m.id === draft.payerId);
+    this.expenseForm.patchValue({
+      description: draft.description, amount: draft.amount, date: draft.date ? new Date(draft.date) : null,
+      currency: this.currencies.includes(draft.currency as Currency) ? draft.currency : this.group.defaultCurrency,
+      payerId: validPayer ? draft.payerId : '', splits: draft.splits
+    });
+    this.selectedCategory.set(enumValueToCategory(draft.category));
+    this.notes()?.body.set(draft.comment);
+    this.draft.set(null);
+    this.switching = false;
+    this.updateTotalSplit();
+  }
+
   private readonly dateAdapter = inject(DateAdapter<Date>);
   private readonly authService = inject(AuthService);
   private readonly expenseService = inject(ExpenseService);
@@ -556,7 +716,7 @@ export class AddExpenseDialogComponent implements OnInit {
       data: this.selectedCategory(),
       ariaLabel: 'Kategoria wydatku'
     }).afterDismissed().subscribe(category => {
-      if (category) this.selectedCategory.set(category);
+      if (category) this.choose(category);
     });
   }
 
@@ -564,13 +724,18 @@ export class AddExpenseDialogComponent implements OnInit {
     this.isEditMode = !!this.data?.isEdit;
     this.dateAdapter.setLocale('pl');
     const groups = this.groups();
-    const lastId = this.data ? null : this.expenseService.getLastExpenseGroupId();
+    const copy = this.data ? undefined : this.tools.takeCopy();
+    const lastId = copy?.groupId ?? this.tools.draftGroup() ?? this.expenseService.getLastExpenseGroupId();
     this.initForm();
     this.changeGroup(this.data?.group ?? groups.find(group => group.id === lastId) ?? groups[0]);
 
     if (this.isEditMode && this.data?.expense) {
-      this.populateForm(this.data.expense, this.group.defaultCurrency);
+      this.populateForm(this.data.expense, this.data.expense.currency);
+    } else if (copy?.groupId === this.group.id) {
+      this.populateForm({...copy.expense, date: new Date()}, copy.expense.currency);
+      this.copied.set(true);
     }
+    this.expenseForm.valueChanges.subscribe(() => this.storeDraft());
     this.expenseForm.get('amount')?.valueChanges.subscribe(() => this.updateTotalSplit());
   }
 
@@ -646,8 +811,8 @@ export class AddExpenseDialogComponent implements OnInit {
     this.updateTotalSplit();
   }
 
-  onSubmit() {
-    if (this.saving()) return;
+  onSubmit(another = false) {
+    if (this.busy()) return;
     const total = this.totalAmountCents;
     if (total !== null && this.expenseForm.valid && this.isSplitValid) {
       const formValue = this.expenseForm.value;
@@ -658,20 +823,64 @@ export class AddExpenseDialogComponent implements OnInit {
 
       const categoryEnumValue = categoryToEnumValue(this.selectedCategory());
 
-      const expenseData = {
+      const expenseData: CreateExpenseDto = {
         description: formValue.description,
         amount: total / 100,
         currency: formValue.currency,
-        date: formValue.date.toISOString(),
+        date: new Date(formValue.date.getTime() - formValue.date.getTimezoneOffset() * 60000).toISOString().slice(0, -1),
         payerId: Number.parseInt(formValue.payerId),
         groupId: this.group.id,
         splits,
         category: categoryEnumValue
       };
 
-      if (this.dialogRef) this.dialogRef.close(expenseData);
-      else this.submitted.emit(expenseData);
+      if (this.isEditMode) {
+        this.dialogRef?.close(expenseData);
+        return;
+      }
+      const note = this.notes()?.value();
+      if (note) expenseData.note = note;
+      this.processing.set(true);
+      this.tools.similar(expenseData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: similar => {
+          this.processing.set(false);
+          if (similar && !confirm('W tej grupie jest już wydatek z taką samą nazwą, datą, kwotą, walutą i płatnikiem. Dodać mimo to?')) return;
+          if (another) this.saveAndContinue(expenseData);
+          else if (this.dialogRef) this.dialogRef.close(expenseData);
+          else this.submitted.emit(expenseData);
+        },
+        error: () => {
+          this.processing.set(false);
+          this.notificationService.showError('Nie udało się sprawdzić duplikatów. Spróbuj ponownie.');
+        }
+      });
     }
+  }
+
+  changeGroup(group: Group) {
+    this.switching = true;
+    this.group = group;
+    this.draft.set(this.isEditMode ? null : this.tools.draft(group.id));
+    this.draftStored.set(false);
+    this.lastEditedField = null;
+    const available = group.currencies?.length ? group.currencies :
+      group.defaultCurrency ? [group.defaultCurrency] : Object.values(Currency);
+    const currency = group.defaultCurrency ?? available[0];
+    this.currencies = [currency, ...available.filter(value => value !== currency)];
+    const userId = this.authService.getLoggedUser()?.id;
+    const payer = group.members.find(member => member.id === userId) ?? group.members[0];
+    this.expenseForm.patchValue({currency, payerId: payer?.id ?? ''});
+
+    const splitsGroup = this.fb.group({});
+    this.group.members.forEach(member => {
+      splitsGroup.addControl(
+        member.id.toString(),
+        this.fb.control('', [Validators.required, control => splitAmountInCents(control.value) === null ? {amount: true} : null])
+      );
+    });
+    this.expenseForm.setControl('splits', splitsGroup);
+    this.switching = false;
+    this.updateTotalSplit();
   }
 
   getSplitControl(memberId: string) {
@@ -709,7 +918,6 @@ export class AddExpenseDialogComponent implements OnInit {
       if (confirmed !== true) return;
       this.expenseService.deleteExpense(expense.id).subscribe({
         next: () => {
-          this.notificationService.showSuccess('Wydatek został usunięty');
           this.dialogRef?.close({deleted: true});
         },
         error: (error) => {
@@ -720,26 +928,26 @@ export class AddExpenseDialogComponent implements OnInit {
     });
   }
 
-  changeGroup(group: Group) {
-    this.group = group;
-    this.lastEditedField = null;
-    const available = group.currencies?.length ? group.currencies :
-      group.defaultCurrency ? [group.defaultCurrency] : Object.values(Currency);
-    const currency = group.defaultCurrency ?? available[0];
-    this.currencies = [currency, ...available.filter(value => value !== currency)];
-    const userId = this.authService.getLoggedUser()?.id;
-    const payer = group.members.find(member => member.id === userId) ?? group.members[0];
-    this.expenseForm.patchValue({currency, payerId: payer?.id ?? ''});
-
-    const splitsGroup = this.fb.group({});
-    this.group.members.forEach(member => {
-      splitsGroup.addControl(
-        member.id.toString(),
-        this.fb.control('', [Validators.required, control => splitAmountInCents(control.value) === null ? {amount: true} : null])
-      );
+  private saveAndContinue(expense: CreateExpenseDto) {
+    this.processing.set(true);
+    this.expenseService.createExpense(expense).subscribe({
+      next: () => {
+        this.processing.set(false);
+        this.expenseService.addedAnother.next();
+        this.notificationService.showSuccess('Dodano wydatek. Możesz wprowadzić kolejny.');
+        this.switching = true;
+        this.notes()?.reset();
+        this.expenseForm.reset({date: new Date()});
+        this.selectedCategory.set(DEFAULT_CATEGORY);
+        this.suggestion.set(undefined);
+        this.copied.set(false);
+        this.changeGroup(this.group);
+      },
+      error: () => {
+        this.processing.set(false);
+        this.notificationService.showError('Nie udało się zapisać wydatku.');
+      }
     });
-    this.expenseForm.setControl('splits', splitsGroup);
-    this.updateTotalSplit();
   }
 
   private populateForm(expense: Expense, defaultCurrency: Currency | undefined) {

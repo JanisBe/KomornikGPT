@@ -16,7 +16,8 @@ import {ChangeDetectionStrategy, Component, input} from '@angular/core';
     }
 
     h1 {
-      font: var(--mat-sys-headline-small);
+      font: var(--mat-sys-headline-medium);
+      font-weight: 750;
       margin: 0;
     }
   `]

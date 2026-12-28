@@ -35,7 +35,11 @@ describe('AddExpenseComponent', () => {
     });
   });
 
-  afterEach(() => localStorage.removeItem(key));
+  afterEach(() => {
+    for (const name of [key, 'komornik:1:draft:11', 'komornik:1:draft:22', 'komornik:1:draft-group', 'komornik:1:categories']) {
+      localStorage.removeItem(name);
+    }
+  });
 
   it('switches members and currency, keeping the draft and remembering only a successful save', async () => {
     localStorage.setItem(key, '22');
@@ -56,6 +60,7 @@ describe('AddExpenseComponent', () => {
     expect(form.isSplitValid).toBe(false);
     form.splitEqually();
     form.onSubmit();
+    http.expectOne('/api/v1/expenses/similar').flush(false);
     const request = http.expectOne(req => req.method === 'POST');
     expect(request.request.body).toMatchObject({
       groupId: 11, currency: 'PLN', payerId: 1, splits: [{userId: 1, amountOwed: 6}, {userId: 3, amountOwed: 6}]
@@ -63,6 +68,7 @@ describe('AddExpenseComponent', () => {
     request.flush({}, {status: 400, statusText: 'Bad Request'});
     expect(localStorage.getItem(key)).toBe('22');
     form.onSubmit();
+    http.expectOne('/api/v1/expenses/similar').flush(false);
     http.expectOne(req => req.method === 'POST').flush({});
     expect(localStorage.getItem(key)).toBe('11');
     expect(navigate).toHaveBeenCalledWith(['/groups', 11, 'expenses'], {replaceUrl: true});
@@ -80,6 +86,7 @@ describe('AddExpenseComponent', () => {
     form.splitEqually();
     const close = vi.spyOn(dialog, 'close');
     form.onSubmit();
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/expenses/similar').flush(false);
     expect(close).toHaveBeenCalledWith(expect.objectContaining({groupId: 11, amount: 10}));
   });
 

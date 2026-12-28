@@ -37,7 +37,7 @@ import {finalize, map, Observable} from "rxjs";
     <div class="register-container">
       <mat-card class="register-card">
         <mat-card-header>
-          <mat-card-title>Zarejestruj się</mat-card-title>
+          <mat-card-title role="heading" aria-level="1">Zarejestruj się</mat-card-title>
         </mat-card-header>
 
         @if (isLoading()) {
@@ -48,7 +48,7 @@ import {finalize, map, Observable} from "rxjs";
           <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
             <mat-form-field appearance="outline">
               <mat-label>Nazwa użytkownika</mat-label>
-              <input matInput formControlName="username" required>
+              <input matInput formControlName="username" autocomplete="username" required>
               @if (registerForm.get('username')?.errors?.['usernameExists']) {
                 <mat-error>Nazwa użytkownika jest już zajęta.</mat-error>
               }
@@ -56,7 +56,7 @@ import {finalize, map, Observable} from "rxjs";
 
             <mat-form-field appearance="outline">
               <mat-label>Email</mat-label>
-              <input matInput formControlName="email" required>
+              <input matInput formControlName="email" autocomplete="email" required>
               @if (registerForm.get('email')?.errors?.['emailExists']) {
                 <mat-error>Email jest już zajęty.</mat-error>
               } @else if (registerForm.get('email')?.errors?.['email'] && (registerForm.get('email')?.dirty || registerForm.get('email')?.touched)) {
@@ -66,17 +66,17 @@ import {finalize, map, Observable} from "rxjs";
 
             <mat-form-field appearance="outline">
               <mat-label>Imię</mat-label>
-              <input matInput formControlName="name" required>
+              <input matInput formControlName="name" autocomplete="given-name" required>
             </mat-form-field>
 
             <mat-form-field appearance="outline">
               <mat-label>Nazwisko</mat-label>
-              <input matInput formControlName="surname" required>
+              <input matInput formControlName="surname" autocomplete="family-name" required>
             </mat-form-field>
 
             <mat-form-field appearance="outline">
               <mat-label>Hasło</mat-label>
-              <input matInput [type]="hide ? 'password' : 'text'" formControlName="password" required minlength="4">
+              <input matInput [type]="hide ? 'password' : 'text'" formControlName="password" autocomplete="new-password" required minlength="4">
               <button mat-icon-button matSuffix [attr.aria-label]="hide ? 'Pokaż hasło' : 'Ukryj hasło'"
                       (click)="hide = !hide" type="button" [disabled]="isLoading()">
                 <mat-icon>{{ hide ? 'visibility_off' : 'visibility' }}</mat-icon>
@@ -114,7 +114,15 @@ import {finalize, map, Observable} from "rxjs";
 
     .register-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 448px;
+      padding: clamp(0px, 2vw, 16px);
+      box-sizing: border-box;
+    }
+
+    mat-card-title {
+      font-weight: 750;
+      line-height: 1.3;
+      font-size: 26px;
     }
 
     mat-card-header {
@@ -125,7 +133,7 @@ import {finalize, map, Observable} from "rxjs";
     mat-form-field {
       width: 100%;
       display: block;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
     }
 
     .w-100 {

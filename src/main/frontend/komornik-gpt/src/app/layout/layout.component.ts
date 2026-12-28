@@ -1,6 +1,8 @@
+import {GroupStyleService} from '../core/services/group-style.service';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
+import {catchError, of, switchMap} from 'rxjs';
 import {MobileNavComponent} from '../shared/ui/mobile-nav.component';
 import {ChangeDetectionStrategy, Component, computed, HostListener, inject, signal, ViewChild} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
 import {RouterModule} from '@angular/router';
 import {AuthService} from '../core/services/auth.service';
 import {ThemeService} from '../core/services/theme.service';
@@ -11,7 +13,7 @@ import {MatSidenav, MatSidenavModule} from "@angular/material/sidenav";
 import {MatListModule} from "@angular/material/list";
 import {GroupService} from "../core/services/group.service";
 import {Group} from "../core/models/group.model";
-import {of, switchMap} from "rxjs";
+
 import {MatMenuModule} from "@angular/material/menu";
 import {MatExpansionModule} from "@angular/material/expansion";
 
@@ -24,11 +26,12 @@ import {MatExpansionModule} from "@angular/material/expansion";
       <button mat-icon-button class="menu-button" aria-label="Menu" (click)="sidenav.toggle()">
         <mat-icon>menu</mat-icon>
       </button>
-      <span class="app-name" routerLink="/">Komornik</span>
+      <a class="app-name" routerLink="/">
+        <mat-icon>account_balance_wallet</mat-icon>
+        Komornik</a>
 
       <span class="spacer"></span>
 
-      <a class="download" mat-button [href]="androidDownloadUrl">Pobierz APK</a>
 
       <button class="menu-button" mat-icon-button (click)="toggleTheme()" aria-label="Ciemny motyw"
               [attr.aria-pressed]="themeService.isDarkMode()">
@@ -36,7 +39,17 @@ import {MatExpansionModule} from "@angular/material/expansion";
       </button>
       <div class="desktop-nav">
         @if (currentUser()) {
-          <a mat-button [matMenuTriggerFor]="groupsMenu" routerLinkActive="active">Grupy</a>
+          <a mat-button routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Pulpit</a>
+          <button mat-button [matMenuTriggerFor]="insights">Raporty</button>
+          <mat-menu #insights="matMenu">
+            <a mat-menu-item routerLink="/analytics">
+              <mat-icon>bar_chart</mat-icon>
+              Statystyki</a>
+            <a mat-menu-item routerLink="/activity">
+              <mat-icon>history</mat-icon>
+              Historia zmian</a>
+          </mat-menu>
+          <button mat-button [matMenuTriggerFor]="groupsMenu">Grupy</button>
           <mat-menu #groupsMenu="matMenu">
             <a mat-menu-item routerLink="/groups">Wszystkie grupy</a>
             @if (myGroups().length) {
@@ -47,22 +60,25 @@ import {MatExpansionModule} from "@angular/material/expansion";
             }
           </mat-menu>
           <a mat-button routerLink="/expenses" routerLinkActive="active">Moje wydatki</a>
-          <a mat-stroked-button routerLink="/add-expense" routerLinkActive="active">
+          <a mat-flat-button routerLink="/add-expense" routerLinkActive="active">
             <mat-icon>add</mat-icon>
             Dodaj wydatek
           </a>
           <a mat-button routerLink="/profile" routerLinkActive="active">Profil ({{ userName() }})</a>
-          <button mat-button (click)="logout()" (keyup.enter)="logout()">Wyloguj</button>
+          <button mat-button (click)="logout()">Wyloguj</button>
         } @else {
           <a mat-button routerLink="/login" routerLinkActive="active">Zaloguj</a>
           <a mat-button routerLink="/register" routerLinkActive="active">Zarejestruj</a>
         }
-        @if (showInstallButton()) {
-          <button mat-button (click)="installPWA()">
-            <mat-icon>cloud_download</mat-icon>
-            Zainstaluj
-          </button>
-        }
+        <button mat-icon-button [matMenuTriggerFor]="downloadMenu" aria-label="Pobierz lub zainstaluj aplikację">
+          <mat-icon>download</mat-icon>
+        </button>
+        <mat-menu #downloadMenu="matMenu">
+          <a mat-menu-item [href]="androidDownloadUrl">Pobierz APK</a>
+          @if (showInstallButton()) {
+            <button mat-menu-item (click)="installPWA()">Zainstaluj aplikację</button>
+          }
+        </mat-menu>
 
         <button mat-icon-button (click)="toggleTheme()" aria-label="Ciemny motyw"
                 [attr.aria-pressed]="themeService.isDarkMode()">
@@ -76,6 +92,9 @@ import {MatExpansionModule} from "@angular/material/expansion";
         <mat-nav-list>
           <a mat-list-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK</a>
           @if (currentUser()) {
+            <a mat-list-item routerLink="/dashboard" routerLinkActive="active" (click)="sidenav.close()">Pulpit</a>
+            <a mat-list-item routerLink="/analytics" (click)="sidenav.close()">Statystyki</a>
+            <a mat-list-item routerLink="/activity" (click)="sidenav.close()">Historia zmian</a>
             <mat-accordion>
               <mat-expansion-panel class="mat-elevation-z0">
                 <mat-expansion-panel-header>Grupy</mat-expansion-panel-header>
@@ -102,7 +121,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
             <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">Zarejestruj</a>
           }
           @if (showInstallButton()) {
-            <button mat-list-item (click)="installPWA(); sidenav.close()" (keyup.enter)="installPWA(); sidenav.close()">
+            <button mat-list-item (click)="installPWA(); sidenav.close()">
               <mat-icon>cloud_download</mat-icon>
               Zainstaluj aplikację
             </button>
@@ -148,12 +167,19 @@ import {MatExpansionModule} from "@angular/material/expansion";
     }
 
     .mat-toolbar {
-      padding: 0 16px;
+      padding-inline: max(var(--app-gutter), (100% - var(--app-max-width)) / 2);
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
 
     .app-name {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--mat-sys-primary);
       font-size: 20px;
-      font-weight: 500;
+      font-weight: 800;
       cursor: pointer;
     }
 
@@ -163,13 +189,19 @@ import {MatExpansionModule} from "@angular/material/expansion";
       align-items: center;
     }
 
-    .desktop-nav a {
+    .desktop-nav a[mat-button] {
       color: var(--mat-sys-primary);
       text-decoration: none;
     }
 
+    .desktop-nav a[routerLink="/profile"] {
+      max-width: 180px;
+      overflow: hidden;
+    }
+
     .desktop-nav a.active {
-      font-weight: bold;
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
     }
 
     .mat-sidenav-content {
@@ -198,8 +230,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
       padding-left: 32px;
     }
 
-    @media (max-width: 1024px) {
-      .desktop-nav, .download {
+    @media (max-width: 1120px) {
+      .desktop-nav {
         display: none;
       }
 
@@ -225,12 +257,18 @@ export class LayoutComponent {
   readonly currentUser = toSignal(this.authService.user$, {initialValue: null});
   readonly userName = computed(() => this.currentUser()?.name ?? '');
   private readonly groupService = inject(GroupService);
-  readonly myGroups = toSignal(
+  private readonly styles = inject(GroupStyleService);
+  private readonly preferenceSync = this.authService.user$.pipe(
+    switchMap(user => user ? this.groupService.preferences().pipe(catchError(() => of([]))) : of([])),
+    takeUntilDestroyed()
+  ).subscribe(items => this.styles.replace(items));
+  private readonly memberships = toSignal(
     this.authService.user$.pipe(
       switchMap(user => user ? this.groupService.getMyGroups() : of([]))
     ),
     {initialValue: [] as Group[]}
   );
+  readonly myGroups = computed(() => this.styles.ordered(this.memberships()));
 
   @HostListener('window:beforeinstallprompt', ['$event'])
   onbeforeinstallprompt(e: Event) {
@@ -262,4 +300,3 @@ export class LayoutComponent {
     this.themeService.updateTheme(nextTheme);
   }
 }
-

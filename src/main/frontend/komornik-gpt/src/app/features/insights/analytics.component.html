@@ -1,0 +1,109 @@
+<app-page-header heading="Statystyki">
+  <a [queryParams]="{group: group() || null}" mat-button routerLink="/activity">
+    <mat-icon>history</mat-icon>
+    Historia zmian</a>
+</app-page-header>
+@if (loading()) {
+  <p role="status">Obliczanie statystyk…</p>
+} @else if (failed()) {
+  <p role="alert">Nie udało się pobrać danych.</p>
+  <button (click)="load()" mat-stroked-button>Spróbuj ponownie</button>
+} @else {
+  <div class="filters">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Grupa</mat-label>
+      <mat-select (selectionChange)="selectGroup($event.value)" [value]="group()">
+        <mat-option [value]="0">Wszystkie grupy</mat-option>
+        @for (g of groups(); track g.id) {
+          <mat-option [value]="g.id">{{ g.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Waluta</mat-label>
+      <mat-select (selectionChange)="currency.set($event.value); month.set('')" [value]="currency()">
+        @for (code of currencies(); track code) {
+          <mat-option [value]="code">{{ code }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Okres</mat-label>
+      <mat-select (selectionChange)="month.set($event.value)" [value]="month()">
+        <mat-option value="">Cały okres</mat-option>
+        @for (key of months(); track key) {
+          <mat-option [value]="key">{{ key }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+  @let r = report();
+  @if (r.size) {
+    <section class="summary">
+      <div>Mój koszt<strong>
+        <app-amount-display [currency]="currency()" [value]="r.personal / 100"/>
+      </strong></div>
+      <div>Opłacone przeze mnie<strong>
+        <app-amount-display [currency]="currency()" [value]="r.paid / 100"/>
+      </strong></div>
+      <div>Wydatki łącznie<strong>
+        <app-amount-display [currency]="currency()" [value]="r.total / 100"/>
+      </strong></div>
+    </section>
+    <p>Wydatki: {{ r.size }}. Średnio na osobę (liczba uczestników: {{ r.count }}):
+      <app-amount-display [currency]="currency()" [value]="r.average / 100"/>
+      .
+      Dziennie od pierwszego do ostatniego wydatku (liczba dni: {{ r.days }}):
+      <app-amount-display [currency]="currency()" [value]="r.daily / 100"/>
+      .
+    </p>
+    <div class="grid">
+      @for (section of r.sections; track section.heading) {
+        <section class="panel">
+          <h2>{{ section.heading }}</h2>
+          @for (item of section.items; track $index) {
+            <div class="bar">
+              <div class="line">{{ item.label }}
+                @if (section.frequency) {
+                  <strong>{{ item.value }}</strong>
+                } @else {
+                  <app-amount-display [currency]="currency()" [value]="item.value / 100"/>
+                }
+              </div>
+              <meter [attr.aria-label]="item.label" [max]="section.scale || 1" [value]="item.value" min="0"></meter>
+            </div>
+          } @empty {
+            <p>Brak kosztów w tym okresie.</p>
+          }
+        </section>
+      }
+    </div>
+  } @else {
+    <p>Brak wydatków w tym zakresie.</p>
+    <a mat-stroked-button routerLink="/add-expense">Dodaj wydatek</a>
+  }
+  <h2>Porównanie miesięcy w {{ currency() }}</h2>
+  <div class="grid">
+    <section class="panel">
+      <h3>Moje koszty według dat wydatków</h3>
+      @for (item of r.months; track item.label) {
+        <div class="line">{{ item.label }}
+          <app-amount-display [currency]="currency()" [value]="item.value / 100"/>
+        </div>
+      } @empty {
+        <p>Brak udziałów w wydatkach.</p>
+      }
+    </section>
+    <section class="panel">
+      <h3>Saldo na koniec miesiąca</h3>
+      <p>W miesiącach z zarejestrowanymi zmianami. Dla bieżącego miesiąca pokazujemy aktualne saldo.</p>
+      @for (item of r.history; track item.label) {
+        <div class="line">{{ item.label }}
+          <app-amount-display [currency]="currency()" [signed]="true" [value]="item.value / 100"/>
+        </div>
+      } @empty {
+        <p>Saldo pojawi się po pierwszej zarejestrowanej zmianie wydatku.</p>
+      }
+    </section>
+  </div>
+}

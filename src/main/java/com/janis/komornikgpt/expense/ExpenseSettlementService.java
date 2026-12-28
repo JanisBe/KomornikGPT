@@ -26,6 +26,10 @@ public class ExpenseSettlementService {
     public List<Settlement> processSettlementsForGroup(Long groupId, boolean recalculate) {
 
         List<Expense> expenses = expenseRepository.findAllByGroup_IdAndPaidFalse(groupId);
+        return calculateSettlements(expenses, recalculate);
+    }
+
+    List<Settlement> calculateSettlements(List<Expense> expenses, boolean recalculate) {
         Map<Currency, List<Expense>> expensesByCurrency = expenses.stream()
                 .collect(Collectors.groupingBy(Expense::getCurrency));
 
@@ -159,11 +163,12 @@ public class ExpenseSettlementService {
     }
 
     @Transactional
-    public void settleGroup(Long groupId) {
+    List<Expense> settleGroup(Long groupId) {
         List<Expense> allUnpaidExpenses = expenseRepository.findAllByGroup_IdAndPaidFalse(groupId);
         allUnpaidExpenses.forEach(expense -> expense.setPaid(true));
 
         expenseRepository.saveAll(allUnpaidExpenses);
+        return allUnpaidExpenses;
     }
 
 }

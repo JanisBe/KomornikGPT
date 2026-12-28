@@ -1,3 +1,4 @@
+import {GroupStyle} from '../../core/services/group-style.service';
 import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {MatButtonModule} from '@angular/material/button';
@@ -15,6 +16,7 @@ import {MemberAvatarComponent} from './member-avatar.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = group();
+    @let prefs = styleSettings();
     <mat-card>
       <header>
         <a [routerLink]="['/groups', item.id]">
@@ -22,12 +24,28 @@ import {MemberAvatarComponent} from './member-avatar.component';
             <mat-icon>{{ item.isPublic ? 'public' : 'lock' }}</mat-icon>
             {{ item.isPublic ? 'Grupa publiczna' : 'Grupa prywatna' }}
           </small>
+          <mat-icon [attr.data-group-color]="prefs.color">{{ prefs.icon }}</mat-icon>
           {{ item.name }}
+          @if (prefs.pinned) {
+            <mat-icon aria-label="Przypięta" aria-hidden="false">push_pin</mat-icon>
+          }
         </a>
         <button mat-icon-button [matMenuTriggerFor]="menu" [attr.aria-label]="'Opcje grupy ' + item.name">
           <mat-icon>more_vert</mat-icon>
         </button>
         <mat-menu #menu="matMenu">
+          <button mat-menu-item (click)="toggle('pinned')">
+            <mat-icon>push_pin</mat-icon>
+            {{ prefs.pinned ? 'Odepnij' : 'Przypnij' }}
+          </button>
+          <button mat-menu-item (click)="customize.emit()">
+            <mat-icon>palette</mat-icon>
+            Kolor i ikona
+          </button>
+          <button mat-menu-item (click)="toggle('archived')">
+            <mat-icon>{{ prefs.archived ? 'unarchive' : 'archive' }}</mat-icon>
+            {{ prefs.archived ? 'Przywróć z archiwum' : 'Archiwizuj u mnie' }}
+          </button>
           <button mat-menu-item (click)="view.emit()">
             <mat-icon>receipt_long</mat-icon>
             Wszystkie wydatki
@@ -62,7 +80,8 @@ import {MemberAvatarComponent} from './member-avatar.component';
   `,
   styles: [`
     mat-card {
-      padding: 16px;
+      padding: clamp(14px, 2vw, 20px);
+      box-sizing: border-box;
       height: 100%;
       gap: 16px;
     }
@@ -83,11 +102,14 @@ import {MemberAvatarComponent} from './member-avatar.component';
 
     a {
       font: var(--mat-sys-title-large);
+      font-weight: 750;
       color: inherit;
       text-decoration: none;
       overflow-wrap: anywhere;
       flex: 1;
     }
+
+    a > mat-icon { vertical-align: middle; }
 
     a:hover {
       color: var(--mat-sys-primary);
@@ -99,7 +121,7 @@ import {MemberAvatarComponent} from './member-avatar.component';
     }
 
     small {
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
 
     small mat-icon {
@@ -133,6 +155,14 @@ import {MemberAvatarComponent} from './member-avatar.component';
 })
 export class GroupCardComponent {
   readonly group = input.required<Group>();
+  readonly styleSettings = input.required<GroupStyle>();
+  readonly preference = output<GroupStyle>();
+  readonly customize = output<void>();
+
+  toggle(field: 'pinned' | 'archived') {
+    const current = this.styleSettings();
+    this.preference.emit({...current, [field]: !current[field]});
+  }
   readonly canManage = input.required<boolean>();
   readonly add = output<void>();
   readonly settle = output<void>();

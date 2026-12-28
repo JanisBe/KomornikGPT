@@ -7,7 +7,7 @@
   <meta content="width=device-width, initial-scale=1, interactive-widget=resizes-content" name="viewport">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link href="manifest.webmanifest" rel="manifest">
-  <meta content="#f8f9ff" name="theme-color">
+  <meta content="#fbfdfc" name="theme-color">
   <script>
     // Apply the saved or system theme before the first paint.
     let savedTheme;
@@ -19,13 +19,14 @@
     const darkTheme = savedTheme === 'dark-theme' ||
       (savedTheme !== 'light-theme' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = darkTheme ? 'dark-theme' : 'light-theme';
-    document.querySelector('meta[name="theme-color"]').content = darkTheme ? '#101418' : '#f8f9ff';
+    document.querySelector('meta[name="theme-color"]').content = darkTheme ? '#101816' : '#fbfdfc';
   </script>
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&amp;display=swap" rel="stylesheet">
+  <meta content="Dziel wydatki w grupie, sprawdzaj saldo w różnych walutach i rozliczaj się ze znajomymi."
+        name="description">
 </head>
 <body class="mat-app-background">
   <app-root></app-root>
-  <noscript>Please enable JavaScript to continue using this application.</noscript>
+  <noscript>Włącz JavaScript, aby korzystać z aplikacji Komornik.</noscript>
 </body>
 </html>

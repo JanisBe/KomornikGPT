@@ -13,6 +13,10 @@ export class NotificationService {
     verticalPosition: 'bottom'
   };
 
+  offerUndo(message: string) {
+    return this.snackBar.open(message, 'Cofnij', {...this.defaultConfig, duration: 9000}).onAction();
+  }
+
   showSuccess(message: string): void {
     this.snackBar.open(message, 'Zamknij', {
       ...this.defaultConfig,

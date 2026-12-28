@@ -1,0 +1,87 @@
+<app-page-header heading="Historia zmian">
+  <a [queryParams]="{group: group() || null}" mat-button routerLink="/analytics">
+    <mat-icon>bar_chart</mat-icon>
+    Statystyki</a>
+</app-page-header>
+<div class="filters">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Grupa</mat-label>
+    <mat-select (selectionChange)="select($event.value)" [disabled]="loading()" [value]="group()">
+      <mat-option [value]="0">Wszystkie grupy</mat-option>
+      @for (g of groups(); track g.id) {
+        <mat-option [value]="g.id">{{ g.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <button (click)="load()" [disabled]="loading()" aria-label="Odśwież historię" mat-icon-button>
+    <mat-icon>refresh</mat-icon>
+  </button>
+</div>
+<section class="panel">
+  @for (event of rows(); track event.id) {
+    <article>
+      <div class="line">
+        <a [routerLink]="['/groups', event.groupId]">{{ groupName(event.groupId) }}</a>
+        <time [attr.datetime]="event.time">{{ event.time | date:'dd.MM.yyyy, HH:mm:ss' }}</time>
+      </div>
+      <details>
+        <summary>{{ labels[event.kind] }} — <strong>{{ event.after?.title || event.before?.title }}</strong></summary>
+        <div class="snapshots">
+          @for (state of [event.before, event.after]; track $index) {
+            @if (state) {
+              <div>
+                <h3>{{ $index === 0 ? 'Przed zmianą' : 'Po zmianie' }}</h3>
+                <strong>{{ state.title }}</strong>
+                @if (state.amount !== null) {
+                  <p>
+                    <app-amount-display [currency]="state.currency" [value]="state.amount"/>
+                    ({{ state.paid ? 'rozliczono' : 'nierozliczone' }})
+                  </p>
+                  <p>Płatnik: {{ state.payer }}</p>
+                  <p>{{ state.date | date:'dd.MM.yyyy' }} / {{ category(state.category || '').subCategory }}</p>
+                } @else {
+                  <p>{{ state.visible ? 'Grupa publiczna' : 'Grupa prywatna' }}</p>
+                  <p>{{ state.description }}</p>
+                  <p>Waluta domyślna: {{ state.currency }}</p>
+                  <p>Dostępne waluty: {{ state.currencies?.join(', ') }}</p>
+                }
+                @for (person of state.people; track $index) {
+                  <div class="line">{{ person.name }}
+                    @if (person.share !== null) {
+                      <app-amount-display [currency]="state.currency" [value]="person.share"/>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          }
+        </div>
+      </details>
+      <div class="line">
+        <span>Autor: {{ event.actor }}</span>
+        @if (event.undoable && confirmId() !== event.id) {
+          <button (click)="confirmId.set(event.id)" [disabled]="loading()" mat-button>
+            <mat-icon>undo</mat-icon>
+            {{ event.kind === 'DELETED' ? 'Przywróć' : 'Cofnij' }}
+          </button>
+        }
+      </div>
+      @if (confirmId() === event.id) {
+        <p>{{ event.kind === 'CREATED' ? 'Usunąć ten wydatek?' : 'Przywrócić poprzedni stan wydatku?' }}</p>
+        <button (click)="confirmId.set(null)" [disabled]="loading()" mat-button>Anuluj</button>
+        <button (click)="undo(event.id)" [disabled]="loading()" mat-flat-button>Potwierdź</button>
+      }
+    </article>
+  }
+  @if (loading()) {
+    <p role="status">Ładowanie historii…</p>
+  } @else if (failed()) {
+    <p role="alert">Nie udało się pobrać historii.</p>
+    <button (click)="load(!!rows().length)" mat-stroked-button>Spróbuj ponownie</button>
+  } @else if (!rows().length) {
+    <h2>Brak zarejestrowanych zmian</h2>
+    <p>Nowe wydatki, edycje, zmiany składu grup i rozliczenia pojawią się tutaj od momentu włączenia historii.</p>
+  } @else if (more()) {
+    <button (click)="load(true)" mat-stroked-button>Pokaż starsze</button>
+  }
+</section>

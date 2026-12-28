@@ -1,3 +1,4 @@
+import {ExpenseToolsService} from '../../core/services/expense-tools.service';
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef} from '@angular/material/bottom-sheet';
 import {MatButtonModule} from '@angular/material/button';
@@ -29,6 +30,15 @@ import {
       </button>
     </header>
     <div class="choices">
+      @if (!group() && recent.length) {
+        <h3>Ostatnio używane</h3>
+        @for (item of recent; track $index) {
+          <button type="button" (click)="sheet.dismiss(item)">
+            <mat-icon>{{ item.icon }}</mat-icon>{{ item.subCategory }}
+          </button>
+        }
+        <h3>Wszystkie kategorie</h3>
+      }
       @for (item of choices(); track item) {
         <button type="button" (click)="choose(item)" [class.selected]="isSelected(item)">
           <mat-icon>{{ group() ? item.icon : icons[item.mainCategory] || 'category' }}</mat-icon>
@@ -64,6 +74,7 @@ import {
       padding-bottom: env(safe-area-inset-bottom);
     }
 
+    h3 { font:var(--mat-sys-label-large); margin:12px 16px 4px; color:var(--mat-sys-primary); }
     .choices button {
       background: transparent;
       color: inherit;
@@ -86,6 +97,7 @@ import {
   `]
 })
 export class CategoryPickerComponent {
+  readonly recent = inject(ExpenseToolsService).recent();
   readonly sheet = inject(MatBottomSheetRef<CategoryPickerComponent, ExpenseCategory>);
   readonly selected = inject<ExpenseCategory>(MAT_BOTTOM_SHEET_DATA);
   readonly group = signal<string | null>(null);

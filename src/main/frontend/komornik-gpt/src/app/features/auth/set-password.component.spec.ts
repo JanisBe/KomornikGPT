@@ -35,6 +35,6 @@ describe('SetPasswordComponent', () => {
       expect(setPassword).toHaveBeenCalledWith('test-password');
       expect(setPasswordWithToken).not.toHaveBeenCalled();
     }
-    expect(navigate).toHaveBeenCalledWith(['/groups']);
+    expect(navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 });

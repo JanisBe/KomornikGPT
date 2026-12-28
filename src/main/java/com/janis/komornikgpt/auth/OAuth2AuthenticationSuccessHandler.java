@@ -72,7 +72,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             throw new OAuth2AuthenticationException(new OAuth2Error("email_not_found"), "Email not found from OAuth2 provider");
         }
 
-        User user = measure("local_account", () -> userRepository.findByEmail(email)
+        User user = measure("local_account", () -> measure("success_handler_account_lookup", () -> userRepository.findByEmail(email))
                 .orElseGet(() -> {
                     User newUser = User.builder()
                             .email(email)
@@ -82,9 +82,9 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
                             .role(Role.USER)
                             .enabled(true)
                             .requiresPasswordSetup(true)
-                            .password(passwordEncoder.encode(UUID.randomUUID().toString()))
+                            .password(measure("account_password_hash", () -> passwordEncoder.encode(UUID.randomUUID().toString())))
                             .build();
-                    return userRepository.save(newUser);
+                    return measure("account_insert", () -> userRepository.save(newUser));
                 }));
         UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                 user, null, user.getAuthorities());

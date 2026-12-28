@@ -1,5 +1,7 @@
 package com.janis.komornikgpt.auth;
 
+import static com.janis.komornikgpt.config.SlowOperationTimingFilter.measure;
+
 import com.janis.komornikgpt.exception.TokenRefreshException;
 import com.janis.komornikgpt.user.User;
 import com.janis.komornikgpt.user.UserRepository;
@@ -28,7 +30,7 @@ public class RefreshTokenService {
 
     @Transactional
     public RefreshToken createRefreshToken(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = measure("refresh_user_lookup", () -> userRepository.findById(userId))
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
 
@@ -38,7 +40,7 @@ public class RefreshTokenService {
                 .token(UUID.randomUUID().toString())
                 .build();
 
-        return refreshTokenRepository.save(refreshToken);
+        return measure("refresh_session_insert", () -> refreshTokenRepository.save(refreshToken));
     }
 
     public RefreshToken verifyExpiration(RefreshToken token) {

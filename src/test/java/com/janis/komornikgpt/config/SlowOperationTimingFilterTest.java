@@ -21,8 +21,17 @@ class SlowOperationTimingFilterTest {
         var callback = new MockHttpServletRequest("GET", "/login/oauth2/code/google");
         callback.setQueryString("code=private-code&state=private-state");
 
-        filter.doFilter(callback, new MockHttpServletResponse(), (request, response) ->
-                SlowOperationTimingFilter.measure("provider_token_exchange", () -> "private-token"));
+        filter.doFilter(callback, new MockHttpServletResponse(), (request, response) -> {
+            SlowOperationTimingFilter.measure("provider_token_exchange", () -> "private-token");
+            var jdbc = new JdbcTimingListener();
+            SlowOperationTimingFilter.measure("account_lookup", () -> {
+                jdbc.jdbcConnectionAcquisitionStart();
+                jdbc.jdbcConnectionAcquisitionEnd();
+                jdbc.jdbcExecuteStatementStart();
+                jdbc.jdbcExecuteStatementEnd();
+                return null;
+            });
+        });
         var expense = new MockHttpServletRequest("POST", "/api/expenses");
         filter.doFilter(expense, new MockHttpServletResponse(), (request, response) ->
                 SlowOperationTimingFilter.measure("membership", () -> true));
@@ -31,7 +40,8 @@ class SlowOperationTimingFilterTest {
         assertThat(expense.getAttribute("slowOperationRequestId")).isNull();
         assertThat(output.getAll())
                 .contains("operation=oauth_callback requestId=" + callback.getAttribute("slowOperationRequestId"),
-                        "provider_token_exchange=")
+                        "provider_token_exchange=", "account_lookup=", "jdbc_connection_acquisition=",
+                        "jdbc_statement_execution=")
                 .doesNotContain("private-code", "private-state", "private-token", "operation=create_expense");
     }
 }

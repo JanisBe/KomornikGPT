@@ -108,7 +108,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
     }
 
     User findOrCreateUser(String email, String firstName, String lastName) {
-        Optional<User> userOptional = userRepository.findByEmail(email);
+        Optional<User> userOptional = measure("account_lookup", () -> userRepository.findByEmail(email));
         if (userOptional.isPresent()) {
             return userOptional.get();
         }
@@ -118,14 +118,15 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         user.setEmail(email);
 
         user.setUsername(generateUsername(email));
-        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setPassword(measure("account_password_hash", () -> passwordEncoder.encode(UUID.randomUUID().toString())));
         user.setEnabled(true);
         user.setRequiresPasswordSetup(true);
         user.setRole(Role.USER);
         try {
-            return userRepository.save(user);
+            return measure("account_insert", () -> userRepository.save(user));
         } catch (DataIntegrityViolationException exception) {
-            return userRepository.findByEmail(email).orElseThrow(() -> exception);
+            return measure("account_lookup_after_conflict", () -> userRepository.findByEmail(email))
+                    .orElseThrow(() -> exception);
         }
     }
 

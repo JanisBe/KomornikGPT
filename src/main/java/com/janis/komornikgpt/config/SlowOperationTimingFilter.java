@@ -30,6 +30,17 @@ public class SlowOperationTimingFilter extends OncePerRequestFilter {
     @Value("${komornik.timing.expense-slow-ms:750}")
     private long expenseThreshold;
 
+    static long startJdbcTiming() {
+        return STAGES.get() == null ? 0 : System.nanoTime();
+    }
+
+    static void finishJdbcTiming(String stage, long started) {
+        Map<String, Long> stages = STAGES.get();
+        if (stages != null && started != 0) {
+            stages.merge(stage, System.nanoTime() - started, Long::sum);
+        }
+    }
+
     public static <T> T measure(String stage, Supplier<T> action) {
         Map<String, Long> stages = STAGES.get();
         if (stages == null) return action.get();

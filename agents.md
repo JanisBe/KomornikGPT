@@ -311,6 +311,9 @@ docker compose -f docker-compose-local.yml up
 
 ## 8. CI/CD
 
+- Slow OAuth callbacks and expense creation emit stage timings with a server-generated request ID. Hibernate JDBC
+  acquisition and statement timings are nested measurements. Logs contain durations and stage names without SQL or user data.
+
 - GitHub Actions workflow in `.github/workflows/`
 - Pipeline: build Maven (with frontend) → build Docker image → push to registry → deploy
 - Production runs as a single Docker container serving both backend API and Angular SPA as static resources.

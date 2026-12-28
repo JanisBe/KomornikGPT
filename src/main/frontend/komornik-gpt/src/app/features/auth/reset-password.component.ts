@@ -76,7 +76,7 @@ import {PasswordService} from '../../core/services/password.service';
             </mat-form-field>
 
             @if (errorMessage) {
-              <div class="error-message">{{ errorMessage }}</div>
+              <div role="alert" class="error-message">{{ errorMessage }}</div>
             }
 
             <div class="form-actions">
@@ -125,7 +125,6 @@ import {PasswordService} from '../../core/services/password.service';
     }
 
     .error-message {
-      color: var(--mat-sys-error);
       text-align: center;
       margin-bottom: 1rem;
     }

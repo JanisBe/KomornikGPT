@@ -50,7 +50,7 @@ import {PasswordService} from '../../core/services/password.service';
               </mat-form-field>
 
               @if (errorMessage) {
-                <div class="error-message">{{ errorMessage }}</div>
+                <div role="alert" class="error-message">{{ errorMessage }}</div>
               }
 
               <div class="form-actions">
@@ -68,7 +68,7 @@ import {PasswordService} from '../../core/services/password.service';
               </div>
             </form>
           } @else {
-            <div class="success-message">
+            <div role="status" class="success-message">
               <mat-icon color="primary">check_circle</mat-icon>
               <p>Link do resetowania hasła został wysłany na podany adres email.</p>
               <button mat-button
@@ -111,7 +111,6 @@ import {PasswordService} from '../../core/services/password.service';
     }
 
     .error-message {
-      color: var(--mat-sys-error);
       margin-bottom: 16px;
     }
 

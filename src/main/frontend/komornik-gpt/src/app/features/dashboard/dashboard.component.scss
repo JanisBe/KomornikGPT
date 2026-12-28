@@ -120,8 +120,8 @@ mat-card p {
   border-radius: 0 0 var(--app-radius) var(--app-radius);
 }
 
-.row:hover {
-  background: var(--mat-sys-surface-container-low);
+.row:is(:hover, :focus-visible) {
+  background: var(--app-row-hover);
 }
 
 .row > span, .row > strong {

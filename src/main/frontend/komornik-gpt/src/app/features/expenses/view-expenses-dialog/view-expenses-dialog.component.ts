@@ -60,7 +60,7 @@ import {NotificationService} from '../../../core/services/notification.service';
               </div>
             } @else {
               <div class="table-wrapper">
-                <table>
+                <table class="expense-grid">
                   <thead>
                   <tr>
                     <th>Opis</th>
@@ -227,11 +227,12 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     .date-header {
-      background: var(--mat-sys-surface-container-high);
+      background: var(--mat-sys-surface-container-low);
+      color: var(--mat-sys-primary);
       padding: 12px 16px;
       font-size: 16px;
       font-weight: 500;
-      border-radius: 4px 4px 0 0;
+      border-radius: var(--app-radius-small) var(--app-radius-small) 0 0;
       position: sticky;
       top: 0;
       z-index: 2;
@@ -279,9 +280,7 @@ import {NotificationService} from '../../../core/services/notification.service';
       font-size: 0.9em;
     }
 
-    tr:hover {
-      background: var(--mat-sys-surface-container);
-    }
+
 
     .actions {
       white-space: nowrap;
@@ -381,4 +380,3 @@ export class ViewExpensesDialogComponent implements OnInit {
     });
   }
 }
-

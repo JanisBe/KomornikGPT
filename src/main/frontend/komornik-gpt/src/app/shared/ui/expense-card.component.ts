@@ -58,7 +58,7 @@ import {Expense} from '../../core/models/expense.model';
   styles: [`
     :host {
       display: block;
-      background: var(--mat-sys-surface);
+      background: var(--mat-sys-surface-container-lowest);
     }
 
     :host + :host {
@@ -91,8 +91,8 @@ import {Expense} from '../../core/models/expense.model';
       cursor: pointer;
     }
 
-    article:has(.details:enabled:hover) {
-      background: var(--mat-sys-surface-container-low);
+    article:has(.details:enabled:hover), article:focus-within {
+      background: var(--app-row-hover);
     }
 
     .category {

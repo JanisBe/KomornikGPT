@@ -9,6 +9,7 @@ export class NotificationService {
 
   private readonly defaultConfig: MatSnackBarConfig = {
     duration: 5000,
+    panelClass: ['info-snackbar'],
     horizontalPosition: 'end',
     verticalPosition: 'bottom'
   };
@@ -32,9 +33,6 @@ export class NotificationService {
   }
 
   showInfo(message: string): void {
-    this.snackBar.open(message, 'Zamknij', {
-      ...this.defaultConfig,
-      panelClass: ['info-snackbar']
-    });
+    this.snackBar.open(message, 'Zamknij', this.defaultConfig);
   }
 }

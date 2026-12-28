@@ -219,7 +219,6 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     }
 
     .error-message {
-      color: var(--mat-sys-error);
       font-size: 14px;
       margin: 8px 0;
       text-align: center;

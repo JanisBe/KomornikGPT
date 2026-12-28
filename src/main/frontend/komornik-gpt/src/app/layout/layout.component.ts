@@ -93,17 +93,17 @@ import {MatExpansionModule} from "@angular/material/expansion";
           <a mat-list-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK</a>
           @if (currentUser()) {
             <a mat-list-item routerLink="/dashboard" routerLinkActive="active" (click)="sidenav.close()">Pulpit</a>
-            <a mat-list-item routerLink="/analytics" (click)="sidenav.close()">Statystyki</a>
-            <a mat-list-item routerLink="/activity" (click)="sidenav.close()">Historia zmian</a>
+            <a mat-list-item routerLink="/analytics" routerLinkActive="active" (click)="sidenav.close()">Statystyki</a>
+            <a mat-list-item routerLink="/activity" routerLinkActive="active" (click)="sidenav.close()">Historia zmian</a>
             <mat-accordion>
               <mat-expansion-panel class="mat-elevation-z0">
                 <mat-expansion-panel-header>Grupy</mat-expansion-panel-header>
                 <ng-template matExpansionPanelContent>
                   <mat-nav-list>
-                    <a mat-list-item routerLink="/groups" routerLinkActive="active" (click)="sidenav.close()">Wszystkie
+                    <a mat-list-item routerLink="/groups" [routerLinkActiveOptions]="{exact: true}" routerLinkActive="active" (click)="sidenav.close()">Wszystkie
                       grupy</a>
                     @for (group of myGroups(); track group.id) {
-                      <a mat-list-item [routerLink]="['/groups', group.id]"
+                      <a mat-list-item routerLinkActive="active" [routerLink]="['/groups', group.id]"
                          (click)="sidenav.close()">{{ group.name }}</a>
                     }
                   </mat-nav-list>

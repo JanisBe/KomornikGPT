@@ -26,7 +26,7 @@ import {finalize} from "rxjs";
       <h2>Ustaw nowe hasło</h2>
 
       @if (this.error) {
-        <div class="error">{{ this.error }}</div>
+        <div role="alert" class="error-message">{{ this.error }}</div>
       }
 
       <mat-form-field appearance="outline">
@@ -73,9 +73,6 @@ import {finalize} from "rxjs";
       gap: 12px;
     }
 
-    .error {
-      color: var(--mat-sys-error);
-    }
   `]
 })
 export class SetPasswordComponent implements OnInit {

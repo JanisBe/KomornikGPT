@@ -74,7 +74,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
             </div>
           } @else {
             <div class="table-wrapper">
-              <table class="expenses-table">
+              <table class="expenses-table expense-grid">
                 <thead>
                 <tr>
                   <th>Opis</th>
@@ -243,7 +243,6 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       text-align: left;
       font-weight: 500;
       color: var(--mat-sys-on-surface);
-      border-bottom: 2px solid var(--mat-sys-outline, rgba(128,128,128,0.8));
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -271,14 +270,8 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       margin-bottom: 32px;
     }
 
-    .expense-row td:nth-child(3), .expenses-table th:nth-child(3) {
-      text-align: right;
-      font-weight: 750;
-      font-variant-numeric: tabular-nums;
-    }
-
     .date-header-row td {
-      background: var(--mat-sys-surface-container);
+      background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-primary);
       padding: 12px 16px;
       font-size: 16px;
@@ -287,7 +280,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       top: 47px; /* Slight overlap to prevent gaps */
       z-index: 10;
       height: 48px;
-      border-bottom: 2px solid var(--mat-sys-outline, rgba(128,128,128,0.5)) !important;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
 
     .splits-container {
@@ -336,18 +329,6 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       overflow: hidden;
       text-overflow: ellipsis;
       font-size: 0.9em;
-    }
-
-    .expenses-table td {
-      padding: 12px 8px;
-      border-bottom: 1px solid var(--mat-sys-outline-variant, rgba(128,128,128,0.3)) !important;
-      color: var(--mat-sys-on-surface);
-      vertical-align: middle;
-      word-wrap: break-word;
-    }
-
-    .expenses-table tr:hover {
-      background: var(--mat-sys-surface-container-low);
     }
 
     .actions-cell {

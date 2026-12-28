@@ -193,7 +193,6 @@ import {NotificationService} from '../../core/services/notification.service';
 
     .header-card, .content-card {
       margin: 0;
-      background: var(--mat-sys-surface);
       color: var(--mat-sys-on-surface);
       border-radius: var(--app-radius);
       overflow: hidden;
@@ -266,15 +265,13 @@ import {NotificationService} from '../../core/services/notification.service';
       gap: 12px;
       padding: 16px;
       border: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
-      border-radius: 8px;
-      background: var(--mat-sys-surface-container-low, #fafafa);
+      border-radius: var(--app-radius-small);
+      background: var(--mat-sys-surface-container-lowest);
       overflow-wrap: anywhere;
     }
 
     .member-card:hover {
-      background: var(--mat-sys-surface-container, #f5f5f5);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      background: var(--app-row-hover);
     }
 
     .member-info {
@@ -344,8 +341,8 @@ import {NotificationService} from '../../core/services/notification.service';
     }
 
     .expenses-list {
-      background: var(--mat-sys-surface, white);
-      border-radius: 0 0 8px 8px;
+      background: var(--mat-sys-surface-container-lowest);
+      border-radius: 0 0 var(--app-radius-small) var(--app-radius-small);
       overflow: hidden;
     }
 

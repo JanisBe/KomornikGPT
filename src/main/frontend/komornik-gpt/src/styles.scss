@@ -28,10 +28,22 @@
   --mat-sys-outline: light-dark(#617470, #93aba5);
   --app-max-width: 1200px;
   --app-focus: light-dark(#00554d, #9cfce7);
-  --app-snack-success: #21683b;
-  --app-snack-error: #ac2727;
-  --app-snack-info: #145a76;
-  --app-on-snack: #fff;
+  --app-snack-success: light-dark(#21683b, #a9edbb);
+  --app-snack-error: light-dark(#ac2727, #ffb4ab);
+  --app-snack-info: light-dark(#145a76, #a4dcef);
+  --app-on-snack: light-dark(#fff, #101816);
+  --app-row-hover: color-mix(in srgb, var(--mat-sys-primary) 8%, var(--mat-sys-surface-container-lowest));
+  @include mat.table-overrides((
+    background-color: var(--mat-sys-surface-container-lowest),
+    header-headline-weight: 650,
+    row-item-outline-color: var(--mat-sys-outline-variant)
+  ));
+  @include mat.list-overrides((
+    active-indicator-color: var(--mat-sys-primary-container),
+    list-item-hover-state-layer-color: var(--mat-sys-primary),
+    list-item-focus-state-layer-color: var(--mat-sys-primary)
+  ));
+  @include mat.divider-overrides((color: var(--mat-sys-outline-variant)));
   @include mat.form-field-overrides((outlined-container-shape: var(--app-radius-small)));
   @include mat.dialog-overrides((
     container-color: var(--mat-sys-surface-container-lowest),
@@ -80,6 +92,8 @@
   --app-radius: 20px;
   --app-gutter: clamp(12px, 3vw, 24px);
   @include mat.card-overrides((
+    outlined-container-shape: var(--app-radius),
+    outlined-container-color: var(--mat-sys-surface-container-lowest),
     elevated-container-color: var(--mat-sys-surface-container-lowest),
     elevated-container-shape: var(--app-radius),
     elevated-container-elevation: none
@@ -103,8 +117,64 @@ body.mat-app-background {
   background: var(--app-background);
 }
 
-mat-card {
+mat-card:not(.mat-mdc-card-outlined) {
   border: 1px solid var(--mat-sys-outline-variant);
+}
+
+table.mat-mdc-table .mat-mdc-header-row {
+  background-color: var(--mat-sys-surface-container-low);
+}
+
+table.mat-mdc-table .mat-mdc-row:is(:hover, :focus-within),
+table.expense-grid tbody tr:not(.date-header-row):is(:hover, :focus-within) {
+  background-color: var(--app-row-hover);
+}
+
+table.expense-grid {
+  background-color: var(--mat-sys-surface-container-lowest);
+  font: var(--mat-sys-body-medium);
+}
+
+table.expense-grid thead th {
+  background-color: var(--mat-sys-surface-container-low);
+  font: var(--mat-sys-title-small);
+  font-weight: 650;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+table.expense-grid :is(th, td):nth-child(3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+mat-list mat-list-item + mat-list-item {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+mat-nav-list a[mat-list-item].active {
+  background: var(--mat-sys-primary-container);
+  @include mat.list-overrides((
+    list-item-label-text-color: var(--mat-sys-on-primary-container),
+    list-item-label-text-weight: 650
+  ));
+}
+
+p[role="alert"], .error-message, .success-message {
+  padding: 12px 16px;
+  border-radius: var(--app-radius-small);
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-body-medium);
+}
+
+p[role="alert"], .error-message {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.success-message {
+  background: var(--app-success-container);
+  color: var(--app-on-success-container);
 }
 
 button[mat-icon-button][aria-pressed='true']:enabled {
@@ -215,23 +285,31 @@ mat-checkbox:has(input:focus-visible) .mdc-checkbox {
   }
 }
 
-/* Snackbar styles */
-.success-snackbar {
-  --mat-snack-bar-container-color: var(--app-snack-success);
-  --mat-snack-bar-supporting-text-color: var(--app-on-snack);
-  --mat-snack-bar-button-color: var(--app-on-snack);
+mat-snack-bar-container.mat-mdc-snack-bar-container {
+  --snack-background: var(--app-snack-info);
+
+  &.success-snackbar {
+    --snack-background: var(--app-snack-success);
+  }
+
+  &.error-snackbar {
+    --snack-background: var(--app-snack-error);
+  }
+
+  @include mat.snack-bar-overrides((
+    container-color: var(--snack-background),
+    container-shape: var(--app-radius-small),
+    supporting-text-color: var(--app-on-snack),
+    button-color: var(--app-on-snack)
+  ));
+  --app-focus: var(--app-on-snack);
+  overflow-wrap: anywhere;
 }
 
-.error-snackbar {
-  --mat-snack-bar-container-color: var(--app-snack-error);
-  --mat-snack-bar-supporting-text-color: var(--app-on-snack);
-  --mat-snack-bar-button-color: var(--app-on-snack);
-}
-
-.info-snackbar {
-  --mat-snack-bar-container-color: var(--app-snack-info);
-  --mat-snack-bar-supporting-text-color: var(--app-on-snack);
-  --mat-snack-bar-button-color: var(--app-on-snack);
+@media (max-width: 768px) {
+  body:has(app-mobile-nav):not(:has(mat-dialog-container)) .mat-mdc-snack-bar-container {
+    margin-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
 }
 
 mat-icon[data-group-color="teal"] {

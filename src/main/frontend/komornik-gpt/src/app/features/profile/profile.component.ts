@@ -340,8 +340,8 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
       cursor: pointer;
     }
 
-    .group-item:hover {
-      background-color: var(--mat-sys-surface-container);
+    .group-item:hover, .group-item:focus-within {
+      background-color: var(--app-row-hover);
     }
 
     .group-link {

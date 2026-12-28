@@ -63,7 +63,9 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
     .sticky-header {
       position: sticky;
       top: 0;
-      background-color: var(--mat-sys-surface, white);
+      background-color: var(--mat-sys-surface-container-lowest);
+      border-radius: var(--app-radius-medium) var(--app-radius-medium) 0 0;
+      margin-bottom: 0;
       z-index: 1;
       padding: 5px;
       font-size: 20px;
@@ -79,7 +81,23 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
       overflow-wrap: anywhere;
     }
 
-    .group-link:hover {
+    .filtered-expense {
+      background: var(--mat-sys-surface-container-lowest);
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--app-radius-medium);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .filtered-expense .group-link {
+      color: var(--mat-sys-primary);
+      font: var(--mat-sys-title-small);
+      background: var(--mat-sys-surface-container-low);
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    .group-link:is(:hover, :focus-visible) {
+      background: var(--app-row-hover);
       color: var(--mat-sys-primary);
     }
 
@@ -170,9 +188,11 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
         @for (section of filters.sections(); track $index) {
           <h2>{{ section.label }}</h2>
           @for (expense of section.expenses; track expense.id) {
-            <a class="group-link" [routerLink]="['/groups', expense.group.id]">{{ expense.group.name }}</a>
-            <app-expense-card [expense]="expense" [showDate]="true" [deletable]="true"
-                              (edit)="editExpense(expense, expense.group)" (remove)="deleteExpense(expense)"/>
+            <div class="filtered-expense">
+              <a class="group-link" [routerLink]="['/groups', expense.group.id]">{{ expense.group.name }}</a>
+              <app-expense-card [expense]="expense" [showDate]="true" [deletable]="true"
+                                (edit)="editExpense(expense, expense.group)" (remove)="deleteExpense(expense)"/>
+            </div>
           }
         }
       } @else {
@@ -473,4 +493,3 @@ export class MyExpensesComponent implements OnInit {
     return [headers, ...rows];
   }
 }
-

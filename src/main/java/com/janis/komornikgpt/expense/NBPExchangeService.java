@@ -1,15 +1,18 @@
 package com.janis.komornikgpt.expense;
 
+import com.janis.komornikgpt.exception.ExchangeRateUnavailableException;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
@@ -40,10 +43,9 @@ public class NBPExchangeService {
             return amount;
         }
 
-        LocalDate currentDate = LocalDate.now();
-        int retryCount = 0;
-
-        while (retryCount < MAX_RETRIES) {
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        for (int day = 0; day < MAX_RETRIES; day++) {
+            LocalDate currentDate = today.minusDays(day);
             // 1. Check DB for cached rate
             Optional<ExchangeRate> cachedRate = exchangeRateRepository
                     .findByCurrencyFromAndCurrencyToAndDate(currency, Currency.PLN, currentDate);
@@ -64,8 +66,8 @@ public class NBPExchangeService {
                         .retrieve()
                         .body(ExchangeRateResponse.class);
 
-                if (response != null && response.rates() != null && response.rates().length > 0) {
-                    BigDecimal exchangeRate = response.rates()[0].mid();
+                if (response != null && response.rates() != null && !response.rates().isEmpty()) {
+                    BigDecimal exchangeRate = response.rates().getFirst().mid();
 
                     // Save to DB
                     ExchangeRate newRate = new ExchangeRate();
@@ -84,20 +86,18 @@ public class NBPExchangeService {
                 if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
                     log.debug("Brak kursu dla daty {}, próbuję dla poprzedniego dnia",
                             formattedDate);
-                    currentDate = currentDate.minusDays(1);
-                    retryCount++;
                 } else {
                     log.error("Błąd podczas komunikacji z API NBP: {}", e.getMessage(), e);
                     throw e;
                 }
-            } catch (Exception e) {
+            } catch (RestClientException e) {
                 log.error("Nieoczekiwany błąd podczas konwersji waluty: {}", e.getMessage(), e);
-                throw new RuntimeException("Błąd podczas konwersji waluty", e);
+                throw new ExchangeRateUnavailableException("Błąd podczas konwersji waluty", e);
             }
         }
 
         log.warn("Nie udało się pobrać kursu waluty po {} próbach", MAX_RETRIES);
-        throw new RuntimeException(
+        throw new ExchangeRateUnavailableException(
                 "Nie udało się pobrać kursu waluty po " + MAX_RETRIES + " próbach");
     }
 }

@@ -106,7 +106,7 @@ internal fun ExpenseForm(
             shares.none { it == null } && sum.compareTo(amount) == 0
     val canSave = valid && !state.busy
     val save = {
-        if (canSave && amount != null && selectedPayer != null) {
+        if (canSave) {
             val time = expense?.date?.toLocalTime() ?: LocalTime.now().withNano(0)
             onSave(
                 ExpenseDraft(

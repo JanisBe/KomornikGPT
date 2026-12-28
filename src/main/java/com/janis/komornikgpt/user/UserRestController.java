@@ -29,7 +29,10 @@ public class UserRestController {
         }
         if (authentication instanceof OAuth2AuthenticationToken oauth2AuthenticationToken) {
             OAuth2User oauth2User = oauth2AuthenticationToken.getPrincipal();
-            String email = oauth2User.getAttribute("email") != null ? oauth2User.getAttribute("email") : oauth2User.getAttribute("sub");
+            String email = oauth2User.getAttribute("email");
+            if (email == null) {
+                email = oauth2User.getAttribute("sub");
+            }
             User user = userService.getUserByEmail(email);
             return ResponseEntity.ok(UserDto.fromUser(user));
         }
@@ -76,8 +79,8 @@ public class UserRestController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateUserRequest request,
             Authentication authentication) {
-        ResponseEntity<UserDto> UNAUTHORIZED = validateAuthentication(id, authentication);
-        if (UNAUTHORIZED != null) return UNAUTHORIZED;
+        ResponseEntity<UserDto> unauthorized = validateAuthentication(id, authentication);
+        if (unauthorized != null) return unauthorized;
         User updatedUser = userService.updateUser(id, request);
         return ResponseEntity.ok(UserDto.fromUser(updatedUser));
     }
@@ -97,8 +100,8 @@ public class UserRestController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Usuń użytkownika po ID")
     public ResponseEntity<UserDto> deleteUser(@PathVariable Long id, Authentication authentication) {
-        ResponseEntity<UserDto> UNAUTHORIZED = validateAuthentication(id, authentication);
-        if (UNAUTHORIZED != null) return UNAUTHORIZED;
+        ResponseEntity<UserDto> unauthorized = validateAuthentication(id, authentication);
+        if (unauthorized != null) return unauthorized;
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }

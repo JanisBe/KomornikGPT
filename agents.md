@@ -323,6 +323,9 @@ docker compose -f docker-compose-local.yml up
 
 ## 9. Android
 
+- Android library versions are managed in `android/gradle/libs.versions.toml`. Release builds use R8 and resource
+  shrinking.
+
 - `android/` is a separate Gradle project using Kotlin and Jetpack Compose.
 - It calls the Spring Boot API for accounts, groups, expenses, settlements and profiles. Native XLSX export uses
   Android's share sheet.

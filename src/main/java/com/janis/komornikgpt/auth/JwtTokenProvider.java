@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
 import java.util.Date;
 import java.util.function.Function;
 
@@ -29,15 +30,15 @@ public class JwtTokenProvider {
     private String refreshCookieName;
 
     public String generateToken(User user) {
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationSeconds * 1000);
+        Instant now = Instant.now();
 
         String role = user.getRole() != null ? user.getRole().name() : "USER";
         return Jwts.builder().subject(user.getEmail())
                 .claim("name", user.getName())
                 .claim("username", user.getUsername())
                 .claim("role", role)
-                .issuedAt(now).expiration(expiryDate)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusSeconds(jwtExpirationSeconds)))
                 .signWith(getSigningKey())
                 .compact();
     }
@@ -95,6 +96,6 @@ public class JwtTokenProvider {
     }
 
     private Boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
+        return extractExpiration(token).toInstant().isBefore(Instant.now());
     }
 }

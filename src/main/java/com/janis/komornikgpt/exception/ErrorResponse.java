@@ -1,6 +1,7 @@
 package com.janis.komornikgpt.exception;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 public record ErrorResponse(
     LocalDateTime timestamp,
@@ -11,7 +12,7 @@ public record ErrorResponse(
 ) {
     public static ErrorResponse of(int status, String error, String message, String path) {
         return new ErrorResponse(
-            LocalDateTime.now(),
+                LocalDateTime.now(ZoneId.systemDefault()),
             status,
             error,
             message,

@@ -1,8 +1,10 @@
 package com.janis.komornikgpt.config;
 
+import org.apache.commons.logging.Log;
 import org.jspecify.annotations.NonNull;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.logging.DeferredLogFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
@@ -20,6 +22,12 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
 
     private static final String DOTENV_PROPERTY_SOURCE_NAME = "dotenvProperties";
     private static final String DOTENV_FILE_NAME = ".env";
+
+    private final Log log;
+
+    public DotenvEnvironmentPostProcessor(DeferredLogFactory logFactory) {
+        this.log = logFactory.getLog(getClass());
+    }
 
     @Override
     public void postProcessEnvironment(@NonNull ConfigurableEnvironment environment, @NonNull SpringApplication application) {
@@ -57,7 +65,7 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
 
             if (!envProperties.isEmpty()) {
                 environment.getPropertySources().addFirst(new MapPropertySource(DOTENV_PROPERTY_SOURCE_NAME, envProperties));
-                System.out.println("[Dotenv] Successfully loaded " + envProperties.size() + " properties from .env file (" + envPath.toAbsolutePath() + ")");
+                log.debug("[Dotenv] Successfully loaded " + envProperties.size() + " properties from .env file (" + envPath.toAbsolutePath() + ")");
             }
         } catch (IOException _) {
             // Ignore if .env cannot be read

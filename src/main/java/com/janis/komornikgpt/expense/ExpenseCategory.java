@@ -4,67 +4,59 @@ import lombok.Getter;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Getter
 public enum ExpenseCategory {
     // Main category constants are defined as enum values with their subcategories
 
     // Main category: No Category
-    NO_CATEGORY_GENERAL("Bez Kategorii", "Ogólne", "category", null),
+    NO_CATEGORY_GENERAL(Labels.NO_CATEGORY, "Ogólne", "category"),
 
     // Main category: Home
-    HOME_APPLIANCES("Dom", "AGD", "kitchen", "Dom"),
-    HOME_RENT("Dom", "Czynsz", "home", "Dom"),
-    HOME_ELECTRONICS("Dom", "Elektronika", "devices", "Dom"),
-    HOME_OTHER("Dom", "Inne", "more_horiz", "Dom"),
-    HOME_MORTGAGE("Dom", "Kredyt", "account_balance", "Dom"),
-    HOME_FURNITURE("Dom", "Meble", "chair", "Dom"),
-    HOME_SERVICES("Dom", "Usługi", "handyman", "Dom"),
-    HOME_MAINTENANCE("Dom", "Utrzymanie", "build", "Dom"),
-    HOME_PETS("Dom", "Zwierzęta", "pets", "Dom"),
+    HOME_APPLIANCES(Labels.HOME, "AGD", "kitchen"),
+    HOME_RENT(Labels.HOME, "Czynsz", "home"),
+    HOME_ELECTRONICS(Labels.HOME, "Elektronika", "devices"),
+    HOME_OTHER(Labels.HOME, "Inne", Labels.MORE_ICON),
+    HOME_MORTGAGE(Labels.HOME, "Kredyt", "account_balance"),
+    HOME_FURNITURE(Labels.HOME, "Meble", "chair"),
+    HOME_SERVICES(Labels.HOME, "Usługi", "handyman"),
+    HOME_MAINTENANCE(Labels.HOME, "Utrzymanie", "build"),
+    HOME_PETS(Labels.HOME, "Zwierzęta", "pets"),
 
     // Main category: Entertainment
-    ENTERTAINMENT_MOVIES("Rozrywka", "Filmy", "movie", "Rozrywka"),
-    ENTERTAINMENT_GAMES("Rozrywka", "Gry", "sports_esports", "Rozrywka"),
-    ENTERTAINMENT_OTHER("Rozrywka", "Inne", "more_horiz", "Rozrywka"),
-    ENTERTAINMENT_MUSIC("Rozrywka", "Muzyka", "music_note", "Rozrywka"),
-    ENTERTAINMENT_SPORTS("Rozrywka", "Sporty", "sports_soccer", "Rozrywka"),
+    ENTERTAINMENT_MOVIES(Labels.ENTERTAINMENT, "Filmy", "movie"),
+    ENTERTAINMENT_GAMES(Labels.ENTERTAINMENT, "Gry", "sports_esports"),
+    ENTERTAINMENT_OTHER(Labels.ENTERTAINMENT, "Inne", Labels.MORE_ICON),
+    ENTERTAINMENT_MUSIC(Labels.ENTERTAINMENT, "Muzyka", "music_note"),
+    ENTERTAINMENT_SPORTS(Labels.ENTERTAINMENT, "Sporty", "sports_soccer"),
 
     // Main category: Life
-    LIFE_EDUCATION("Życie", "Edukacja", "school", "Życie"),
-    LIFE_OTHER("Życie", "Inne", "more_horiz", "Życie"),
-    LIFE_CHILDCARE("Życie", "Opieka nad dziećmi", "child_care", "Życie"),
-    LIFE_TAXES("Życie", "Podatki", "receipt_long", "Życie"),
-    LIFE_GIFTS("Życie", "Prezenty", "card_giftcard", "Życie"),
-    LIFE_INSURANCE("Życie", "Ubezpieczenie", "health_and_safety", "Życie"),
-    LIFE_CLOTHING("Życie", "Ubrania", "checkroom", "Życie"),
-    LIFE_MEDICAL("Życie", "Wydatki medyczne", "medical_services", "Życie"),
+    LIFE_EDUCATION(Labels.LIFE, "Edukacja", "school"),
+    LIFE_OTHER(Labels.LIFE, "Inne", Labels.MORE_ICON),
+    LIFE_CHILDCARE(Labels.LIFE, "Opieka nad dziećmi", "child_care"),
+    LIFE_TAXES(Labels.LIFE, "Podatki", "receipt_long"),
+    LIFE_GIFTS(Labels.LIFE, "Prezenty", "card_giftcard"),
+    LIFE_INSURANCE(Labels.LIFE, "Ubezpieczenie", "health_and_safety"),
+    LIFE_CLOTHING(Labels.LIFE, "Ubrania", "checkroom"),
+    LIFE_MEDICAL(Labels.LIFE, "Wydatki medyczne", "medical_services"),
 
     // Main category: Food and Drinks
-    FOOD_ALCOHOL("Jedzenie i napoje", "Alkohol", "liquor", "Jedzenie i napoje"),
-    FOOD_GROCERIES("Jedzenie i napoje", "Artykuły spożywcze", "shopping_basket", "Jedzenie i napoje"),
-    FOOD_OTHER("Jedzenie i napoje", "Inne", "more_horiz", "Jedzenie i napoje"),
-    FOOD_RESTAURANT("Jedzenie i napoje", "Jedzenie na mieście", "restaurant", "Jedzenie i napoje");
+    FOOD_ALCOHOL(Labels.FOOD_DRINKS, "Alkohol", "liquor"),
+    FOOD_GROCERIES(Labels.FOOD_DRINKS, "Artykuły spożywcze", "shopping_basket"),
+    FOOD_OTHER(Labels.FOOD_DRINKS, "Inne", Labels.MORE_ICON),
+    FOOD_RESTAURANT(Labels.FOOD_DRINKS, "Jedzenie na mieście", "restaurant");
 
-    // Constants for main categories
-    public static final String HOME = "Dom";
-    public static final String ENTERTAINMENT = "Rozrywka";
-    public static final String LIFE = "Życie";
-    public static final String FOOD_DRINKS = "Jedzenie i napoje";
-    public static final String NO_CATEGORY = "Bez Kategorii";
+    ExpenseCategory(String mainCategory, String subCategory, String icon) {
+        this.mainCategory = mainCategory;
+        this.subCategory = subCategory;
+        this.icon = icon;
+        this.parentCategory = Labels.NO_CATEGORY.equals(mainCategory) ? null : mainCategory;
+    }
 
     private final String mainCategory;
     private final String subCategory;
     private final String icon;
     private final String parentCategory;
-
-    ExpenseCategory(String mainCategory, String subCategory, String icon, String parentCategory) {
-        this.mainCategory = mainCategory;
-        this.subCategory = subCategory;
-        this.icon = icon;
-        this.parentCategory = parentCategory;
-    }
 
     /**
      * Get all main categories
@@ -72,7 +64,7 @@ public enum ExpenseCategory {
      * @return List of main category names
      */
     public static List<String> getMainCategories() {
-        return Arrays.asList(HOME, ENTERTAINMENT, LIFE, FOOD_DRINKS, NO_CATEGORY);
+        return List.of(Labels.HOME, Labels.ENTERTAINMENT, Labels.LIFE, Labels.FOOD_DRINKS, Labels.NO_CATEGORY);
     }
 
     /**
@@ -84,7 +76,16 @@ public enum ExpenseCategory {
     public static List<ExpenseCategory> getSubcategoriesFor(String mainCategory) {
         return Arrays.stream(ExpenseCategory.values())
                 .filter(category -> category.getMainCategory().equals(mainCategory))
-                .collect(Collectors.toList());
+                .toList();
+    }
+
+    private static final class Labels {
+        private static final String HOME = "Dom";
+        private static final String ENTERTAINMENT = "Rozrywka";
+        private static final String LIFE = "Życie";
+        private static final String FOOD_DRINKS = "Jedzenie i napoje";
+        private static final String NO_CATEGORY = "Bez Kategorii";
+        private static final String MORE_ICON = "more_horiz";
     }
 
     /**

@@ -164,7 +164,7 @@ public class GroupService {
         Group group = findById(id);
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UserNotFoundException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(USER_NOT_FOUND));
 
         // Only creator can delete the group
         if (!group.getCreatedBy().getId().equals(currentUser.getId())) {
@@ -188,7 +188,7 @@ public class GroupService {
     public List<Group> findGroupsForCurrentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UserNotFoundException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(USER_NOT_FOUND));
         return groupRepository.findByUsers_Id(user.getId());
     }
 

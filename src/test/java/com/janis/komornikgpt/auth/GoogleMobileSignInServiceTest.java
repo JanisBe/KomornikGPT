@@ -72,7 +72,8 @@ class GoogleMobileSignInServiceTest {
                     .claim("family_name", "Testowy")
                     .build();
 
-            assertThrows(ResponseStatusException.class, () -> signIn.authenticate(sign(otherKey, claims), VERIFIER));
+            String invalidToken = sign(otherKey, claims);
+            assertThrows(ResponseStatusException.class, () -> signIn.authenticate(invalidToken, VERIFIER));
             assertRejected(signIn, googleKey, new JWTClaimsSet.Builder(claims).audience("other").build());
             assertRejected(signIn, googleKey, new JWTClaimsSet.Builder(claims).issuer("https://example.com").build());
             assertRejected(signIn, googleKey, new JWTClaimsSet.Builder(claims)

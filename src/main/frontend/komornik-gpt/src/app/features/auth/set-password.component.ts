@@ -93,7 +93,7 @@ export class SetPasswordComponent implements OnInit {
   form = this.fb.group({
     newPassword: ['', [Validators.required, Validators.minLength(4)]],
     confirmPassword: ['', Validators.required]
-  }, {validators: this.passwordsMatchValidator, updateOn: 'blur'});
+  }, {validators: this.passwordsMatchValidator});
   private token: string | null = null;
 
   ngOnInit(): void {
@@ -104,10 +104,11 @@ export class SetPasswordComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.form.invalid || !this.token) return;
+    if (this.form.invalid || this.isLoading()) return;
     const {newPassword} = this.form.value;
 
     if (newPassword != null) {
+      this.error = undefined;
       this.isLoading.set(true);
       const changePassword$ = this.token
         ? this.passwordService.setPasswordWithToken(newPassword, this.token)

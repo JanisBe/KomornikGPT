@@ -78,6 +78,11 @@ export const routes: Routes = [
         canActivate: [AuthGuard]
       },
       {
+        path: 'add-expense',
+        loadComponent: () => import('./features/expenses/add-expense.component').then(m => m.AddExpenseComponent),
+        canActivate: [AuthGuard]
+      },
+      {
         path: 'expenses',
         loadComponent: () => import('./features/expenses/my-expenses/my-expenses.component').then(m => m.MyExpensesComponent),
         canActivate: [AuthGuard]

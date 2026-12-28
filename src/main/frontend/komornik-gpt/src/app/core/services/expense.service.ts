@@ -1,3 +1,4 @@
+import {AuthService} from './auth.service';
 import {inject, Injectable} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {Observable} from 'rxjs';
@@ -13,6 +14,7 @@ import {DEFAULT_CATEGORY, enumValueToCategory, type ExpenseCategory} from '../mo
 })
 export class ExpenseService {
   private readonly apiUrl = `${environment.apiUrl}/expenses`;
+  private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly notificationService = inject(NotificationService);
 
@@ -28,9 +30,30 @@ export class ExpenseService {
     return this.http.get<boolean>(`${this.apiUrl}/group/${groupId}/has-unpaid`);
   }
 
+  private get lastGroupKey(): string | null {
+    const id = this.auth.getLoggedUser()?.id;
+    return id == null ? null : 'lastExpenseGroup:' + id;
+  }
+
+  getLastExpenseGroupId(): number | null {
+    const key = this.lastGroupKey;
+    try {
+      const value = key && localStorage.getItem(key);
+      return value ? Number(value) : null;
+    } catch {
+      return null;
+    }
+  }
+
   createExpense(expense: CreateExpenseDto): Observable<Expense> {
+    const key = this.lastGroupKey;
     return this.http.post<Expense & { message: string }>(`${this.apiUrl}`, expense).pipe(
       tap((response) => {
+        try {
+          if (key) localStorage.setItem(key, String(expense.groupId));
+        } catch {
+          // Browser storage may be disabled even after a successful save.
+        }
         if (response.message) {
           this.notificationService.showInfo(response.message);
         }

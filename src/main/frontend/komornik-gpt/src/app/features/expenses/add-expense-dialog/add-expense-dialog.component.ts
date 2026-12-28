@@ -2,7 +2,7 @@ import {compactLayout} from '../../../shared/ui/compact-layout';
 import {ConfirmDeleteDialogComponent} from '../view-expenses-dialog/confirm-delete-dialog.component';
 import {MatBottomSheet} from '@angular/material/bottom-sheet';
 import {CategoryPickerComponent} from '../../../shared/ui/category-picker.component';
-import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
@@ -16,7 +16,7 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {Group} from '../../../core/models/group.model';
 import {Currency} from '../../../core/models/currency.model';
-import {Expense} from '../../../core/models/expense.model';
+import {CreateExpenseDto, Expense} from '../../../core/models/expense.model';
 import {DATE_PROVIDERS} from '../../../core/config/date.config';
 import {AuthService} from '../../../core/services/auth.service';
 import {categoryToEnumValue, DEFAULT_CATEGORY, ExpenseCategory} from '../../../core/models/expense-category.model';
@@ -47,19 +47,31 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
   ],
   template: `
     <div class="dialog-container">
-      <div class="dialog-header">
-        @if (this.isEditMode) {
-          <h2 mat-dialog-title>Edytuj wydatek</h2>
-        } @else {
-          <h2 mat-dialog-title>Dodaj wydatek</h2>
-        }
-        <button mat-icon-button mat-dialog-close class="close-button" aria-label="Zamknij formularz">
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-
+      @if (dialogRef) {
+        <div class="dialog-header">
+          @if (this.isEditMode) {
+            <h2 mat-dialog-title>Edytuj wydatek</h2>
+          } @else {
+            <h2 mat-dialog-title>Dodaj wydatek</h2>
+          }
+          <button mat-icon-button mat-dialog-close class="close-button" aria-label="Zamknij formularz">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      }
       <form [formGroup]="expenseForm" (ngSubmit)="onSubmit()">
         <mat-dialog-content>
+          @if (!dialogRef) {
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Grupa</mat-label>
+              <mat-select [value]="group" (selectionChange)="changeGroup($event.value)" [disabled]="saving()">
+                @for (option of groups(); track option.id) {
+                  <mat-option [value]="option">{{ option.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-icon matSuffix>groups</mat-icon>
+            </mat-form-field>
+          }
           <div class="form-row category-name-row">
             <button type="button" class="category-selector" (click)="pickCategory()" aria-haspopup="dialog">
               <mat-icon>{{ selectedCategory().icon }}</mat-icon>
@@ -138,7 +150,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Kto zapłacił</mat-label>
                 <mat-select formControlName="payerId" required>
-                  @for (member of data.group.members; track member.id) {
+                  @for (member of group.members; track member.id) {
                     <mat-option [value]="member.id">{{ member.username }} ({{ member.name }})</mat-option>
                   }
                 </mat-select>
@@ -177,8 +189,8 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               </div>
             }
 
-            <div formArrayName="splits" class="splits-container">
-              @for (member of data.group.members; track member.id) {
+            <div formGroupName="splits" class="splits-container">
+              @for (member of group.members; track member.id) {
                 <mat-form-field appearance="outline" class="full-width mb-2">
                   <mat-label>{{ member.name }} - udział</mat-label>
                   <input
@@ -212,7 +224,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
         <mat-dialog-actions>
           <div class="dialog-actions-container">
             <div class="left-actions">
-              @if (this.isEditMode && this.data.expense) {
+              @if (this.isEditMode && this.data?.expense) {
                 <button mat-raised-button
                         color="warn"
                         type="button"
@@ -223,16 +235,18 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               }
             </div>
             <div class="right-actions">
-              <button mat-button mat-dialog-close type="button">
+              <button mat-button type="button" (click)="cancel()" [disabled]="saving()">
                 <mat-icon>close</mat-icon>
                 Anuluj
               </button>
               <button mat-flat-button
                       color="primary"
                       type="submit"
-                      [disabled]="!expenseForm.valid || !isSplitValid">
+                      [disabled]="saving() || !expenseForm.valid || !isSplitValid">
                 <mat-icon>add_circle</mat-icon>
-                @if (this.isEditMode) {
+                @if (saving()) {
+                  Zapisywanie…
+                } @else if (this.isEditMode) {
                   Zapisz wydatek
                 } @else {
                   Dodaj wydatek
@@ -254,6 +268,17 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       box-sizing: border-box;
       min-height: 0;
       padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    :host(.page) {
+      height: auto;
+      max-height: none;
+      padding: 0;
+    }
+
+    :host(.page) .dialog-container {
+      height: auto;
+      padding: 0;
     }
 
     .dialog-container {
@@ -497,15 +522,19 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
     }
   `]
 })
-export class AddExpenseDialogComponent {
-  data = inject(MAT_DIALOG_DATA) as {
+export class AddExpenseDialogComponent implements OnInit {
+  readonly groups = input<Group[]>([]);
+  readonly saving = input(false);
+  readonly submitted = output<CreateExpenseDto>();
+  readonly cancelled = output<void>();
+  readonly dialogRef = inject(MatDialogRef<AddExpenseDialogComponent>, {optional: true});
+  readonly compact = compactLayout();
+  private readonly fb = inject(FormBuilder);
+  private readonly data = inject<{
     group: Group;
     expense?: Expense;
     isEdit?: boolean;
-  };
-  private readonly fb = inject(FormBuilder);
-  readonly compact = compactLayout();
-  private readonly dialogRef = inject(MatDialogRef<AddExpenseDialogComponent>);
+  }>(MAT_DIALOG_DATA, {optional: true});
   private readonly dateAdapter = inject(DateAdapter<Date>);
   private readonly authService = inject(AuthService);
   private readonly expenseService = inject(ExpenseService);
@@ -516,7 +545,6 @@ export class AddExpenseDialogComponent {
   isSplitValid = false;
   isEditMode = false;
   group!: Group;
-  expense?: Expense;
   readonly calculateMode = signal(false);
   readonly selectedCategory = signal<ExpenseCategory>(DEFAULT_CATEGORY);
   private readonly dialog = inject(MatDialog);
@@ -532,35 +560,23 @@ export class AddExpenseDialogComponent {
     });
   }
 
-  constructor() {
-    this.isEditMode = !!this.data.isEdit;
+  ngOnInit() {
+    this.isEditMode = !!this.data?.isEdit;
     this.dateAdapter.setLocale('pl');
-
-    // Load currencies from group if available, else load default currency
-    if (this.data.group?.currencies && this.data.group.currencies.length > 0) {
-      this.currencies = [...this.data.group.currencies];
-      // Sort so default currency is first
-      const defaultCur = this.data.group.defaultCurrency;
-      if (defaultCur && this.currencies.includes(defaultCur)) {
-        this.currencies.sort((x, y) => {
-          return x === defaultCur ? -1 : y === defaultCur ? 1 : 0;
-        });
-      }
-    } else if (this.data.group?.defaultCurrency) {
-      this.currencies = [this.data.group.defaultCurrency];
-    } else {
-      this.currencies = Object.values(Currency);
-    }
-
+    const groups = this.groups();
+    const lastId = this.data ? null : this.expenseService.getLastExpenseGroupId();
     this.initForm();
+    this.changeGroup(this.data?.group ?? groups.find(group => group.id === lastId) ?? groups[0]);
 
-    if (this.isEditMode && this.data.expense) {
-      this.populateForm(this.data.expense, this.data.group?.defaultCurrency);
+    if (this.isEditMode && this.data?.expense) {
+      this.populateForm(this.data.expense, this.group.defaultCurrency);
     }
+    this.expenseForm.get('amount')?.valueChanges.subscribe(() => this.updateTotalSplit());
+  }
 
-    this.expenseForm.get('amount')?.valueChanges.subscribe(() => {
-      this.updateTotalSplit();
-    });
+  cancel() {
+    if (this.dialogRef) this.dialogRef.close();
+    else this.cancelled.emit();
   }
 
   get totalAmountCents(): number | null {
@@ -602,7 +618,7 @@ export class AddExpenseDialogComponent {
     if (total === null || this.isSplitValid || !this.lastEditedField) return;
 
     const editedShare = splitAmountInCents(this.getSplitControl(this.lastEditedField)?.value);
-    const otherMembers = this.data.group.members.filter(member => member.id.toString() !== this.lastEditedField);
+    const otherMembers = this.group.members.filter(member => member.id.toString() !== this.lastEditedField);
     if (editedShare === null || editedShare > total || otherMembers.length === 0) return;
 
     const remaining = total - editedShare;
@@ -631,6 +647,7 @@ export class AddExpenseDialogComponent {
   }
 
   onSubmit() {
+    if (this.saving()) return;
     const total = this.totalAmountCents;
     if (total !== null && this.expenseForm.valid && this.isSplitValid) {
       const formValue = this.expenseForm.value;
@@ -647,12 +664,13 @@ export class AddExpenseDialogComponent {
         currency: formValue.currency,
         date: formValue.date.toISOString(),
         payerId: Number.parseInt(formValue.payerId),
-        groupId: this.data.group.id,
+        groupId: this.group.id,
         splits,
         category: categoryEnumValue
       };
 
-      this.dialogRef.close(expenseData);
+      if (this.dialogRef) this.dialogRef.close(expenseData);
+      else this.submitted.emit(expenseData);
     }
   }
 
@@ -667,23 +685,23 @@ export class AddExpenseDialogComponent {
 
   splitEqually() {
     const total = this.totalAmountCents;
-    if (total !== null) this.distributeAmount(total, this.data.group.members);
+    if (total !== null) this.distributeAmount(total, this.group.members);
   }
 
   assignFullAmountToMember(memberId: number) {
     const total = this.totalAmountCents;
     if (total === null) return;
 
-    this.data.group.members.forEach(member => {
+    this.group.members.forEach(member => {
       this.getSplitControl(member.id.toString())?.setValue(member.id === memberId ? total / 100 : 0);
     });
     this.updateTotalSplit();
   }
 
   deleteExpense(): void {
-    if (!this.data.expense) return;
+    if (!this.data?.expense) return;
 
-    const expense = this.data.expense;
+    const expense = this.data?.expense;
     this.dialog.open(ConfirmDeleteDialogComponent, {
       data: expense,
       width: '400px'
@@ -692,7 +710,7 @@ export class AddExpenseDialogComponent {
       this.expenseService.deleteExpense(expense.id).subscribe({
         next: () => {
           this.notificationService.showSuccess('Wydatek został usunięty');
-          this.dialogRef.close({deleted: true});
+          this.dialogRef?.close({deleted: true});
         },
         error: (error) => {
           console.error(error);
@@ -700,6 +718,28 @@ export class AddExpenseDialogComponent {
         }
       });
     });
+  }
+
+  changeGroup(group: Group) {
+    this.group = group;
+    this.lastEditedField = null;
+    const available = group.currencies?.length ? group.currencies :
+      group.defaultCurrency ? [group.defaultCurrency] : Object.values(Currency);
+    const currency = group.defaultCurrency ?? available[0];
+    this.currencies = [currency, ...available.filter(value => value !== currency)];
+    const userId = this.authService.getLoggedUser()?.id;
+    const payer = group.members.find(member => member.id === userId) ?? group.members[0];
+    this.expenseForm.patchValue({currency, payerId: payer?.id ?? ''});
+
+    const splitsGroup = this.fb.group({});
+    this.group.members.forEach(member => {
+      splitsGroup.addControl(
+        member.id.toString(),
+        this.fb.control('', [Validators.required, control => splitAmountInCents(control.value) === null ? {amount: true} : null])
+      );
+    });
+    this.expenseForm.setControl('splits', splitsGroup);
+    this.updateTotalSplit();
   }
 
   private populateForm(expense: Expense, defaultCurrency: Currency | undefined) {
@@ -724,27 +764,14 @@ export class AddExpenseDialogComponent {
   }
 
   private initForm() {
-    let currentUserId: number | null = null;
-    const currentUser = this.authService.getLoggedUser();
-    if (currentUser && this.data.group.members.some(m => m.id === currentUser.id)) {
-      currentUserId = currentUser.id;
-    }
     this.expenseForm = this.fb.group({
       description: ['', Validators.required],
       amount: ['', [Validators.required, control => expenseAmountInCents(control.value) === null ? {amount: true} : null]],
-      currency: [this.data.group.defaultCurrency || Currency.PLN, Validators.required],
+      currency: ['', Validators.required],
       date: [new Date(), Validators.required],
-      payerId: [currentUserId ?? '', Validators.required],
+      payerId: ['', Validators.required],
       splits: this.fb.group({}),
       category: ['']
-    });
-
-    const splitsGroup = this.expenseForm.get('splits') as FormGroup;
-    this.data.group.members.forEach(member => {
-      splitsGroup.addControl(
-        member.id.toString(),
-        this.fb.control('', [Validators.required, control => splitAmountInCents(control.value) === null ? {amount: true} : null])
-      );
     });
   }
 

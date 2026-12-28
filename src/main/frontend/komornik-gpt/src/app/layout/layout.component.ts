@@ -47,6 +47,10 @@ import {MatExpansionModule} from "@angular/material/expansion";
             }
           </mat-menu>
           <a mat-button routerLink="/expenses" routerLinkActive="active">Moje wydatki</a>
+          <a mat-stroked-button routerLink="/add-expense" routerLinkActive="active">
+            <mat-icon>add</mat-icon>
+            Dodaj wydatek
+          </a>
           <a mat-button routerLink="/profile" routerLinkActive="active">Profil ({{ userName() }})</a>
           <button mat-button (click)="logout()" (keyup.enter)="logout()">Wyloguj</button>
         } @else {
@@ -88,10 +92,11 @@ import {MatExpansionModule} from "@angular/material/expansion";
               </mat-expansion-panel>
             </mat-accordion>
             <a mat-list-item routerLink="/expenses" routerLinkActive="active" (click)="sidenav.close()">Moje wydatki</a>
+            <a mat-list-item routerLink="/add-expense" routerLinkActive="active" (click)="sidenav.close()">Dodaj
+              wydatek</a>
             <a mat-list-item routerLink="/profile" routerLinkActive="active" (click)="sidenav.close()">Profil
               ({{ userName() }})</a>
-            <button mat-list-item (click)="logout(); sidenav.close()" (keyup.enter)="logout(); sidenav.close()">Wyloguj
-            </button>
+            <button mat-list-item class="menu-action" type="button" (click)="logout(); sidenav.close()">Wyloguj</button>
           } @else {
             <a mat-list-item routerLink="/login" routerLinkActive="active" (click)="sidenav.close()">Zaloguj</a>
             <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">Zarejestruj</a>
@@ -102,9 +107,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
               Zainstaluj aplikację
             </button>
           }
-          <button mat-list-item (click)="toggleTheme(); sidenav.close()"
+          <button mat-list-item class="menu-action" type="button" (click)="toggleTheme(); sidenav.close()"
                   aria-label="Ciemny motyw" [attr.aria-pressed]="themeService.isDarkMode()">
-            <mat-icon>{{ themeService.isDarkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
             {{ themeService.isDarkMode() ? 'Tryb jasny' : 'Tryb ciemny' }}
           </button>
         </mat-nav-list>
@@ -175,6 +179,12 @@ import {MatExpansionModule} from "@angular/material/expansion";
 
     .mat-toolbar .menu-button {
       display: none;
+    }
+
+    .menu-action {
+      border: 0;
+      background: transparent;
+      text-align: start;
     }
 
     .mat-expansion-panel-header {
@@ -250,11 +260,6 @@ export class LayoutComponent {
   toggleTheme(): void {
     const nextTheme = this.themeService.isDarkMode() ? 'light-theme' : 'dark-theme';
     this.themeService.updateTheme(nextTheme);
-  }
-
-  private isMobileDevice(): boolean {
-    const userAgent = navigator.userAgent || navigator.vendor || (window as unknown as { opera?: string }).opera || '';
-    return /android|ipad|iphone|ipod/i.test(userAgent);
   }
 }
 

@@ -140,13 +140,13 @@ import {NotificationService} from '../../../core/services/notification.service';
                   }
                 </mat-form-field>
               }
-
-              <button mat-icon-button color="warn" type="button" class="remove-member-btn" aria-label="Usuń członka"
-                      (click)="removeMember($index)"
-                      [disabled]="members.length <= 1">
-                <mat-icon>close</mat-icon>
-              </button>
             </div>
+            @if (members.length > 1) {
+              <button mat-icon-button type="button" class="remove-member-btn"
+                      [attr.aria-label]="'Usuń członka nr ' + ($index + 1)" (click)="removeMember($index)">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
           </div>
         }
 
@@ -180,7 +180,8 @@ import {NotificationService} from '../../../core/services/notification.service';
 
     .member-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
+      gap: 8px;
       margin-bottom: 16px;
     }
 
@@ -205,23 +206,12 @@ import {NotificationService} from '../../../core/services/notification.service';
       .member-inputs {
         flex-direction: column;
         gap: 0;
+        min-width: 0;
       }
 
       .username-field, .email-field {
         width: 100%;
         min-width: 0;
-      }
-
-      .member-row {
-        position: relative;
-        padding-top: 10px;
-      }
-
-      .remove-member-btn {
-        position: absolute;
-        top: -5px;
-        right: -10px;
-        z-index: 1;
       }
     }
 
@@ -458,7 +448,7 @@ export class GroupFormComponent implements OnInit {
     const filterValue = value.toLowerCase();
     return this.availableUsers.filter(user =>
       user.name.toLowerCase().includes(filterValue) ||
-      user.email.toLowerCase().includes(filterValue)
+      user.email?.toLowerCase().includes(filterValue)
     );
   }
 }

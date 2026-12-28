@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -20,7 +19,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -32,7 +30,6 @@ public class PasswordRestController {
     private final VerificationTokenRepository tokenRepo;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
-    private final Environment env;
     private final AuthService authService;
 
     @GetMapping("/confirm-email")
@@ -102,7 +99,7 @@ public class PasswordRestController {
         user.setPassword(passwordEncoder.encode(request.password()));
         userService.saveUser(user);
 
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(env.getProperty("frontend.url"))).build();
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/set-password-with-token")

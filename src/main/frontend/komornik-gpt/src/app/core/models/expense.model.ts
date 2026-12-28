@@ -33,10 +33,7 @@ export interface CreateExpenseDto {
   payerId: number;
   groupId: number;
   splits: ExpenseSplitDto[];
-  category?: {
-    mainCategory: string;
-    subCategory: string;
-  };
+  category?: string;
 }
 
 export interface ExpenseSplitDto {

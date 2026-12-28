@@ -14,13 +14,19 @@ import {ConfirmDialogComponent} from '../../../shared/ui/confirm-dialog.componen
 import {of, switchMap} from 'rxjs';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ExpenseNotesComponent} from '../expense-notes.component';
-import {Draft, ExpenseToolsService, guessCategory} from '../../../core/services/expense-tools.service';
+import {Draft, ExpenseToolsService} from '../../../core/services/expense-tools.service';
 import {
   categoryToEnumValue,
   DEFAULT_CATEGORY,
   enumValueToCategory,
   ExpenseCategory
 } from '../../../core/models/expense-category.model';
+import {
+  CategoryHint,
+  CategoryPreferencesService,
+  CategorySettings,
+  suggestCategory
+} from '../../../core/services/category-preferences.service';
 import {compactLayout} from '../../../shared/ui/compact-layout';
 import {ConfirmDeleteDialogComponent} from '../view-expenses-dialog/confirm-delete-dialog.component';
 import {MatBottomSheet} from '@angular/material/bottom-sheet';
@@ -127,11 +133,20 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             </div>
           </div>
 
-          @if (suggestion(); as proposed) {
-            <button mat-button type="button" (click)="choose(proposed)">
-              <mat-icon>{{ proposed.icon }}</mat-icon>
-              Użyj kategorii: {{ proposed.subCategory }}
-            </button>
+          @if (suggestion(); as hint) {
+            <div class="suggestions" role="status">
+              <span>{{ hint.automatic ? 'Wybrano automatycznie · ' : '' }}{{ hint.source }}</span>
+              @if (hint.automatic) {
+                <button mat-button type="button" (click)="choose(defaultCategory)">Cofnij</button>
+              } @else {
+                @for (option of hint.categories; track option) {
+                  <button mat-stroked-button type="button" (click)="choose(option)">
+                    <mat-icon>{{ option.icon }}</mat-icon>
+                    {{ option.subCategory === 'Inne' ? option.mainCategory + ' · Inne' : option.subCategory }}
+                  </button>
+                }
+              }
+            </div>
           }
           <div class="form-row">
             <div class="form-field amount-field">
@@ -434,6 +449,24 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       margin-left: auto;
     }
 
+    .suggestions {
+      display: flex;
+      gap: 6px 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+      overflow-wrap: anywhere;
+      margin-bottom: 12px;
+    }
+
+    .suggestions button {
+      max-width: 100%;
+      height: auto;
+      min-height: 36px;
+      padding-block: 6px;
+    }
+
     .category-selector {
       display: flex;
       align-items: center;
@@ -631,7 +664,12 @@ export class AddExpenseDialogComponent implements OnInit {
   readonly draft = signal<Draft | null>(null);
   readonly copied = signal(false);
   readonly draftStored = signal(false);
-  readonly suggestion = signal<ExpenseCategory | undefined>(undefined);
+  readonly suggestion = signal<CategoryHint | undefined>(undefined);
+  readonly defaultCategory = DEFAULT_CATEGORY;
+  private readonly preferences = inject(CategoryPreferencesService);
+  private settings?: CategorySettings;
+  private fetching = false;
+  private manualCategory = false;
   private readonly tools = inject(ExpenseToolsService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -655,11 +693,28 @@ export class AddExpenseDialogComponent implements OnInit {
   }
 
   suggest(name: string) {
-    const proposed = guessCategory(name);
-    this.suggestion.set(proposed !== this.selectedCategory() ? proposed : undefined);
+    if (this.manualCategory || this.busy()) return;
+    if (!this.settings && !this.fetching && name.trim().length >= 2) {
+      this.fetching = true;
+      this.preferences.suggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(settings => {
+        this.settings = settings;
+        this.fetching = false;
+        this.suggest(this.expenseForm.value.description ?? '');
+      });
+    }
+    const hint = suggestCategory(name, this.settings ?? {entries: [], automatic: false});
+    const preserve = this.isEditMode || this.copied();
+    if (!preserve) this.selectedCategory.set(hint?.automatic ? hint.categories[0] : DEFAULT_CATEGORY);
+    if (hint && preserve) {
+      hint.automatic = false;
+      hint.categories = hint.categories.filter(c => categoryToEnumValue(c) !== categoryToEnumValue(this.selectedCategory()));
+    }
+    this.suggestion.set(hint?.categories.length ? hint : undefined);
+    this.storeDraft();
   }
 
   choose(category: ExpenseCategory) {
+    this.manualCategory = true;
     this.selectedCategory.set(category);
     this.suggestion.set(undefined);
     this.storeDraft();
@@ -864,6 +919,8 @@ export class AddExpenseDialogComponent implements OnInit {
       currency: this.currencies.includes(draft.currency as Currency) ? draft.currency : this.group.defaultCurrency,
       payerId: validPayer ? draft.payerId : '', splits: draft.splits
     });
+    this.manualCategory = true;
+    this.suggestion.set(undefined);
     this.selectedCategory.set(enumValueToCategory(draft.category));
     this.notes()?.reset();
     this.notes()?.body.set(draft.comment);
@@ -961,6 +1018,8 @@ export class AddExpenseDialogComponent implements OnInit {
         this.expenseForm.reset({date: new Date()});
         this.selectedCategory.set(DEFAULT_CATEGORY);
         this.suggestion.set(undefined);
+        this.manualCategory = false;
+        this.settings = undefined;
         this.copied.set(false);
         this.changeGroup(this.group);
       },

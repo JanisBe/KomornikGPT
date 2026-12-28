@@ -13,6 +13,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {AuthService} from '../../core/services/auth.service';
 import {GroupService} from '../../core/services/group.service';
 import {NotificationService} from '../../core/services/notification.service';
+import {enumValueToCategory} from '../../core/models/expense-category.model';
+import {CategoryPreferencesService} from '../../core/services/category-preferences.service';
 import {ExpenseNotesComponent} from './expense-notes.component';
 import {AddExpenseComponent} from './add-expense.component';
 import {AddExpenseDialogComponent} from './add-expense-dialog/add-expense-dialog.component';
@@ -37,7 +39,7 @@ describe('AddExpenseComponent', () => {
   });
 
   afterEach(() => {
-    for (const name of [key, 'komornik:1:draft:11', 'komornik:1:draft:22', 'komornik:1:draft-group', 'komornik:1:categories']) {
+    for (const name of [key, 'komornik:1:draft:11', 'komornik:1:draft:22', 'komornik:1:draft-group', 'komornik:1:categories', 'komornik:1:suggestions:v1']) {
       localStorage.removeItem(name);
     }
   });
@@ -140,6 +142,38 @@ describe('AddExpenseComponent', () => {
     expect(data.get('expense')).toBeInstanceOf(Blob);
     save.flush({});
     expect(note.value()).toBeUndefined();
+    http.verify();
+  });
+
+  it('preserves a manual category when the history request completes late', () => {
+    const fixture = TestBed.createComponent(AddExpenseComponent);
+    fixture.detectChanges();
+    const form: AddExpenseDialogComponent = fixture.debugElement.query(By.directive(AddExpenseDialogComponent)).componentInstance;
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[formControlName=description]');
+    input.value = 'Biedronka';
+    input.dispatchEvent(new Event('input'));
+    const chosen = enumValueToCategory('HOME_OTHER');
+    form.choose(chosen);
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/category-preferences').flush({
+      automatic: true,
+      entries: [{name: 'biedronka', rule: true, count: 0, choices: [{category: 'FOOD_GROCERIES', percent: 100}]}]
+    });
+    input.value = 'Biedronka 28.12';
+    input.dispatchEvent(new Event('input'));
+    expect(form.selectedCategory()).toBe(chosen);
+    expect(form.suggestion()).toBeUndefined();
+  });
+
+  it('uses the account cache offline without applying a category automatically', () => {
+    const service = TestBed.inject(CategoryPreferencesService);
+    const http = TestBed.inject(HttpTestingController);
+    const entries = [{name: 'kino', rule: true, count: 0, choices: [{category: 'ENTERTAINMENT_MOVIES', percent: 100}]}];
+    service.update({name: 'kino', category: 'ENTERTAINMENT_MOVIES'}).subscribe();
+    http.expectOne('/api/v1/category-preferences').flush({automatic: true, entries});
+    const result = vi.fn();
+    service.suggestions().subscribe(result);
+    http.expectOne('/api/v1/category-preferences').error(new ProgressEvent('offline'));
+    expect(result).toHaveBeenCalledWith({automatic: false, entries});
     http.verify();
   });
 

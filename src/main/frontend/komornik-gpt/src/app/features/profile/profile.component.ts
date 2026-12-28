@@ -28,10 +28,13 @@ import {MatIconModule} from '@angular/material/icon';
 import {WebAuthnService} from '../../core/services/webauthn.service';
 import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
 
+import {CategoryPreferencesComponent} from './category-preferences.component';
+
 @Component({
   selector: 'app-profile',
   standalone: true,
   imports: [
+    CategoryPreferencesComponent,
     ReactiveFormsModule,
     DatePipe,
     MatCardModule,
@@ -213,6 +216,8 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
               </button>
             </div>
           </form>
+
+          <app-category-preferences/>
 
           <mat-divider class="my-4"></mat-divider>
 

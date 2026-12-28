@@ -253,6 +253,11 @@ src/main/frontend/komornik-gpt/
   Component Harnesses (e.g. for Angular Material) where possible.
 - **Group preferences:** GET/PUT /api/v1/groups/preferences stores the signed-in member’s pins, archive,
   icon and color. Archiving keeps balances intact. Share links use qrcode-generator locally.
+- **Category preferences:** V6 stores per-user auto-selection and rules with history cutoffs. GET/PUT
+  `/api/v1/category-preferences` ranks current expenses by the latest categorization actor in group_activity.
+  Legacy payer-only votes have reduced weight and do not count toward three verified choices. Recent votes
+  carry more weight. The Angular form matches the ranked names locally, including typos (suggest only).
+  Profile manages overrides and forgetting. Account-scoped offline suggestions expire after 24 hours.
 - **Expense tools:** ExpenseToolsService scopes browser drafts and recent categories to the user.
   Drafts exclude file data. ExpenseFiltersComponent handles list search, sorting and grouping.
   POST /api/v1/expenses/similar checks for duplicates. POST /api/v1/expenses/with-note saves a new

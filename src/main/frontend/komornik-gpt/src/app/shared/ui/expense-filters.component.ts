@@ -5,6 +5,9 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
 import {MatIcon} from '@angular/material/icon';
+import {DATE_PROVIDERS} from '../../core/config/date.config';
+import {MatDatepickerModule} from '@angular/material/datepicker';
+import {compactLayout} from './compact-layout';
 import {Expense} from '../../core/models/expense.model';
 
 export const initialFilters = {
@@ -49,7 +52,9 @@ export function filterExpenses(expenses: Expense[], f: typeof initialFilters) {
 @Component({
   selector: 'app-expense-filters',
   standalone: true,
-  imports: [MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIcon],
+  imports: [MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIcon,
+    MatDatepickerModule],
+  providers: DATE_PROVIDERS,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
@@ -99,11 +104,17 @@ export function filterExpenses(expenses: Expense[], f: typeof initialFilters) {
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Od</mat-label>
-            <input matInput type="date" [value]="f.from" (change)="change({from: $any($event.target).value})"/>
+            <input matInput [matDatepicker]="fromPicker" [value]="f.from ? f.from + 'T00:00:00' : null"
+                   (dateChange)="changeDate('from', $event.value)"/>
+            <mat-datepicker-toggle matIconSuffix [for]="fromPicker"/>
+            <mat-datepicker #fromPicker [touchUi]="compact()"/>
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Do</mat-label>
-            <input matInput type="date" [value]="f.to" (change)="change({to: $any($event.target).value})"/>
+            <input matInput [matDatepicker]="toPicker" [value]="f.to ? f.to + 'T00:00:00' : null"
+                   (dateChange)="changeDate('to', $event.value)"/>
+            <mat-datepicker-toggle matIconSuffix [for]="toPicker"/>
+            <mat-datepicker #toPicker [touchUi]="compact()"/>
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Sortowanie</mat-label>
@@ -170,6 +181,12 @@ export function filterExpenses(expenses: Expense[], f: typeof initialFilters) {
   `]
 })
 export class ExpenseFiltersComponent {
+  readonly compact = compactLayout();
+
+  changeDate(field: 'from' | 'to', date: Date | null) {
+    this.change({[field]: date ? localDay.format(date) : ''});
+  }
+
   readonly items = input.required<Expense[]>();
   readonly byGroup = input(false);
   readonly expanded = signal(false);

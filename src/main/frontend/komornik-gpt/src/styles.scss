@@ -33,6 +33,23 @@
   --app-snack-info: #145a76;
   --app-on-snack: #fff;
   @include mat.form-field-overrides((outlined-container-shape: var(--app-radius-small)));
+  @include mat.select-overrides((panel-background-color: var(--mat-sys-surface)));
+  @include mat.option-overrides((
+    selected-state-layer-color: var(--mat-sys-primary-container),
+    selected-state-label-text-color: var(--mat-sys-on-primary-container)
+  ));
+  @include mat.autocomplete-overrides((
+    background-color: var(--mat-sys-surface),
+    container-shape: var(--app-radius-small)
+  ));
+  @include mat.menu-overrides((
+    container-color: var(--mat-sys-surface),
+    container-shape: var(--app-radius-small)
+  ));
+  @include mat.datepicker-overrides((
+    calendar-container-background-color: var(--mat-sys-surface),
+    calendar-container-shape: var(--app-radius-medium)
+  ));
   --app-background: var(--mat-sys-surface-container-low);
   --app-info-container: var(--mat-sys-primary-container);
   --app-on-info-container: var(--mat-sys-on-primary-container);
@@ -125,8 +142,16 @@ h1, h2, h3, mat-card-title {
   }
 }
 
+.cdk-overlay-pane :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel, .mat-mdc-menu-panel, .mat-datepicker-content) {
+  outline: 1px solid var(--mat-sys-outline-variant);
+}
+
+.cdk-overlay-pane div.mat-mdc-select-panel {
+  border-radius: var(--app-radius-small);
+}
+
 // Material draws the focus and validation outline on the entire field.
-:is(a, button, [tabindex], input, textarea, select):not(.mat-mdc-input-element):focus-visible {
+:is(a, button, [tabindex], input, textarea, select):not(.mat-mdc-input-element, mat-form-field mat-select):focus-visible {
   outline: 3px solid var(--app-focus) !important;
   outline-offset: -3px;
   transition: none;

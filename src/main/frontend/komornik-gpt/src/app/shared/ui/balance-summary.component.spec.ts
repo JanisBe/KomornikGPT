@@ -1,6 +1,7 @@
 import {TestBed} from '@angular/core/testing';
 import {Expense} from '../../core/models/expense.model';
 import {BalanceSummaryComponent} from './balance-summary.component';
+import {describe, expect, it} from 'vitest';
 
 describe('BalanceSummaryComponent', () => {
   const payer = {id: 1, name: 'Janis'};

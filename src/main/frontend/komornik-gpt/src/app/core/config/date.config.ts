@@ -1,4 +1,5 @@
 import {DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE, NativeDateAdapter} from '@angular/material/core';
+import {Injectable} from '@angular/core';
 import {formatDate} from '@angular/common';
 
 export const APP_DATE_FORMATS = {
@@ -13,6 +14,7 @@ export const APP_DATE_FORMATS = {
   },
 };
 
+@Injectable()
 export class AppDateAdapter extends NativeDateAdapter {
   override getFirstDayOfWeek(): number {
     return 1; // Monday
@@ -25,9 +27,9 @@ export class AppDateAdapter extends NativeDateAdapter {
       const year = date.getFullYear();
       return `${this.padNumber(day)}/${this.padNumber(month)}/${year}`;
     } else if (displayFormat === 'monthYearLabel') {
-      return formatDate(date, 'MMM yyyy', this.locale, 'GMT');
+      return formatDate(date, 'MMM yyyy', this.locale);
     }
-    return formatDate(date, displayFormat, this.locale, 'GMT');
+    return formatDate(date, displayFormat, this.locale);
   }
 
   override parse(value: string): Date | null {

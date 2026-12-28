@@ -20,7 +20,7 @@ export function summarize(data: Analytics, user: number, group: number, currency
   const total = sum(rows, 'amount');
   const personal = sum(rows, 'myShare');
   const dates = rows.map(e => e.date.slice(0, 10)).sort((a, b) => a.localeCompare(b));
-  const days = dates.length ? 1 + (Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 86400000 : 0;
+  const days = dates.length ? 1 + (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86400000 : 0;
   const count = new Set(rows.flatMap(e => e.participants)).size;
   const months = breakdown(all, e => e.date.slice(0, 7), e => e.date.slice(0, 7), 'myShare')
     .sort((a, b) => b.label.localeCompare(a.label));

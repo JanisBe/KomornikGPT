@@ -135,7 +135,8 @@ src/main/java/com/janis/komornikgpt/
 - **Layered architecture:** `Controller → Service → Repository`. No cross-layer skipping.
 - **DTO pattern:** Entities are never exposed directly; use `*Dto` / `*Request` / `*Response` records or classes.
 - **Database schema:** Flyway migrations live in `src/main/resources/db/migration`. Hibernate uses
-  `update` locally and `validate` in production. Group activity starts with V4.
+  `update` locally and `validate` in production. Group activity starts with V4. V5 adds group_preferences and
+  expense_notes.
 - **Flat packages per domain:** All classes for a domain live in one package (no sub-packages like `controller/`,
   `service/`). New domains should follow the same convention.
 - **REST controllers:** Return `ResponseEntity<T>`. Annotated with `@RestController`. Path prefix `/api/v1/...`. No
@@ -250,6 +251,13 @@ src/main/frontend/komornik-gpt/
 - **Testing:** Run Vitest with jsdom via `pnpm test --watch=false`. Adhere to modern Angular testing practices, using
   `TestBed` combined with
   Component Harnesses (e.g. for Angular Material) where possible.
+- **Group preferences:** GET/PUT /api/v1/groups/preferences stores the signed-in member’s pins, archive,
+  icon and color. Archiving keeps balances intact. Share links use qrcode-generator locally.
+- **Expense tools:** ExpenseToolsService scopes browser drafts and recent categories to the user.
+  Drafts exclude file data. ExpenseFiltersComponent handles list search, sorting and grouping.
+  POST /api/v1/expenses/similar checks for duplicates. POST /api/v1/expenses/with-note saves a new
+  expense and first comment or attachment atomically. Members can use /api/v1/expenses/{id}/notes
+  for comments and up to ten JPG, PNG or PDF attachments (8 MiB each). Undo restores detached notes.
 
 ---
 

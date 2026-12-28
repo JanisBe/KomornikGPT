@@ -56,7 +56,7 @@ import {NotificationService} from '../../core/services/notification.service';
         @if (expenseId()) {
           <button mat-flat-button type="button" [disabled]="busy() || !value()" (click)="send()">Opublikuj</button>
         } @else if (value()) {
-          <span>Wpis zostanie dodany przy zapisie wydatku.</span>
+          <span>Wpis zostanie dodany przy zapisie wydatku. Szkic nie zawiera pliku.</span>
         }
       </div>
       @if (busy()) {

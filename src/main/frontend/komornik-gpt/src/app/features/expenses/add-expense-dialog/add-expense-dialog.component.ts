@@ -263,7 +263,9 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               }
             </div>
           </div>
-          <app-expense-notes (modified)="storeDraft()" [expenseId]="isEditMode ? editedId : undefined"/>
+          @if (isMember) {
+            <app-expense-notes (modified)="storeDraft()" [expenseId]="isEditMode ? editedId : undefined"/>
+          }
           @if (!isEditMode) {
             <div class="draft">
               <button mat-button type="button" [disabled]="busy()" (click)="storeDraft(true)">
@@ -680,20 +682,7 @@ export class AddExpenseDialogComponent implements OnInit {
     this.draftStored.set(false);
   }
 
-  restoreDraft(draft: Draft) {
-    this.switching = true;
-    const validPayer = this.group.members.some(m => m.id === draft.payerId);
-    this.expenseForm.patchValue({
-      description: draft.description, amount: draft.amount, date: draft.date ? new Date(draft.date) : null,
-      currency: this.currencies.includes(draft.currency as Currency) ? draft.currency : this.group.defaultCurrency,
-      payerId: validPayer ? draft.payerId : '', splits: draft.splits
-    });
-    this.selectedCategory.set(enumValueToCategory(draft.category));
-    this.notes()?.body.set(draft.comment);
-    this.draft.set(null);
-    this.switching = false;
-    this.updateTotalSplit();
-  }
+  isMember = false;
 
   private readonly dateAdapter = inject(DateAdapter<Date>);
   private readonly authService = inject(AuthService);
@@ -857,7 +846,27 @@ export class AddExpenseDialogComponent implements OnInit {
     }
   }
 
+  restoreDraft(draft: Draft) {
+    this.switching = true;
+    const validPayer = this.group.members.some(m => m.id === draft.payerId);
+    this.expenseForm.patchValue({
+      description: draft.description, amount: draft.amount, date: draft.date ? new Date(draft.date) : null,
+      currency: this.currencies.includes(draft.currency as Currency) ? draft.currency : this.group.defaultCurrency,
+      payerId: validPayer ? draft.payerId : '', splits: draft.splits
+    });
+    this.selectedCategory.set(enumValueToCategory(draft.category));
+    this.notes()?.reset();
+    this.notes()?.body.set(draft.comment);
+    this.draft.set(null);
+    this.switching = false;
+    this.updateTotalSplit();
+  }
+
   changeGroup(group: Group) {
+    if (this.group && this.group.id !== group.id && this.notes()?.value()) {
+      this.notes()?.reset();
+      this.notificationService.showInfo('Komentarz i plik nie zostały przeniesione do innej grupy.');
+    }
     this.switching = true;
     this.group = group;
     this.draft.set(this.isEditMode ? null : this.tools.draft(group.id));
@@ -868,7 +877,9 @@ export class AddExpenseDialogComponent implements OnInit {
     const currency = group.defaultCurrency ?? available[0];
     this.currencies = [currency, ...available.filter(value => value !== currency)];
     const userId = this.authService.getLoggedUser()?.id;
-    const payer = group.members.find(member => member.id === userId) ?? group.members[0];
+    const member = group.members.find(member => member.id === userId);
+    this.isMember = !!member;
+    const payer = member ?? group.members[0];
     this.expenseForm.patchValue({currency, payerId: payer?.id ?? ''});
 
     const splitsGroup = this.fb.group({});

@@ -88,7 +88,8 @@ export class ExpenseToolsService {
   }
 
   similar(dto: CreateExpenseDto) {
-    const {note: _note, ...expense} = dto;
+    const expense = {...dto};
+    delete expense.note;
     return this.http.post<boolean>(this.endpoint + '/similar', expense);
   }
 

@@ -1,7 +1,7 @@
 import {MatMenuModule} from '@angular/material/menu';
 import {MatDialog} from '@angular/material/dialog';
 import {ShareQrComponent} from './share-qr.component';
-import {ChangeDetectionStrategy, Component, inject, Input, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, Input} from '@angular/core';
 import {Clipboard, ClipboardModule} from '@angular/cdk/clipboard';
 import {NotificationService} from '../../core/services/notification.service';
 import {MatIconModule} from '@angular/material/icon';
@@ -53,7 +53,7 @@ import {MatTooltipModule} from '@angular/material/tooltip';
     }
   `]
 })
-export class CopyUrlButtonComponent implements OnInit {
+export class CopyUrlButtonComponent {
   private readonly clipboard = inject(Clipboard);
   private readonly notificationService = inject(NotificationService);
 
@@ -61,13 +61,11 @@ export class CopyUrlButtonComponent implements OnInit {
 
   @Input() viewToken?: string = '';
   @Input() groupName!: string;
-  private url = '';
 
-  ngOnInit(): void {
-    this.url = window.location.origin + '/groups/' + this.groupId + '/expenses';
-    if (this.viewToken) {
-      this.url += '?token=' + this.viewToken;
-    }
+  private get url() {
+    const url = new URL('/groups/' + this.groupId + '/expenses', window.location.origin);
+    if (this.viewToken) url.searchParams.set('token', this.viewToken);
+    return url.href;
   }
 
   private readonly dialog = inject(MatDialog);
@@ -78,7 +76,7 @@ export class CopyUrlButtonComponent implements OnInit {
       const qr = qrcode(0, 'M');
       qr.addData(this.url);
       qr.make();
-      const image = qr.createDataURL(8, 16);
+      const image = qr.createDataURL(8, 32);
       this.dialog.open(ShareQrComponent, {
         width: '400px',
         data: {image, name: this.groupName, publicLink: !!this.viewToken}

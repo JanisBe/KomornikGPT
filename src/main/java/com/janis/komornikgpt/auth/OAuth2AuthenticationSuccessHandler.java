@@ -15,6 +15,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
@@ -23,6 +25,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
+
+import static com.janis.komornikgpt.config.SlowOperationTimingFilter.measure;
 
 @Component
 @RequiredArgsConstructor
@@ -56,25 +60,20 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     @Value("${frontend.url:http://localhost:8080}")
     private String frontendUrl;
     @Override
-    public void onAuthenticationSuccess(HttpServletRequest request, @NonNull HttpServletResponse response,
+    public void onAuthenticationSuccess(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                                         @NonNull Authentication authentication) throws IOException {
-        log.info("OAuth2 authentication success handler started");
-        log.info("User-Agent: {}", request.getHeader("User-Agent"));
-        
         OAuth2AuthenticationToken oauthToken = (OAuth2AuthenticationToken) authentication;
         OAuth2User oAuth2User = oauthToken.getPrincipal();
         Map<String, Object> attributes = oAuth2User.getAttributes();
 
         String email = (String) attributes.get("email");
         if (email == null) {
-            log.error("Email not found from OAuth2 provider. Available attributes: {}", attributes.keySet());
-            throw new RuntimeException("Email not found from OAuth2 provider");
+            log.error("Email not found from OAuth2 provider");
+            throw new OAuth2AuthenticationException(new OAuth2Error("email_not_found"), "Email not found from OAuth2 provider");
         }
 
-        log.info("User authenticated: {}", email);
-        User user = userRepository.findByEmail(email)
+        User user = measure("local_account", () -> userRepository.findByEmail(email)
                 .orElseGet(() -> {
-                    log.info("User not found, creating new account for: {}", email);
                     User newUser = User.builder()
                             .email(email)
                             .username(email)
@@ -86,27 +85,22 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
                             .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                             .build();
                     return userRepository.save(newUser);
-                });
+                }));
         UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                 user, null, user.getAuthorities());
         SecurityContextHolder.getContext().setAuthentication(authToken);
-        log.info("OAuth2 authentication success handler completed authentication");
 
         httpCookieOAuth2AuthorizationRequestRepository.removeAuthorizationRequestCookies(request, response);
 
-        String token = jwtTokenProvider.generateToken(user);
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
+        String token = measure("access_token_creation", () -> jwtTokenProvider.generateToken(user));
+        RefreshToken refreshToken = measure("refresh_session_creation", () -> refreshTokenService.createRefreshToken(user.getId()));
 
         Cookie cookie = CookieUtils.createCookie(cookieName, token, cookieExpiration, cookieSecure, cookieDomain, "Lax", cookieSecure);
         Cookie refreshCookie = CookieUtils.createCookie(refreshCookieName, refreshToken.getToken(), (int) (refreshTokenDurationMs / 1000), cookieSecure, cookieDomain, "Lax", cookieSecure);
 
-        log.info("Cookies created using CookieUtils: JWT secure={} | Refresh secure={}", cookie.getSecure(), refreshCookie.getSecure());
-        
         response.addCookie(cookie);
         response.addCookie(refreshCookie);
 
-        log.info("Cookies added: JWT secure={}, maxAge={} | Refresh secure={}, maxAge={}",
-                cookie.getSecure(), cookie.getMaxAge(), refreshCookie.getSecure(), refreshCookie.getMaxAge());
 
         String url = this.frontendUrl + "/auth/callback";
         if (user.isRequiresPasswordSetup()) {
@@ -117,6 +111,5 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             return;
         }
         getRedirectStrategy().sendRedirect(request, response, url);
-        log.info("OAuth2 authentication success handler completed redirect");
     }
 }

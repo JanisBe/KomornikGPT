@@ -1,5 +1,5 @@
 import {inject, Injectable} from '@angular/core';
-import {ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot, UrlTree} from '@angular/router';
+import {ActivatedRouteSnapshot, CanActivate, Router, UrlTree} from '@angular/router';
 import {Observable} from 'rxjs';
 import {map} from 'rxjs/operators';
 import {AuthService} from '../services/auth.service';
@@ -13,7 +13,7 @@ export class AuthGuard implements CanActivate {
   private readonly router = inject(Router);
   private readonly groupService = inject(GroupService);
 
-  canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Observable<boolean | UrlTree> {
+  canActivate(route: ActivatedRouteSnapshot): Observable<boolean | UrlTree> {
     // Allow public group details page for unauthenticated users
     if (route.routeConfig?.path === 'groups/:id') {
       const groupId = route.params['id'];

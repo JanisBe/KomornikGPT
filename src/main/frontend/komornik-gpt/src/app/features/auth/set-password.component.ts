@@ -55,10 +55,10 @@ import {finalize} from "rxjs";
           <mat-error>Powtórz hasło</mat-error>
         }
       </mat-form-field>
-      <button mat-raised-button color="primary" type="submit" [disabled]="form.invalid || isLoading()">
+      <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || isLoading()">
         {{ isLoading() ? 'Zapisywanie...' : 'Zapisz hasło' }}
       </button>
-      <button mat-raised-button color="primary" type="button" [routerLink]="['/groups']" [disabled]="isLoading()">
+      <button mat-flat-button color="primary" type="button" [routerLink]="['/groups']" [disabled]="isLoading()">
         Pomiń tym razem
       </button>
     </form>
@@ -74,7 +74,7 @@ import {finalize} from "rxjs";
     }
 
     .error {
-      color: red;
+      color: var(--mat-sys-error);
     }
   `]
 })
@@ -99,7 +99,7 @@ export class SetPasswordComponent implements OnInit {
   ngOnInit(): void {
     this.token = this.route.snapshot.queryParamMap.get('token');
     if (!this.token && !this.authService.isAuthenticated()) {
-      this.router.navigate(['/login']);
+      void this.router.navigate(['/login']);
     }
   }
 
@@ -118,7 +118,7 @@ export class SetPasswordComponent implements OnInit {
         .subscribe({
           next: () => {
             this.notificationService.showSuccess('Hasło zostało zaktualizowane.');
-            this.router.navigate(['/groups'])
+            void this.router.navigate(['/groups']);
           },
           error: (error) => {
             if (error.status === 404) {

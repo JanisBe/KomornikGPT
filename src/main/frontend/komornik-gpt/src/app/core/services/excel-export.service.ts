@@ -38,12 +38,13 @@ export class ExcelExportService {
     }
   }
 
-  private prepareWorksheetData(expenses: Expense[]): any[][] {
+  private prepareWorksheetData(expenses: Expense[]): (string | number)[][] {
     // Nagłówki
     const headers = ['Data', 'Opis', 'Kategoria', 'Kwota', 'Waluta', 'Płacił', 'Uczestnicy', 'Uregulowane'];
 
     // Dane - sortowane chronologicznie (najnowsze pierwsze)
-    const sortedExpenses = expenses.sort((a, b) =>
+    const sortedExpenses = [...expenses];
+    sortedExpenses.sort((a, b) =>
       new Date(b.date).getTime() - new Date(a.date).getTime()
     );
 

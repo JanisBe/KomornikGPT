@@ -84,8 +84,6 @@ src/main/java/com/janis/komornikgpt/
 │   ├── WebAuthnCredential.java / WebAuthnCredentialRepository.java
 │   ├── HttpCookieOAuth2AuthorizationRequestRepository.java
 │   ├── CookieUtils.java
-│   ├── CsrfCookieFilter.java
-│   ├── SpaCsrfTokenRequestHandler.java
 │   ├── SpaWebFilter.java             ← Forwards unknown paths to index.html (SPA)
 │   ├── JwtAuthenticationEntryPoint.java
 │   ├── RefreshToken.java / RefreshTokenRepository.java
@@ -143,7 +141,8 @@ src/main/java/com/janis/komornikgpt/
   OpenAPI/Swagger documentation is auto-generated; controllers are the single source of truth for API endpoints.
 - **Security:** All REST endpoints under `/api/**` require authentication unless explicitly permitted.  
   Tokens are stored as HTTP-only cookies, not in `Authorization` header.  
-  CSRF protection is enabled (double-cookie pattern). XSRF-TOKEN cookie → X-XSRF-TOKEN header.
+  Spring Security `csrf.spa()` uses the XSRF-TOKEN cookie and X-XSRF-TOKEN header. Legacy Android session bootstrap
+  exceptions are scoped in `SecurityConfig`.
 - **OAuth2:** Google and GitHub providers. Success handler stores JWT in a short-lived redirect cookie.
 - **SPA routing:** `SpaWebFilter` forwards non-API, non-asset requests to `index.html` so Angular routing works on
   refresh.
@@ -161,14 +160,14 @@ src/main/java/com/janis/komornikgpt/
 |--------------|---------------------------------------------------|
 | Language     | TypeScript 5.9                                    |
 | Framework    | Angular 22 (standalone components)                |
-| UI Library   | Angular Material 22                               |
+| UI Library   | Angular Material 22 (Material 3)                  |
 | HTTP         | Angular `HttpClient` with functional interceptors |
 | State        | Angular Signals (preferred) + RxJS                |
 | Styling      | SCSS (component-scoped)                           |
 | PWA          | Angular Service Worker (`ngsw-worker.js`)         |
 | Locale       | Polish (`pl-PL`), MAT_DATE_LOCALE set globally    |
 | Excel export | SheetJS (xlsx)                                    |
-| Testing      | Karma + Jasmine                                   |
+| Testing      | Vitest + jsdom                                    |
 | Linting      | angular-eslint + typescript-eslint                |
 
 ### 4.2 Frontend Root
@@ -232,8 +231,12 @@ src/main/frontend/komornik-gpt/
   `/login`.
 - **CSRF:** Angular's built-in XSRF handling configured in `app.config.ts` (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN`
   header).
-- **Theming:** Dark/light mode toggled via `ThemeService`, applied to `<body>` class.
-- **Testing:** Karma/Jasmine is configured. Adhere to modern Angular testing practices, using `TestBed` combined with
+- **Theming:** Material 3 uses `mat.theme` in `src/styles.scss`. `ThemeService` sets `data-theme` on the document root.
+- **Shared UI:** Use standalone components in `src/app/shared/ui/` for group and expense cards, balances, category
+  selection, mobile navigation and page states. Spread `responsiveDialog` into large form dialog configs. CSS switches
+  to full screen at 768px.
+- **Testing:** Run Vitest with jsdom via `pnpm test --watch=false`. Adhere to modern Angular testing practices, using
+  `TestBed` combined with
   Component Harnesses (e.g. for Angular Material) where possible.
 
 ---

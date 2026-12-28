@@ -4,6 +4,8 @@ import {firstValueFrom, Observable} from 'rxjs';
 import {
   browserSupportsWebAuthn,
   platformAuthenticatorIsAvailable,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
   startAuthentication,
   startRegistration
 } from '@simplewebauthn/browser';
@@ -50,7 +52,7 @@ export class WebAuthnService {
 
   async registerCurrentDevice(customLabel?: string): Promise<void> {
     const options = await firstValueFrom(
-      this.http.post<any>('/webauthn/register/options', {}, {withCredentials: true})
+      this.http.post<PublicKeyCredentialCreationOptionsJSON>('/webauthn/register/options', {}, {withCredentials: true})
     );
 
     const registrationResponse = await startRegistration({optionsJSON: options});
@@ -58,7 +60,7 @@ export class WebAuthnService {
     const label = customLabel?.trim() || this.getDefaultDeviceLabel();
 
     await firstValueFrom(
-      this.http.post<any>(
+      this.http.post<unknown>(
         '/webauthn/register',
         {
           publicKey: {
@@ -78,7 +80,7 @@ export class WebAuthnService {
 
   async loginWithPasskey(): Promise<User> {
     const options = await firstValueFrom(
-      this.http.post<any>('/webauthn/authenticate/options', {}, {withCredentials: true})
+      this.http.post<PublicKeyCredentialRequestOptionsJSON>('/webauthn/authenticate/options', {}, {withCredentials: true})
     );
 
     const authenticationResponse = await startAuthentication({optionsJSON: options});

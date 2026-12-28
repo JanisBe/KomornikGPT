@@ -22,9 +22,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.janis.komornikgpt.config.SlowOperationTimingFilter.measure;
+
 @Service
 @RequiredArgsConstructor
 public class ExpenseService {
+    private static final String USER_NOT_FOUND_PREFIX = "User not found with id: ";
+    private static final String EXPENSE_NOT_FOUND = "Expense not found";
 
     private final ExpenseRepository expenseRepository;
     private final UserRepository userRepository;
@@ -35,14 +39,16 @@ public class ExpenseService {
     @Transactional
     public Expense createExpense(CreateExpenseRequest request, Principal principal) {
         // Check if user is member of the group
-        if (!groupService.isUserMemberOfGroup(principal.getName(), request.groupId())) {
+        boolean member = Boolean.TRUE.equals(measure("membership",
+                () -> groupService.isUserMemberOfGroup(principal.getName(), request.groupId())));
+        if (!member) {
             throw new AccessDeniedException("You are not a member of this group");
         }
 
-        User payer = userRepository.findById(request.payerId())
+        User payer = measure("payer_lookup", () -> userRepository.findById(request.payerId()))
                 .orElseThrow(
-                        () -> new UserNotFoundException("User not found with id: " + request.payerId()));
-        Group group = groupRepository.findById(request.groupId())
+                        () -> new UserNotFoundException(USER_NOT_FOUND_PREFIX + request.payerId()));
+        Group group = measure("group_lookup", () -> groupRepository.findById(request.groupId()))
                 .orElseThrow(
                         () -> new GroupNotFoundException("Group not found with id: " + request.groupId()));
 
@@ -54,16 +60,19 @@ public class ExpenseService {
         expense.setPayer(payer);
         expense.setCategory(request.category());
         expense.setGroup(group);
-        assignSplits(request, expense);
+        measure("split_assignment", () -> {
+            assignSplits(request, expense);
+            return null;
+        });
 
-        return expenseRepository.save(expense);
+        return measure("repository_save", () -> expenseRepository.save(expense));
     }
 
     private void assignSplits(SplitContainer request, Expense expense) {
         request.splits().forEach(splitDto -> {
             ExpenseSplit split = new ExpenseSplit();
             split.setUser(userRepository.findById(splitDto.userId())
-                    .orElseThrow(() -> new UserNotFoundException("User not found with id: " + splitDto.userId())));
+                    .orElseThrow(() -> new UserNotFoundException(USER_NOT_FOUND_PREFIX + splitDto.userId())));
             split.setAmountOwed(splitDto.amountOwed());
             split.setExpense(expense);
             expense.getSplits().add(split);
@@ -73,7 +82,7 @@ public class ExpenseService {
     @Transactional
     public void deleteExpense(Long id, Principal principal) {
         Expense expense = expenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND));
 
         // Check if user is member of the group
         if (!groupService.isUserMemberOfGroup(principal.getName(), expense.getGroup().getId())) {
@@ -126,7 +135,7 @@ public class ExpenseService {
 
     public Expense recalculateExpenses(Long id) {
         Expense expense = expenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND));
         Expense newExpense = new Expense();
         BigDecimal expenseAmount = nbpExchangeService.convertToPln(expense.getAmount(),
                 expense.getCurrency());
@@ -157,7 +166,7 @@ public class ExpenseService {
     @Transactional
     public Expense updateExpense(Long id, UpdateExpenseRequest request, Principal principal) {
         Expense expense = expenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND));
 
         // Check if user is member of the group
         if (!groupService.isUserMemberOfGroup(principal.getName(), expense.getGroup().getId())) {
@@ -172,7 +181,7 @@ public class ExpenseService {
         expense.setCategory(request.category());
         expense.setPayer(userRepository.findById(request.payerId())
                 .orElseThrow(
-                        () -> new UserNotFoundException("User not found with id: " + request.payerId())));
+                        () -> new UserNotFoundException(USER_NOT_FOUND_PREFIX + request.payerId())));
 
         // Update splits
         expense.getSplits().clear();

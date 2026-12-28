@@ -1,3 +1,4 @@
+import {authErrorMessage} from '../../core/services/auth-error';
 import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
 
 import {
@@ -85,115 +86,119 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
               </mat-form-field>
             </div>
 
-            <mat-expansion-panel>
+            <mat-expansion-panel #passwordPanel>
               <mat-expansion-panel-header>
                 <mat-panel-title>
                   Zmień hasło
                 </mat-panel-title>
               </mat-expansion-panel-header>
+              @if (passwordPanel.expanded) {
 
-              <div class="form-field">
-                <mat-form-field appearance="outline">
-                  <mat-label>Obecne hasło</mat-label>
-                  <input matInput [type]="hideCurrent ? 'password' : 'text'" formControlName="currentPassword">
-                  <button mat-icon-button matSuffix (click)="hideCurrent = !hideCurrent" type="button">
-                    <mat-icon>{{hideCurrent ? 'visibility_off' : 'visibility'}}</mat-icon>
-                  </button>
-                  @if (profileForm.get('currentPassword')?.errors?.['required'] && profileForm.get('currentPassword')?.touched) {
-                    <mat-error>Obecne hasło jest wymagane</mat-error>
-                  }
-                </mat-form-field>
-              </div>
+                <div class="form-field">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Obecne hasło</mat-label>
+                    <input matInput [type]="hideCurrent ? 'password' : 'text'" formControlName="currentPassword">
+                    <button mat-icon-button matSuffix (click)="hideCurrent = !hideCurrent" type="button">
+                      <mat-icon>{{ hideCurrent ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
+                    @if (profileForm.get('currentPassword')?.errors?.['required'] && profileForm.get('currentPassword')?.touched) {
+                      <mat-error>Obecne hasło jest wymagane</mat-error>
+                    }
+                  </mat-form-field>
+                </div>
 
-              <div class="form-field">
-                <mat-form-field appearance="outline">
-                  <mat-label>Nowe hasło</mat-label>
-                  <input matInput [type]="hideNew ? 'password' : 'text'" formControlName="newPassword">
-                  <button mat-icon-button matSuffix (click)="hideNew = !hideNew" type="button">
-                    <mat-icon>{{hideNew ? 'visibility_off' : 'visibility'}}</mat-icon>
-                  </button>
-                  @if (profileForm.get('newPassword')?.errors?.['minlength'] && profileForm.get('newPassword')?.touched) {
-                    <mat-error>Nowe hasło musi mieć conajmniej 4 znaki</mat-error>
-                  }
-                </mat-form-field>
-              </div>
+                <div class="form-field">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Nowe hasło</mat-label>
+                    <input matInput [type]="hideNew ? 'password' : 'text'" formControlName="newPassword">
+                    <button mat-icon-button matSuffix (click)="hideNew = !hideNew" type="button">
+                      <mat-icon>{{ hideNew ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
+                    @if (profileForm.get('newPassword')?.errors?.['minlength'] && profileForm.get('newPassword')?.touched) {
+                      <mat-error>Nowe hasło musi mieć co najmniej 4 znaki</mat-error>
+                    }
+                  </mat-form-field>
+                </div>
 
-              <div class="form-field">
-                <mat-form-field appearance="outline">
-                  <mat-label>Potwierdź nowe hasło</mat-label>
-                  <input matInput [type]="hideConfirm ? 'password' : 'text'" formControlName="confirmNewPassword">
-                  <button mat-icon-button matSuffix (click)="hideConfirm = !hideConfirm" type="button">
-                    <mat-icon>{{ hideConfirm ? 'visibility_off' : 'visibility' }}</mat-icon>
-                  </button>
-                  @if (profileForm.get('confirmNewPassword')?.errors?.['required'] && profileForm.get('confirmNewPassword')?.touched) {
-                    <mat-error>Potwierdzenie hasła jest wymagane</mat-error>
-                  }
-                  @if (profileForm.errors?.['passwordsMismatch'] && profileForm.get('confirmNewPassword')?.touched) {
-                    <mat-error>Hasła nie są identyczne</mat-error>
-                  }
-                </mat-form-field>
-              </div>
+                <div class="form-field">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Potwierdź nowe hasło</mat-label>
+                    <input matInput [type]="hideConfirm ? 'password' : 'text'" formControlName="confirmNewPassword">
+                    <button mat-icon-button matSuffix (click)="hideConfirm = !hideConfirm" type="button">
+                      <mat-icon>{{ hideConfirm ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
+                    @if (profileForm.get('confirmNewPassword')?.errors?.['required'] && profileForm.get('confirmNewPassword')?.touched) {
+                      <mat-error>Potwierdzenie hasła jest wymagane</mat-error>
+                    }
+                    @if (profileForm.errors?.['passwordsMismatch'] && profileForm.get('confirmNewPassword')?.touched) {
+                      <mat-error>Hasła nie są identyczne</mat-error>
+                    }
+                  </mat-form-field>
+                </div>
+              }
             </mat-expansion-panel>
 
-            <mat-expansion-panel class="passkey-panel">
+            <mat-expansion-panel class="passkey-panel" #passkeyPanel>
               <mat-expansion-panel-header>
                 <mat-panel-title>
                   <mat-icon class="panel-icon">fingerprint</mat-icon>
-                  Logowanie odciskiem palca / Passkeys
+                  Klucze dostępu
                 </mat-panel-title>
               </mat-expansion-panel-header>
 
-              <div class="passkey-content">
-                <p class="passkey-description">
-                  Możesz logować się do aplikacji bez hasła za pomocą czytnika linii papilarnych, Face ID lub klucza
-                  bezpieczeństwa na tym urządzeniu.
-                </p>
+              @if (passkeyPanel.expanded) {
+                <div class="passkey-content">
+                  <p class="passkey-description">
+                    Możesz logować się do aplikacji bez hasła za pomocą czytnika linii papilarnych, Face ID lub klucza
+                    bezpieczeństwa na tym urządzeniu.
+                  </p>
 
-                @if (isBiometricsSupported()) {
-                  <div class="passkey-add-action">
-                    <button mat-stroked-button color="primary" type="button"
-                            (click)="registerPasskey()"
-                            [disabled]="isPasskeyLoading()">
-                      <mat-icon>add</mat-icon>
-                      {{ isPasskeyLoading() ? 'Rejestrowanie...' : 'Dodaj to urządzenie' }}
-                    </button>
-                  </div>
-                } @else {
-                  <div class="unsupported-hint">
-                    <mat-icon>info</mat-icon>
-                    <span>Ta przeglądarka lub urządzenie nie wspiera rejestracji WebAuthn.</span>
-                  </div>
-                }
+                  @if (isBiometricsSupported()) {
+                    <div class="passkey-add-action">
+                      <button mat-stroked-button color="primary" type="button"
+                              (click)="registerPasskey()"
+                              [disabled]="isPasskeyLoading()">
+                        <mat-icon>add</mat-icon>
+                        {{ isPasskeyLoading() ? 'Rejestrowanie...' : 'Dodaj to urządzenie' }}
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="unsupported-hint">
+                      <mat-icon>info</mat-icon>
+                      <span>Ta przeglądarka lub urządzenie nie wspiera rejestracji WebAuthn.</span>
+                    </div>
+                  }
 
-                <div class="registered-devices-section">
-                  <h4>Zarejestrowane urządzenia</h4>
-                  <mat-list>
-                    @for (cred of credentials(); track cred.id) {
-                      <mat-list-item class="device-item">
-                        <mat-icon matListItemIcon>devices</mat-icon>
-                        <div matListItemTitle>{{ cred.label }}</div>
-                        <div matListItemLine class="device-meta">
-                          Dodano: {{ cred.created | date:'shortDate' }}
-                        </div>
-                        <button mat-icon-button matListItemMeta color="warn" type="button"
-                                (click)="deletePasskey(cred.id)"
-                                title="Usuń to urządzenie">
-                          <mat-icon>delete</mat-icon>
-                        </button>
-                      </mat-list-item>
-                    }
-                    @if (credentials().length === 0) {
-                      <mat-list-item>
-                        <span class="no-devices-text">Brak zarejestrowanych urządzeń.</span>
-                      </mat-list-item>
-                    }
-                  </mat-list>
+                  <div class="registered-devices-section">
+                    <h4>Zarejestrowane urządzenia</h4>
+                    <mat-list>
+                      @for (cred of credentials(); track cred.id) {
+                        <mat-list-item class="device-item">
+                          <mat-icon matListItemIcon>devices</mat-icon>
+                          <div matListItemTitle>{{ cred.label }}</div>
+                          <div matListItemLine class="device-meta">
+                            Dodano: {{ cred.created | date:'shortDate' }}
+                          </div>
+                          <button mat-icon-button matListItemMeta color="warn" type="button"
+                                  (click)="deletePasskey(cred.id)"
+                                  title="Usuń to urządzenie">
+                            <mat-icon>delete</mat-icon>
+                          </button>
+                        </mat-list-item>
+                      }
+                      @if (credentials().length === 0) {
+                        <mat-list-item>
+                          <span class="no-devices-text">Brak zarejestrowanych urządzeń.</span>
+                        </mat-list-item>
+                      }
+                    </mat-list>
+                  </div>
                 </div>
-              </div>
+              }
             </mat-expansion-panel>
 
             <div class="form-actions">
-              <button mat-raised-button color="primary" type="submit"
+              <button mat-flat-button color="primary" type="submit"
                       [disabled]="!profileForm.valid || isLoading()">
                 {{ isLoading() ? 'Zapisywanie...' : 'Zapisz zmiany' }}
               </button>
@@ -226,12 +231,20 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
     .profile-container {
       display: flex;
       justify-content: center;
-      padding: 20px;
+      padding: 0;
     }
 
     .profile-card {
       width: 100%;
       max-width: 600px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 768px) {
+      .form-actions button {
+        width: 100%;
+      }
     }
 
     .form-field {
@@ -369,7 +382,7 @@ export class ProfileComponent implements OnInit {
 
   ngOnInit(): void {
     // Check WebAuthn support
-    this.webAuthnService.isPlatformAuthenticatorAvailable().then(avail => {
+    void this.webAuthnService.isPlatformAuthenticatorAvailable().then(avail => {
       this.isBiometricsSupported.set(avail || this.webAuthnService.isSupported());
     });
     this.loadPasskeys();
@@ -414,11 +427,11 @@ export class ProfileComponent implements OnInit {
       await this.webAuthnService.registerCurrentDevice();
       this.notificationService.showSuccess('Urządzenie zostało pomyślnie dodane!');
       this.loadPasskeys();
-    } catch (error: any) {
-      if (error?.name === 'NotAllowedError') {
+    } catch (error) {
+      if (error instanceof Error && error.name === 'NotAllowedError') {
         return;
       }
-      const msg = error?.error?.message || error?.message || 'Nie udało się zarejestrować urządzenia.';
+      const msg = authErrorMessage(error, 'Nie udało się zarejestrować urządzenia.');
       this.notificationService.showError(msg);
     } finally {
       this.isPasskeyLoading.set(false);

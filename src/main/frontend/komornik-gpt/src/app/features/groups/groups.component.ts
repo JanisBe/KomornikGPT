@@ -1,14 +1,15 @@
+import {GroupCardComponent} from '../../shared/ui/group-card.component';
+import {EmptyStateComponent} from '../../shared/ui/empty-state.component';
+import {PageHeaderComponent} from '../../shared/ui/page-header.component';
+import {responsiveDialog} from '../../shared/ui/responsive-dialog';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
-import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
-import {MatCardModule} from '@angular/material/card';
 import {MatIconModule} from '@angular/material/icon';
 import {MatButtonModule} from '@angular/material/button';
 import {MatDialog, MatDialogModule} from '@angular/material/dialog';
 import {Router, RouterModule} from '@angular/router';
 import {Group} from '../../core/models/group.model';
-import {MatTooltipModule} from '@angular/material/tooltip';
-import {MatMenuModule} from '@angular/material/menu';
 import {GroupService} from '../../core/services/group.service';
 import {DeleteGroupDialogComponent} from './delete-group-dialog/delete-group-dialog.component';
 import {EditGroupDialogComponent} from './edit-group-dialog/edit-group-dialog.component';
@@ -24,25 +25,19 @@ import {MatDatepickerModule} from '@angular/material/datepicker';
 import {MatNativeDateModule} from '@angular/material/core';
 import {DATE_PROVIDERS} from '../../core/config/date.config';
 import {SettleExpensesDialogComponent} from '../expenses/settle-expenses-dialog';
-import {CopyUrlButtonComponent} from '../expenses/copy-url-button';
-import {BreakpointObserver, Breakpoints} from '@angular/cdk/layout';
-import {map} from 'rxjs/operators';
 import {NotificationService} from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-groups',
   standalone: true,
   imports: [
-    MatCardModule,
+    GroupCardComponent, EmptyStateComponent, PageHeaderComponent,
     MatIconModule,
     MatButtonModule,
     MatDialogModule,
-    MatTooltipModule,
     RouterModule,
     MatDatepickerModule,
     MatNativeDateModule,
-    CopyUrlButtonComponent,
-    MatMenuModule,
     MatProgressSpinnerModule
   ],
   providers: [
@@ -51,15 +46,13 @@ import {NotificationService} from '../../core/services/notification.service';
     ...DATE_PROVIDERS
   ],
   template: `
-    <div class="container mt-4">
-      <div class="row">
-        <div class="col-12 mb-4">
-          <button mat-raised-button color="primary" (click)="openCreateGroupDialog()">
-            <mat-icon>add</mat-icon>
-            Stwórz nową grupę
-          </button>
-        </div>
-      </div>
+    <div class="container">
+      <app-page-header heading="Grupy">
+        <button mat-flat-button (click)="openCreateGroupDialog()">
+          <mat-icon>add</mat-icon>
+          Nowa grupa
+        </button>
+      </app-page-header>
       <div class="groups-grid">
         @if (loadError()) {
           <div class="empty-state">
@@ -73,66 +66,13 @@ import {NotificationService} from '../../core/services/notification.service';
           </div>
         } @else {
           @for (group of groups(); track group.id) {
-            <mat-card class="group-card">
-              <mat-card-header>
-                <mat-card-title>
-                  <copy-url-button [groupId]="group.id" [viewToken]="group.viewToken" [groupName]="group.name"/>
-                  <a [routerLink]="'/groups/' + group.id" class="hand">
-                    {{ group.name }}
-                    <span matTooltip="{{ group.isPublic ? 'Publiczna' : 'Prywatna' }}">
-                      <mat-icon>{{ group.isPublic ? 'public' : 'lock' }}</mat-icon>
-                    </span>
-                  </a>
-                </mat-card-title>
-                <div class="card-menu">
-                  <button mat-icon-button [matMenuTriggerFor]="cardMenu" matTooltip="Więcej opcji">
-                    <mat-icon>more_vert</mat-icon>
-                  </button>
-                  <mat-menu #cardMenu="matMenu" xPosition="before">
-                    <button mat-menu-item (click)="editGroup(group)"
-                            [disabled]="!canEditGroup(group)">
-                      <mat-icon>edit</mat-icon>
-                      <span>Edytuj grupę</span>
-                    </button>
-                    <button mat-menu-item (click)="deleteGroup(group)"
-                            [disabled]="!canDeleteGroup(group)">
-                      <mat-icon>delete</mat-icon>
-                      <span>Usuń grupę</span>
-                    </button>
-                  </mat-menu>
-                </div>
-              </mat-card-header>
-              <mat-card-content>
-                <p class="mb-0">Członkowie:</p>
-                @for (member of group.members; let isLast = $last; track member) {
-                  <span matTooltip="{{member.email}}">{{ member.name }}{{
-                      isLast ? '' : ', '
-                    }}</span>
-                }
-              </mat-card-content>
-              <mat-card-actions align="end">
-                <button mat-icon-button color="primary" (click)="addExpense(group)"
-                        matTooltip="Dodaj wydatek">
-                  <mat-icon>add_shopping_cart</mat-icon>
-                </button>
-                <button mat-icon-button color="accent" (click)="viewExpenses(group)"
-                        matTooltip="Zobacz wydatki">
-                  <mat-icon>receipt</mat-icon>
-                </button>
-                <button mat-icon-button color="primary" (click)="settleExpenses(group)"
-                        matTooltip="Rozlicz wydatki">
-                  <mat-icon>payments</mat-icon>
-                </button>
-              </mat-card-actions>
-            </mat-card>
+            <app-group-card [group]="group" [canManage]="canEditGroup(group)"
+                            (edit)="editGroup(group)" (remove)="deleteGroup(group)"
+                            (add)="addExpense(group)" (settle)="settleExpenses(group)" (view)="viewExpenses(group)"/>
           } @empty {
-            <mat-card class="empty-state">
-              <mat-card-content>
-                <p class="text-center">Nie masz zarejestrowanych grup,
-                  <span (click)="openCreateGroupDialog()" class="link-primary cursor">stwórz je</span>
-                </p>
-              </mat-card-content>
-            </mat-card>
+            <app-empty-state heading="Nie masz jeszcze grup" icon="groups">
+              <button mat-stroked-button (click)="openCreateGroupDialog()">Utwórz pierwszą grupę</button>
+            </app-empty-state>
           }
         }
       </div>
@@ -141,140 +81,22 @@ import {NotificationService} from '../../core/services/notification.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .container {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 20px;
+      max-width: 1200px;
+      margin: auto;
     }
-
     .groups-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-      gap: 24px;
-      margin-bottom: 24px;
-      margin-top: 24px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      gap: var(--app-gutter);
     }
 
     .loading-state, .empty-state {
-      grid-column: 1 / -1;
-      width: 100%;
       text-align: center;
-      padding: 48px 0;
+      grid-column: 1 / -1;
     }
 
-    .group-card {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-    }
-
-    .group-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-    }
-
-    h1 {
-      font-size: 2rem;
-      font-weight: 500;
-      margin-bottom: 0;
-    }
-
-    mat-card {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-
-    mat-card-content {
-      flex: 1;
-      padding: 16px;
-    }
-
-    mat-card-header {
-      position: relative;
-    }
-
-    mat-card-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-right: 48px;
-    }
-
-    .card-menu {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-    }
-
-    mat-card-title copy-url-button {
-      display: flex;
-      align-items: center;
-      margin-top: -20px;
-    }
-
-    mat-card-title a {
-      display: inline-flex;
-      align-items: center;
-    }
-
-    .mat-card-title mat-icon {
-      font-size: 18px;
-      margin-left: 8px;
-      vertical-align: middle;
-      color: var(--mat-sys-on-surface-variant);
-    }
-
-    .mx-auto {
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    mat-card-actions {
-      padding: 16px;
-      margin-top: auto;
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-    }
-
-    .hand {
-      text-decoration: none;
-      color: inherit;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    cursor {
-      cursor: pointer;
-    }
-
-    @media (max-width: 768px) {
-      .groups-grid {
-        grid-template-columns: 1fr;
-        gap: 16px;
-      }
-
-      mat-card-actions {
-        justify-content: center;
-      }
-
-      .container {
-        padding: 10px;
-      }
-    }
-
-    @media (max-width: 480px) {
-      mat-card-actions {
-        padding: 8px;
-        gap: 4px;
-      }
-
-      mat-card-content {
-        padding: 8px;
-      }
+    mat-spinner {
+      margin: auto;
     }
   `]
 })
@@ -284,7 +106,6 @@ export class GroupsComponent implements OnInit {
   readonly isLoading = signal(true);
   readonly loadError = signal(false);
   private readonly reloadGroups = new Subject<void>();
-  windowOrigin: string = window.location.origin;
 
   private readonly groupService = inject(GroupService);
   private readonly dialog = inject(MatDialog);
@@ -292,11 +113,6 @@ export class GroupsComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
   private readonly expenseService = inject(ExpenseService);
   private readonly router = inject(Router);
-  private readonly breakpointObserver = inject(BreakpointObserver);
-  readonly isMobile = toSignal(
-    this.breakpointObserver.observe(Breakpoints.Handset).pipe(map(result => result.matches)),
-    {initialValue: false}
-  );
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
@@ -334,24 +150,8 @@ export class GroupsComponent implements OnInit {
     this.createGroup();
   }
 
-  getMembersList(group: Group): string {
-    if (!group.members || group.members.length === 0) {
-      return 'No members';
-    }
-    return group.members.map(member => member.name).join(', ');
-  }
-
   createGroup(): void {
-    const isMobile = this.isMobile();
-    const dialogConfig = {
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
-    };
-
-    const dialogRef = this.dialog.open(CreateGroupDialogComponent, dialogConfig);
+    const dialogRef = this.dialog.open(CreateGroupDialogComponent, responsiveDialog);
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
@@ -390,14 +190,9 @@ export class GroupsComponent implements OnInit {
       return;
     }
 
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {group, currentUser: this.currentUser},
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(EditGroupDialogComponent, dialogConfig);
@@ -454,7 +249,7 @@ export class GroupsComponent implements OnInit {
   }
 
   viewExpenses(group: Group): void {
-    this.router.navigate(['/groups', group.id, 'expenses']);
+    void this.router.navigate(['/groups', group.id, 'expenses']);
   }
 
   settleExpenses(group: Group): void {
@@ -470,14 +265,9 @@ export class GroupsComponent implements OnInit {
   }
 
   addExpense(group: Group): void {
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {group, currentUser: this.currentUser},
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);

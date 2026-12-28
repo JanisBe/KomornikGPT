@@ -1,3 +1,5 @@
+import {authErrorMessage} from '../../core/services/auth-error';
+import {HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
 
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
@@ -46,9 +48,8 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
         <mat-card-content>
           <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
             <mat-form-field appearance="outline">
-              <mat-label>Email lub nazwa użytkownika</mat-label>
+              <mat-label>E-mail lub login</mat-label>
               <input matInput type="text" formControlName="email" autocomplete="username" required>
-              <mat-hint>Możesz podać swój adres e-mail lub login</mat-hint>
               @if (loginForm.get('email')?.errors?.['required'] && (loginForm.get('email')?.dirty || loginForm.get('email')?.touched)) {
                 <mat-error>Email lub nazwa użytkownika jest wymagana</mat-error>
               }
@@ -58,7 +59,8 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
               <mat-label>Hasło</mat-label>
               <input matInput [type]="hide ? 'password' : 'text'" formControlName="password"
                      autocomplete="current-password" required>
-              <button mat-icon-button matSuffix (click)="hide = !hide" type="button">
+              <button mat-icon-button matSuffix [attr.aria-label]="hide ? 'Pokaż hasło' : 'Ukryj hasło'"
+                      (click)="hide = !hide" type="button">
                 <mat-icon>{{ hide ? 'visibility_off' : 'visibility' }}</mat-icon>
               </button>
               @if (loginForm.get('password')?.invalid && (loginForm.get('password')?.dirty || loginForm.get('password')?.touched)) {
@@ -71,16 +73,11 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
             }
 
             <div class="form-actions">
-              <button mat-raised-button
+              <button mat-flat-button
                       color="primary"
                       type="submit"
                       [disabled]="loginForm.invalid || isLoading()">
-                {{ isLoading() ? 'Logging in...' : 'Login' }}
-              </button>
-              <button mat-button
-                      type="button"
-                      [routerLink]="['/register']">
-                Zarejestruj się
+                {{ isLoading() ? 'Logowanie…' : 'Zaloguj się' }}
               </button>
               <button mat-button
                       type="button"
@@ -149,8 +146,8 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    button {
-      margin: 5px;
+    button:not([mat-icon-button]) {
+      margin: 4px 0;
       padding: 10px 20px;
       font-size: 16px;
     }
@@ -164,13 +161,14 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
       display: flex;
       justify-content: center;
       align-items: start;
-      min-height: 100vh;
-      padding: 20px;
+      min-height: calc(100dvh - 116px);
+      box-sizing: border-box;
+      padding: 0;
     }
 
     .login-card {
       width: 100%;
-      max-width: 560px;
+      max-width: 440px;
     }
 
     mat-card-header {
@@ -192,7 +190,11 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     .form-actions {
       display: flex;
       justify-content: center;
-      margin-top: 24px;
+      margin-top: 0;
+    }
+
+    .form-actions {
+      flex-direction: column;
     }
 
     .form-actions button {
@@ -231,8 +233,8 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-bottom: 24px;
-      width: 300px;
+      margin-bottom: 8px;
+      width: 100%;
     }
 
     .social-login button {
@@ -252,13 +254,13 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     }
 
     .google-btn {
-      height: 40px;
+      height: 44px;
       font-family: 'Roboto', sans-serif;
       font-weight: 500;
     }
 
     .facebook-btn {
-      height: 40px;
+      height: 44px;
       font-weight: 500;
     }
 
@@ -271,7 +273,7 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
     .github-btn {
       background-color: #24292F;
       color: white;
-      height: 40px;
+      height: 44px;
       font-weight: 500;
     }
 
@@ -339,7 +341,7 @@ export class LoginComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
 
   ngOnInit(): void {
-    this.webAuthnService.isPlatformAuthenticatorAvailable().then(avail => {
+    void this.webAuthnService.isPlatformAuthenticatorAvailable().then(avail => {
       this.hasBiometrics.set(avail);
     });
 
@@ -351,9 +353,9 @@ export class LoginComponent implements OnInit {
       if (params['requiresPassword']) {
         const requiresPassword = params['requiresPassword'] === 'true';
         if (requiresPassword) {
-          this.router.navigate(['/set-password']);
+          void this.router.navigate(['/set-password']);
         } else {
-          this.router.navigate(['/groups']);
+          void this.router.navigate(['/groups']);
         }
       }
 
@@ -376,12 +378,12 @@ export class LoginComponent implements OnInit {
       this.isLoading.set(false);
       this.notificationService.showSuccess('Zalogowano pomyślnie!');
       await this.router.navigate(['/groups']);
-    } catch (error: any) {
+    } catch (error) {
       this.isLoading.set(false);
-      if (error?.name === 'NotAllowedError') {
+      if (error instanceof Error && error.name === 'NotAllowedError') {
         return;
       }
-      const msg = error?.error?.message || error?.message || 'Nie udało się zalogować odciskiem palca.';
+      const msg = authErrorMessage(error, 'Nie udało się zalogować odciskiem palca.');
       this.errorMessage = msg;
       this.notificationService.showError(msg);
     }
@@ -392,9 +394,9 @@ export class LoginComponent implements OnInit {
       this.isLoading.set(true);
       this.errorMessage = '';
       this.socialAuthService.loginWithGoogle();
-    } catch (error: any) {
+    } catch (error) {
       this.isLoading.set(false);
-      this.errorMessage = error.message || 'Google login failed';
+      this.errorMessage = authErrorMessage(error, 'Google login failed');
     }
   }
 
@@ -403,9 +405,9 @@ export class LoginComponent implements OnInit {
       this.isLoading.set(true);
       this.errorMessage = '';
       this.socialAuthService.loginWithFacebook();
-    } catch (error: any) {
+    } catch (error) {
       this.isLoading.set(false);
-      this.errorMessage = error.message || 'Facebook login failed';
+      this.errorMessage = authErrorMessage(error, 'Facebook login failed');
     }
   }
 
@@ -414,9 +416,9 @@ export class LoginComponent implements OnInit {
       this.isLoading.set(true);
       this.errorMessage = '';
       this.socialAuthService.loginWithGithub();
-    } catch (error: any) {
+    } catch (error) {
       this.isLoading.set(false);
-      this.errorMessage = error.message || 'GitHub login failed';
+      this.errorMessage = authErrorMessage(error, 'GitHub login failed');
     }
   }
 
@@ -455,18 +457,14 @@ export class LoginComponent implements OnInit {
         if (!enrolled && user.id) {
           this.webAuthnService.dismissPrompt(user.id);
         }
-        this.router.navigate(['/groups']);
+        void this.router.navigate(['/groups']);
       });
     } else {
-      this.router.navigate(['/groups']);
+      void this.router.navigate(['/groups']);
     }
   }
 
-  private handleError(error: any): void {
-    console.log("error", error);
-
-    console.error(error);
-
+  private handleError(error: HttpErrorResponse): void {
     if (error.status === 401) {
       this.errorMessage = 'Złe dane logowania';
     } else if (error.status === 0) {

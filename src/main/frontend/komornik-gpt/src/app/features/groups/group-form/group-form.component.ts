@@ -26,7 +26,7 @@ import {firstValueFrom, Observable, switchMap} from 'rxjs';
 import {map, startWith} from 'rxjs/operators';
 import {MatSelectModule} from '@angular/material/select';
 import {Currency} from '../../../core/models/currency.model';
-import {Group} from '../../../core/models/group.model';
+import {CreateGroupRequest, Group} from '../../../core/models/group.model';
 import {AuthService} from '../../../core/services/auth.service';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {NotificationService} from '../../../core/services/notification.service';
@@ -141,7 +141,7 @@ import {NotificationService} from '../../../core/services/notification.service';
                 </mat-form-field>
               }
 
-              <button mat-icon-button color="warn" type="button" class="remove-member-btn"
+              <button mat-icon-button color="warn" type="button" class="remove-member-btn" aria-label="Usuń członka"
                       (click)="removeMember($index)"
                       [disabled]="members.length <= 1">
                 <mat-icon>close</mat-icon>
@@ -152,7 +152,6 @@ import {NotificationService} from '../../../core/services/notification.service';
 
         <div class="add-member-link">
           <button mat-button color="primary" (click)="addMember()"
-                  (keyup.enter)="addMember()" (keydown.enter)="addMember()"
                   type="button" class="add-member-btn">
             <mat-icon>add</mat-icon>
             Dodaj kolejnego członka
@@ -173,19 +172,6 @@ import {NotificationService} from '../../../core/services/notification.service';
 
     .full-width {
       width: 100%;
-    }
-
-    mat-dialog-content {
-      min-width: 400px;
-    }
-
-    mat-dialog-actions {
-      padding: 16px 0 0 0;
-      margin-bottom: 0;
-    }
-
-    mat-dialog-actions button {
-      margin-left: 8px;
     }
 
     .members-container {
@@ -223,6 +209,7 @@ import {NotificationService} from '../../../core/services/notification.service';
 
       .username-field, .email-field {
         width: 100%;
+        min-width: 0;
       }
 
       .member-row {
@@ -289,7 +276,7 @@ import {NotificationService} from '../../../core/services/notification.service';
 export class GroupFormComponent implements OnInit {
 
   @Input() group: Group | undefined;
-  @Output() formSubmitted = new EventEmitter<any>();
+  @Output() formSubmitted = new EventEmitter<CreateGroupRequest>();
 
   groupForm!: FormGroup;
   availableUsers: User[] = [];

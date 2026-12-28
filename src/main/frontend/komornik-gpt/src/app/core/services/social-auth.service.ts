@@ -45,7 +45,7 @@ export class SocialAuthService {
           this.authService.getCurrentUser().subscribe();
         } else {
           // Handle authentication failure
-          this.router.navigate(['/login']);
+          void this.router.navigate(['/login']);
         }
       })
     ).subscribe();

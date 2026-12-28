@@ -80,7 +80,7 @@ import {PasswordService} from '../../core/services/password.service';
             }
 
             <div class="form-actions">
-              <button mat-raised-button color="primary" type="submit"
+              <button mat-flat-button color="primary" type="submit"
                       [disabled]="resetPasswordForm.invalid || isLoading() || !this.token">
                 Ustaw hasło
               </button>
@@ -96,9 +96,10 @@ import {PasswordService} from '../../core/services/password.service';
       display: flex;
       justify-content: center;
       align-items: start;
-      min-height: 100vh;
+      min-height: calc(100dvh - 116px);
+      box-sizing: border-box;
       padding: 20px;
-      background-color: white;
+      background-color: var(--mat-sys-surface);
     }
 
     .reset-password-card {
@@ -173,7 +174,7 @@ export class ResetPasswordComponent implements OnInit {
         next: () => {
           this.isLoading.set(false);
           this.notificationService.showSuccess('Hasło zostało zresetowane pomyślnie.');
-          this.router.navigate(['/login']);
+          void this.router.navigate(['/login']);
         },
         error: (err) => {
           if (err.status === 404) {

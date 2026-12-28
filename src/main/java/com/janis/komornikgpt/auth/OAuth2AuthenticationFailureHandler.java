@@ -28,11 +28,7 @@ public class OAuth2AuthenticationFailureHandler implements AuthenticationFailure
         httpCookieOAuth2AuthorizationRequestRepository.removeAuthorizationRequestCookies(request, response);
         String redirectUrl = frontendUrl + "/login?error=" + "Problem z logowaniem z serwisami spolecznosciowymi";
 
-        log.error("OAuth2 Authentication failed: {} | Request URI: {} | Query Params: {}",
-                exception.getMessage(),
-                request.getRequestURI(),
-                request.getQueryString(),
-                exception);
+        log.warn("OAuth2 authentication failed");
                 
         response.sendRedirect(redirectUrl);
     }

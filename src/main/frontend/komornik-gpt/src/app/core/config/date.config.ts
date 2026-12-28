@@ -18,7 +18,7 @@ export class AppDateAdapter extends NativeDateAdapter {
     return 1; // Monday
   }
 
-  override format(date: Date, displayFormat: Object): string {
+  override format(date: Date, displayFormat: string): string {
     if (displayFormat === 'input') {
       const day = date.getDate();
       const month = date.getMonth() + 1;
@@ -27,7 +27,7 @@ export class AppDateAdapter extends NativeDateAdapter {
     } else if (displayFormat === 'monthYearLabel') {
       return formatDate(date, 'MMM yyyy', this.locale, 'GMT');
     }
-    return formatDate(date, displayFormat as string, this.locale, 'GMT');
+    return formatDate(date, displayFormat, this.locale, 'GMT');
   }
 
   override parse(value: string): Date | null {

@@ -1,3 +1,4 @@
+import {MobileNavComponent} from '../shared/ui/mobile-nav.component';
 import {ChangeDetectionStrategy, Component, computed, HostListener, inject, signal, ViewChild} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {RouterModule} from '@angular/router';
@@ -17,20 +18,24 @@ import {MatExpansionModule} from "@angular/material/expansion";
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [RouterModule, MatButtonModule, MatIconModule, MatToolbarModule, MatSidenavModule, MatListModule, MatMenuModule, MatExpansionModule],
+  imports: [MobileNavComponent, RouterModule, MatButtonModule, MatIconModule, MatToolbarModule, MatSidenavModule, MatListModule, MatMenuModule, MatExpansionModule],
   template: `
     <mat-toolbar color="primary">
-      <button mat-icon-button class="menu-button" (click)="sidenav.toggle()">
+      <button mat-icon-button class="menu-button" aria-label="Menu" (click)="sidenav.toggle()">
         <mat-icon>menu</mat-icon>
       </button>
       <span class="app-name" routerLink="/">Komornik</span>
 
       <span class="spacer"></span>
 
-      <a mat-button [href]="androidDownloadUrl">Pobierz APK</a>
+      <a class="download" mat-button [href]="androidDownloadUrl">Pobierz APK</a>
 
+      <button class="menu-button" mat-icon-button (click)="toggleTheme()" aria-label="Ciemny motyw"
+              [attr.aria-pressed]="themeService.isDarkMode()">
+        <mat-icon>{{ themeService.isDarkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
       <div class="desktop-nav">
-        @if (authService.isAuthenticated()) {
+        @if (currentUser()) {
           <a mat-button [matMenuTriggerFor]="groupsMenu" routerLinkActive="active">Grupy</a>
           <mat-menu #groupsMenu="matMenu">
             <a mat-menu-item routerLink="/groups">Wszystkie grupy</a>
@@ -43,7 +48,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
           </mat-menu>
           <a mat-button routerLink="/expenses" routerLinkActive="active">Moje wydatki</a>
           <a mat-button routerLink="/profile" routerLinkActive="active">Profil ({{ userName() }})</a>
-          <button mat-button (click)="logout()" (keyup.enter)="logout()">Logout</button>
+          <button mat-button (click)="logout()" (keyup.enter)="logout()">Wyloguj</button>
         } @else {
           <a mat-button routerLink="/login" routerLinkActive="active">Zaloguj</a>
           <a mat-button routerLink="/register" routerLinkActive="active">Zarejestruj</a>
@@ -65,7 +70,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
     <mat-sidenav-container class="sidenav-container">
       <mat-sidenav #sidenav mode="over" [fixedInViewport]="true" [fixedTopGap]="64">
         <mat-nav-list>
-          @if (authService.isAuthenticated()) {
+          <a mat-list-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK</a>
+          @if (currentUser()) {
             <mat-accordion>
               <mat-expansion-panel class="mat-elevation-z0">
                 <mat-expansion-panel-header>Grupy</mat-expansion-panel-header>
@@ -84,16 +90,18 @@ import {MatExpansionModule} from "@angular/material/expansion";
             <a mat-list-item routerLink="/expenses" routerLinkActive="active" (click)="sidenav.close()">Moje wydatki</a>
             <a mat-list-item routerLink="/profile" routerLinkActive="active" (click)="sidenav.close()">Profil
               ({{ userName() }})</a>
-            <button mat-list-item (click)="logout(); sidenav.close()" (keyup.enter)="logout(); sidenav.close()">Logout
+            <button mat-list-item (click)="logout(); sidenav.close()" (keyup.enter)="logout(); sidenav.close()">Wyloguj
             </button>
           } @else {
             <a mat-list-item routerLink="/login" routerLinkActive="active" (click)="sidenav.close()">Zaloguj</a>
             <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">Zarejestruj</a>
           }
+          @if (showInstallButton()) {
             <button mat-list-item (click)="installPWA(); sidenav.close()" (keyup.enter)="installPWA(); sidenav.close()">
               <mat-icon>cloud_download</mat-icon>
               Zainstaluj aplikację
             </button>
+          }
           <button mat-list-item (click)="toggleTheme(); sidenav.close()"
                   aria-label="Ciemny motyw" [attr.aria-pressed]="themeService.isDarkMode()">
             <mat-icon>{{ themeService.isDarkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
@@ -108,15 +116,31 @@ import {MatExpansionModule} from "@angular/material/expansion";
         </div>
       </mat-sidenav-content>
     </mat-sidenav-container>
+    @if (currentUser()) {
+      <app-mobile-nav/>
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+
+    mat-toolbar {
+      flex: none;
+      height: 64px;
+      background: var(--mat-sys-surface);
+    }
     .spacer {
       flex: 1 1 auto;
     }
 
     .sidenav-container {
-      height: calc(100vh - 64px);
+      flex: 1;
+      min-height: 0;
+      background: var(--app-background);
     }
 
     .mat-toolbar {
@@ -136,7 +160,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
     }
 
     .desktop-nav a {
-      color: white;
+      color: var(--mat-sys-primary);
       text-decoration: none;
     }
 
@@ -145,16 +169,17 @@ import {MatExpansionModule} from "@angular/material/expansion";
     }
 
     .mat-sidenav-content {
-      padding: 20px;
+      padding: var(--app-gutter);
+      box-sizing: border-box;
     }
 
-    .menu-button {
+    .mat-toolbar .menu-button {
       display: none;
     }
 
     .mat-expansion-panel-header {
       padding: 0 16px;
-      font-family: var(--mdc-list-list-item-label-text-font),serif;
+      font-family: inherit;
       font-size: var(--mdc-list-list-item-label-text-size);
       font-weight: var(--mdc-list-list-item-label-text-weight);
     }
@@ -163,13 +188,13 @@ import {MatExpansionModule} from "@angular/material/expansion";
       padding-left: 32px;
     }
 
-    @media (max-width: 768px) {
-      .desktop-nav {
+    @media (max-width: 1024px) {
+      .desktop-nav, .download {
         display: none;
       }
 
-      .menu-button {
-        display: block;
+      .mat-toolbar .menu-button {
+        display: inline-flex;
       }
 
       .mat-sidenav-content {

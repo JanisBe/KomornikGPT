@@ -7,7 +7,7 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatTooltipModule} from '@angular/material/tooltip';
 
 @Component({
-  selector: 'copy-url-button',
+  selector: 'app-copy-url-button',
   standalone: true,
   imports: [
     ClipboardModule,
@@ -20,7 +20,8 @@ import {MatTooltipModule} from '@angular/material/tooltip';
     <button matTooltip="Skopiuj link do tego rozliczenia" mat-icon-button (click)="copyUrl()" aria-label="Kopiuj link">
       <mat-icon class="copy-icon">content_copy</mat-icon>
     </button>
-      <button matTooltip="Wyślij link do tego rozliczenia" mat-icon-button (click)="share()" aria-label="Kopiuj link">
+      <button matTooltip="Wyślij link do tego rozliczenia" mat-icon-button (click)="share()"
+              aria-label="Udostępnij link">
         <mat-icon class="copy-icon">share</mat-icon>
       </button>
     </div>
@@ -33,16 +34,9 @@ import {MatTooltipModule} from '@angular/material/tooltip';
       gap: 2px;
     }
 
-    button.mat-mdc-icon-button {
-      width: 32px;
-      height: 32px;
-      line-height: 32px;
-    }
-
     .copy-icon {
-      width: 18px;
-      height: 18px;
-      font-size: 18px;
+      font-size: 20px;
+      line-height: 24px;
     }
   `]
 })

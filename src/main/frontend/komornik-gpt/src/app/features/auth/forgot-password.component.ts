@@ -54,7 +54,7 @@ import {PasswordService} from '../../core/services/password.service';
               }
 
               <div class="form-actions">
-                <button mat-raised-button
+                <button mat-flat-button
                         color="primary"
                         type="submit"
                         [disabled]="forgotPasswordForm.invalid || isLoading()">
@@ -88,7 +88,8 @@ import {PasswordService} from '../../core/services/password.service';
       display: flex;
       justify-content: center;
       align-items: start;
-      height: 100vh;
+      min-height: calc(100dvh - 116px);
+      box-sizing: border-box;
     }
 
     .forgot-password-card {

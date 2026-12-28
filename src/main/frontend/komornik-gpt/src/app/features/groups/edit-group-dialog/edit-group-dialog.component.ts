@@ -16,14 +16,12 @@ import {User} from '../../../core/models/user.model';
   template: `
     <div class="dialog-container">
       <h2 mat-dialog-title>Edytuj grupę</h2>
-      <app-group-form #groupFormRef [group]="data.group" (formSubmitted)="dialogRef.close($event)">
-        <button mat-raised-button color="primary" type="submit" class="submit-button-text">
-          Zapisz zmiany
-        </button>
-      </app-group-form>
+      <mat-dialog-content>
+        <app-group-form #groupFormRef [group]="data.group" (formSubmitted)="dialogRef.close($event)"/>
+      </mat-dialog-content>
       <mat-dialog-actions>
         <button mat-button mat-dialog-close>Anuluj</button>
-        <button mat-raised-button color="primary" type="submit" (click)="groupFormRef.onSubmit()">OK</button>
+        <button mat-flat-button color="primary" type="submit" (click)="groupFormRef.onSubmit()">Zapisz</button>
       </mat-dialog-actions>
     </div>
   `,
@@ -39,11 +37,12 @@ import {User} from '../../../core/models/user.model';
       display: flex;
       flex-direction: column;
       height: 100%;
-      padding: 24px;
+      padding: 0;
       box-sizing: border-box;
     }
 
     mat-dialog-content {
+      max-height: none;
       flex: 1;
       overflow-y: auto;
     }
@@ -51,7 +50,7 @@ import {User} from '../../../core/models/user.model';
     mat-dialog-actions {
       display: flex;
       justify-content: space-between;
-      padding: 16px 0 0 0;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--mat-sys-outline-variant);
     }
 

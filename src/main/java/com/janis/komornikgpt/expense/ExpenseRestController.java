@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static com.janis.komornikgpt.config.SlowOperationTimingFilter.measure;
+
 @RestController
 @RequestMapping("/api/expenses")
 @RequiredArgsConstructor
@@ -37,8 +39,8 @@ public class ExpenseRestController {
     @PostMapping
     @Operation(summary = "Dodaj wydatek", description = "Aplikuje nowy wydatek dla grupy na podstawie danych i proporcji podziału.")
     public ResponseEntity<ExpenseDto> createExpense(@RequestBody CreateExpenseRequest request, Principal principal) {
-        Expense expense = expenseService.createExpense(request, principal);
-        return ResponseEntity.ok(ExpenseDto.fromExpense(expense));
+        Expense expense = measure("expense_transaction", () -> expenseService.createExpense(request, principal));
+        return ResponseEntity.ok(measure("response_mapping", () -> ExpenseDto.fromExpense(expense)));
     }
 
     @GetMapping("/group/{groupId}")

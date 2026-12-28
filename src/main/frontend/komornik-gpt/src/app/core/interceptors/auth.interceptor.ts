@@ -1,4 +1,4 @@
-import {HttpErrorResponse, HttpHandlerFn, HttpInterceptorFn, HttpRequest} from '@angular/common/http';
+import {HttpErrorResponse, HttpEvent, HttpHandlerFn, HttpInterceptorFn, HttpRequest} from '@angular/common/http';
 import {inject} from '@angular/core';
 import {BehaviorSubject, Observable, throwError} from 'rxjs';
 import {catchError, filter, switchMap, take} from 'rxjs/operators';
@@ -15,7 +15,7 @@ const PUBLIC_PATHS = [
 ];
 
 let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<any>(null);
+const refreshTokenSubject = new BehaviorSubject<boolean | null>(null);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
@@ -49,7 +49,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         authService.clearAuthState();
         if (!req.url.includes('/api/auth/user')) {
           notificationService.showError('Brak uprawnień lub sesja wygasła.');
-          router.navigate(['/login']);
+          void router.navigate(['/login']);
         }
         return throwError(() => error);
       }
@@ -58,7 +58,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
-const handle401Error = (request: HttpRequest<any>, next: HttpHandlerFn, authService: AuthService, router: Router, notificationService: NotificationService): Observable<any> => {
+const handle401Error = (request: HttpRequest<unknown>, next: HttpHandlerFn, authService: AuthService, router: Router, notificationService: NotificationService): Observable<HttpEvent<unknown>> => {
   if (!isRefreshing) {
     isRefreshing = true;
     refreshTokenSubject.next(null);
@@ -74,7 +74,7 @@ const handle401Error = (request: HttpRequest<any>, next: HttpHandlerFn, authServ
         authService.clearAuthState();
         if (!request.url.includes('/api/auth/user')) {
           notificationService.showError('Twoja sesja wygasła. Zaloguj się ponownie.');
-          router.navigate(['/login']);
+          void router.navigate(['/login']);
         }
         return throwError(() => refreshError);
       })

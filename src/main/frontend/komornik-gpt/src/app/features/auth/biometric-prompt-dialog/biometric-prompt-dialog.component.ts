@@ -1,3 +1,4 @@
+import {authErrorMessage} from '../../../core/services/auth-error';
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
 import {MatDialogModule, MatDialogRef} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
@@ -41,7 +42,7 @@ import {NotificationService} from '../../../core/services/notification.service';
         <button mat-button type="button" [disabled]="isLoading()" (click)="onDismiss()">
           Nie teraz
         </button>
-        <button mat-raised-button color="primary" type="button" [disabled]="isLoading()" (click)="onEnable()">
+        <button mat-flat-button color="primary" type="button" [disabled]="isLoading()" (click)="onEnable()">
           {{ isLoading() ? 'Rejestrowanie...' : 'Włącz teraz' }}
         </button>
       </mat-dialog-actions>
@@ -108,9 +109,9 @@ export class BiometricPromptDialogComponent {
       await this.webAuthnService.registerCurrentDevice();
       this.notificationService.showSuccess('Logowanie biometryczne zostało pomyślnie włączone!');
       this.dialogRef.close(true);
-    } catch (err: any) {
+    } catch (err) {
       this.isLoading.set(false);
-      const message = err?.message || 'Nie udało się włączyć logowania biometrycznego.';
+      const message = authErrorMessage(err, 'Nie udało się włączyć logowania biometrycznego.');
       this.notificationService.showError(message);
       this.dialogRef.close(false);
     }

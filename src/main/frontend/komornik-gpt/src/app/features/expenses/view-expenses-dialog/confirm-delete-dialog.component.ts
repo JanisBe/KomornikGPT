@@ -1,5 +1,6 @@
 import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
 
+import {Expense} from '../../../core/models/expense.model';
 import {MAT_DIALOG_DATA, MatDialogModule} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 
@@ -12,40 +13,31 @@ import {MatButtonModule} from '@angular/material/button';
   ],
   template: `
     <div class="dialog-container">
-      <h2 mat-dialog-title>Kasowanie wydatku</h2>
+      <h2 mat-dialog-title>Usuń wydatek</h2>
       <mat-dialog-content>
-        Czy na pewno chcesz usunąć ten wydatek?
+        @if (hasUnpaidSplits) {
+          <p class="warning">Ten wydatek ma nierozliczone udziały.</p>
+        }
+        Czy na pewno chcesz usunąć „{{ data.description }}”?
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button mat-dialog-close>Anuluj</button>
-        <button mat-raised-button color="warn" [mat-dialog-close]="true">Skasuj</button>
+        <button mat-raised-button color="warn" [mat-dialog-close]="true">Usuń</button>
       </mat-dialog-actions>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    .dialog-container {
-      padding: 24px;
-      min-width: 400px;
-    }
-
-    h2 {
-      font-size: 20px;
-      font-weight: 500;
-      margin: 0 0 16px;
-    }
-
     mat-dialog-content {
-      margin-bottom: 24px;
+      overflow-wrap: anywhere;
     }
 
-    mat-dialog-actions {
-      padding: 0;
-      margin: 0;
-      gap: 8px;
+    .warning {
+      color: var(--mat-sys-error);
     }
   `]
 })
 export class ConfirmDeleteDialogComponent {
-  public data = inject(MAT_DIALOG_DATA);
+  readonly data = inject<Expense>(MAT_DIALOG_DATA);
+  readonly hasUnpaidSplits = this.data.splits.some(split => !split.isPaid);
 }

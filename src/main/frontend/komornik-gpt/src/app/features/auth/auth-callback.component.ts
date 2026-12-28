@@ -43,18 +43,18 @@ export class AuthCallbackComponent implements OnInit {
         next: (user) => {
           if (user.authenticated) {
             if (requiresPassword) {
-              this.router.navigate(['/set-password']);
+              void this.router.navigate(['/set-password']);
             } else {
-              this.router.navigate(['/groups']);
+              void this.router.navigate(['/groups']);
             }
           } else {
-            this.router.navigate(['/login']);
+            void this.router.navigate(['/login']);
           }
           this.isLoading.set(false);
         },
         error: (err) => {
           console.log(err);
-          this.router.navigate(['/login']);
+          void this.router.navigate(['/login']);
           this.isLoading.set(false);
         }
       });

@@ -1,5 +1,11 @@
+import {AmountDisplayComponent} from '../../../shared/ui/amount-display.component';
+import {compactLayout} from '../../../shared/ui/compact-layout';
+import {EmptyStateComponent} from '../../../shared/ui/empty-state.component';
+import {PageHeaderComponent} from '../../../shared/ui/page-header.component';
+import {responsiveDialog} from '../../../shared/ui/responsive-dialog';
+import {ExpenseCardComponent} from '../../../shared/ui/expense-card.component';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
-import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {CommonModule} from '@angular/common';
 import {MatTableModule} from '@angular/material/table';
 import {MatButtonModule, MatIconButton} from '@angular/material/button';
@@ -15,38 +21,24 @@ import {NotificationService} from '../../../core/services/notification.service';
 import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {MatDividerModule} from '@angular/material/divider';
-import {BreakpointObserver, Breakpoints} from '@angular/cdk/layout';
-import {map, Subscription} from 'rxjs';
+import {Subscription} from 'rxjs';
 import * as XLSX from 'xlsx';
 import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
 
 @Component({
   selector: 'app-my-expenses',
   standalone: true,
-  imports: [CommonModule, MatTableModule, RouterLink, MatIconModule, MatIconButton, MatTooltipModule, MatDividerModule, MatButtonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AmountDisplayComponent, EmptyStateComponent, PageHeaderComponent, ExpenseCardComponent, CommonModule, MatTableModule, RouterLink, MatIconModule, MatIconButton, MatTooltipModule, MatDividerModule, MatButtonModule],
   styles: [`
-    .export-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 24px;
-      padding: 16px 0;
-    }
-
-    .export-header h1 {
-      margin: 0;
-      font-size: 24px;
-      font-weight: 500;
-    }
-
-    .export-header button {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    :host {
+      display: block;
+      max-width: 1200px;
+      margin: auto;
     }
 
     .green-icon {
-      color: green;
+      color: var(--app-success);
     }
 
     .paid-icon {
@@ -81,8 +73,9 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
       text-decoration: none;
       color: inherit;
       display: block;
-      width: 100%;
-      padding: 16px;
+      box-sizing: border-box;
+      padding: 12px;
+      overflow-wrap: anywhere;
     }
 
     .group-link:hover {
@@ -138,137 +131,127 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
       text-align: center;
     }
 
-    @media (max-width: 600px) {
-
-      ::ng-deep .mdc-data-table__cell {
-        padding: 0 4px;
-      }
-
-      ::ng-deep .mdc-data-table__header-cell {
-        padding: 0 4px;
-      }
-
-      .expense-table .mat-column-category {
-        display: none;
-      }
-
-      .expense-table .mat-column-actions {
-        width: 110px;
-      }
-
-      .expense-table .mat-column-date {
-        width: 84px;
-      }
-
-      .expense-table .mat-column-amount {
-        width: 84px;
-      }
-
-      .export-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-      }
-
-      .export-header button {
+    @media (max-width: 768px) {
+      app-page-header button {
         width: 100%;
-        justify-content: center;
       }
-    }`],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+
+      .sticky-header {
+        margin: 0;
+        padding: 0;
+        border-radius: 16px 16px 0 0;
+        font: var(--mat-sys-title-medium);
+      }
+
+      .mobile-list {
+        border-radius: 0 0 16px 16px;
+      }
+    }
+  `],
   template: `
     @if (loadError()) {
       <p role="alert">Nie udało się załadować wydatków.</p>
       <button mat-stroked-button (click)="loadExpenses()">Spróbuj ponownie</button>
     }
     @if (expensesByGroupKeys().length > 0) {
-      <div class="export-header">
-        <h1>Moje wydatki</h1>
-        <button mat-raised-button color="accent" (click)="exportToExcel()"
+      <app-page-header heading="Moje wydatki">
+        <button mat-stroked-button (click)="exportToExcel()"
                 [disabled]="expensesByGroupKeys().length === 0"
                 matTooltip="Eksportuj wszystkie wydatki do Excel (.xlsx)">
           <mat-icon>table_chart</mat-icon>
           Eksportuj do Excela
         </button>
-      </div>
+      </app-page-header>
       @for (group of expensesByGroupKeys(); track group.id) {
         <h2 class="sticky-header"><a [routerLink]="['/groups', group.id]" class="group-link">
           {{ group.name }}
         </a></h2>
-        <table mat-table [dataSource]="expensesByGroup().get(group) ?? []" class="mat-elevation-z2 expense-table">
-          <ng-container matColumnDef="description">
-            <th mat-header-cell *matHeaderCellDef> Opis</th>
-            <td mat-cell *matCellDef="let expense">
-              <span class="cell">
-              {{ expense.description }}
-                @if (expense.isPaid) {
-                  <mat-icon matTooltip="Uregulowane" class="paid-icon green-icon">check_circle</mat-icon>
+        @if (compact()) {
+          <div class="mobile-list">
+            @for (expense of expensesByGroup().get(group); track expense.id) {
+              <app-expense-card [expense]="expense" [showDate]="true" [deletable]="true"
+                                (edit)="editExpense(expense, group)" (remove)="deleteExpense(expense)"/>
+            }
+          </div>
+        } @else {
+          <table mat-table [dataSource]="expensesByGroup().get(group) ?? []" class="expense-table">
+            <ng-container matColumnDef="description">
+              <th mat-header-cell *matHeaderCellDef> Opis</th>
+              <td mat-cell *matCellDef="let expense">
+                <span class="cell">
+                {{ expense.description }}
+                  @if (expense.isPaid) {
+                    <mat-icon matTooltip="Uregulowane" class="paid-icon green-icon">check_circle</mat-icon>
+                  } @else {
+                    <mat-icon matTooltip="Nieuregulowane" color="warn" class="paid-icon">cancel</mat-icon>
+                  }
+                  </span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="category">
+              <th mat-header-cell *matHeaderCellDef>Kategoria</th>
+              <td mat-cell *matCellDef="let expense">
+                @if (expense.category) {
+                  <span class="cell category-cell">
+          <mat-icon [matTooltip]="expense.category.mainCategory + ' - ' + expense.category.subCategory">
+            {{ expense.category.icon }}
+          </mat-icon>
+          <span class="category-name">{{ expense.category.subCategory }}</span>
+        </span>
                 } @else {
-                  <mat-icon matTooltip="Nieuregulowane" color="warn" class="paid-icon">cancel</mat-icon>
+                  <span class="cell category-cell">
+          <mat-icon matTooltip="Bez kategorii">category</mat-icon>
+          <span class="category-name">Ogólne</span>
+        </span>
                 }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="amount">
+              <th mat-header-cell *matHeaderCellDef> Kwota</th>
+              <td mat-cell *matCellDef="let expense">
+                <app-amount-display [value]="expense.amount" [currency]="expense.currency"/>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="date">
+              <th mat-header-cell *matHeaderCellDef> Data</th>
+              <td mat-cell *matCellDef="let expense">
+                <span matTooltip="{{ expense.date | date:'medium':'':'pl' }}">
+                {{ expense.date | date:'shortDate':'':'pl' }}
                 </span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="category">
-            <th mat-header-cell *matHeaderCellDef>Kategoria</th>
-            <td mat-cell *matCellDef="let expense">
-              @if (expense.category) {
-                <span class="cell category-cell">
-        <mat-icon [matTooltip]="expense.category.mainCategory + ' - ' + expense.category.subCategory">
-          {{ expense.category.icon }}
-        </mat-icon>
-        <span class="category-name">{{ expense.category.subCategory }}</span>
-      </span>
-              } @else {
-                <span class="cell category-cell">
-        <mat-icon matTooltip="Bez kategorii">category</mat-icon>
-        <span class="category-name">Ogólne</span>
-      </span>
-              }
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="amount">
-            <th mat-header-cell *matHeaderCellDef> Kwota</th>
-            <td mat-cell *matCellDef="let expense"> {{ expense.amount }} {{ getCurrencySymbol(expense.currency) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="date">
-            <th mat-header-cell *matHeaderCellDef> Data</th>
-            <td mat-cell *matCellDef="let expense">
-              <span matTooltip="{{ expense.date | date:'medium':'':'pl' }}">
-              {{ expense.date | date:'shortDate':'':'pl' }}
-              </span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef> Akcje</th>
-            <td mat-cell *matCellDef="let expense">
-              <button mat-icon-button color="primary"
-                      (click)="editExpense(expense, group)"
-                      matTooltip="Edytuj wydatek">
-                <mat-icon>edit</mat-icon>
-              </button>
-              <button mat-icon-button color="warn"
-                      (click)="deleteExpense(expense)"
-                      matTooltip="Skasuj wydatek">
-                <mat-icon>delete</mat-icon>
-              </button>
-            </td>
-          </ng-container>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef> Akcje</th>
+              <td mat-cell *matCellDef="let expense">
+                <button mat-icon-button color="primary"
+                        (click)="editExpense(expense, group)"
+                        matTooltip="Edytuj wydatek">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button color="warn"
+                        (click)="deleteExpense(expense)"
+                        matTooltip="Skasuj wydatek">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </ng-container>
 
-          <tr mat-header-row *matHeaderRowDef="columns"></tr>
-          <tr mat-row *matRowDef="let row; columns: columns;"></tr>
-        </table>
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+          </table>
+        }
 
         <mat-divider class="expense-group-divider"/>
       }
     } @else if (isLoading()) {
       <p role="status">Ładowanie wydatków…</p>
     } @else if (!loadError()) {
-      <p>Nie masz jeszcze żadnych wydatków.</p>
+      <app-empty-state icon="receipt_long" heading="Nie masz jeszcze wydatków"/>
     }
   `
 })
 export class MyExpensesComponent implements OnInit {
+  readonly compact = compactLayout();
   currentUserId = 0;
   expensesByGroup = signal<Map<Group, Expense[]>>(new Map());
   expensesByGroupKeys = signal<Group[]>([]);
@@ -281,12 +264,7 @@ export class MyExpensesComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
-  private readonly breakpointObserver = inject(BreakpointObserver);
 
-  readonly isMobile = toSignal(
-    this.breakpointObserver.observe(Breakpoints.Handset).pipe(map(result => result.matches)),
-    {initialValue: false}
-  );
 
   ngOnInit(): void {
     this.loadExpenses();
@@ -294,6 +272,7 @@ export class MyExpensesComponent implements OnInit {
 
   deleteExpense(expense: Expense) {
     const dialogRef = this.dialog.open(ConfirmDeleteDialogComponent, {
+      data: expense,
       width: '400px'
     });
 
@@ -302,11 +281,11 @@ export class MyExpensesComponent implements OnInit {
         this.expenseService.deleteExpense(expense.id).subscribe({
           next: () => {
             this.loadExpenses();
-            this.notificationService.showSuccess('Expense deleted successfully');
+            this.notificationService.showSuccess('Usunięto wydatek');
           },
           error: (error) => {
             console.error(error);
-            this.notificationService.showError('Error deleting expense');
+            this.notificationService.showError('Nie udało się usunąć wydatku');
           }
         });
       }
@@ -314,32 +293,29 @@ export class MyExpensesComponent implements OnInit {
   }
 
   editExpense(expense: Expense, group: Group) {
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {
         group: group,
         expense,
         isEdit: true
       },
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
+      if (result?.deleted) {
+        this.loadExpenses();
+      } else if (result) {
         this.expenseService.updateExpense(expense.id, result).subscribe({
           next: () => {
-            this.notificationService.showSuccess('Expense updated successfully');
+            this.notificationService.showSuccess('Zaktualizowano wydatek');
             this.loadExpenses();
           },
           error: (error) => {
             console.error(error);
-            this.notificationService.showError('Error updating expense');
+            this.notificationService.showError('Nie udało się zaktualizować wydatku');
           }
         });
       }
@@ -445,7 +421,7 @@ export class MyExpensesComponent implements OnInit {
     });
   }
 
-  private prepareWorksheetData(): any[][] {
+  private prepareWorksheetData(): (string | number)[][] {
     // Nagłówki
     const headers = ['Grupa', 'Data', 'Opis', 'Kategoria', 'Kwota', 'Waluta', 'Uregulowane'];
 

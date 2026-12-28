@@ -77,7 +77,8 @@ import {finalize, map, Observable} from "rxjs";
             <mat-form-field appearance="outline">
               <mat-label>Hasło</mat-label>
               <input matInput [type]="hide ? 'password' : 'text'" formControlName="password" required minlength="4">
-              <button mat-icon-button matSuffix (click)="hide = !hide" type="button" [disabled]="isLoading()">
+              <button mat-icon-button matSuffix [attr.aria-label]="hide ? 'Pokaż hasło' : 'Ukryj hasło'"
+                      (click)="hide = !hide" type="button" [disabled]="isLoading()">
                 <mat-icon>{{ hide ? 'visibility_off' : 'visibility' }}</mat-icon>
               </button>
               @if (registerForm.get('password')?.errors?.['required'] && registerForm.get('password')?.touched) {
@@ -88,13 +89,13 @@ import {finalize, map, Observable} from "rxjs";
               }
             </mat-form-field>
 
-            <button mat-raised-button color="primary" type="submit" class="w-100"
+            <button mat-flat-button color="primary" type="submit" class="w-100"
                     [disabled]="registerForm.invalid || isLoading()">
               {{ isLoading() ? 'Rejestrowanie...' : 'Zarejestruj się' }}
             </button>
           </form>
           <div class="text-center mt-3">
-            <p>Masz już konto? <a mat-button color="primary" routerLink="/login" class="login-link">Login</a></p>
+            <p>Masz już konto? <a mat-button color="primary" routerLink="/login" class="login-link">Zaloguj się</a></p>
           </div>
         </mat-card-content>
       </mat-card>
@@ -106,13 +107,14 @@ import {finalize, map, Observable} from "rxjs";
       display: flex;
       justify-content: center;
       align-items: start;
-      min-height: 100vh;
-      padding: 20px;
+      min-height: calc(100dvh - 116px);
+      box-sizing: border-box;
+      padding: 0;
     }
 
     .register-card {
       width: 100%;
-      max-width: 400px;
+      max-width: 440px;
     }
 
     mat-card-header {
@@ -124,6 +126,15 @@ import {finalize, map, Observable} from "rxjs";
       width: 100%;
       display: block;
       margin-bottom: 16px;
+    }
+
+    .w-100 {
+      width: 100%;
+      min-height: 44px;
+    }
+
+    .text-center {
+      text-align: center;
     }
 
     .login-link {
@@ -180,7 +191,7 @@ export class RegisterComponent implements OnInit {
       .subscribe({
         next: () => {
           this.notificationService.showInfo('Sprawdź podanego maila i kliknij w link aktywacyjny');
-          this.router.navigate(['/login']);
+          void this.router.navigate(['/login']);
         },
         error: (error) => {
           console.error(error);

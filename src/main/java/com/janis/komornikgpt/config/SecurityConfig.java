@@ -10,12 +10,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.XXssProtectionHeaderWriter;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
@@ -104,6 +106,7 @@ public class SecurityConfig {
     private final WebAuthnAuthenticationSuccessHandler webAuthnAuthenticationSuccessHandler;
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final HttpCookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository;
+    private final CustomOAuth2UserService customOAuth2UserService;
 
     @Value("${webauthn.rp-id:localhost}")
     private String rpId;
@@ -114,8 +117,31 @@ public class SecurityConfig {
     @Value("${frontend.url}")
     private String frontendUrl;
 
+    static void configureCsrf(CsrfConfigurer<HttpSecurity> csrf) {
+        csrf.spa().ignoringRequestMatchers(SecurityConfig::legacyAndroidSessionRequest);
+    }
+
+    // Released APKs start or restore sessions before fetching an XSRF cookie.
+    // These are the only POSTs they make without a token. Browser requests still require CSRF.
+    private static boolean legacyAndroidSessionRequest(HttpServletRequest request) {
+        if (!"POST".equals(request.getMethod())
+                || !"application/json".equals(request.getHeader("Accept"))
+                || request.getHeader("Origin") != null
+                || request.getHeader("Referer") != null
+                || request.getHeader("Sec-Fetch-Site") != null
+                || request.getHeader("X-XSRF-TOKEN") != null) {
+            return false;
+        }
+        return switch (request.getRequestURI()) {
+            case "/api/auth/login", "/api/auth/refresh", "/api/auth/mobile/exchange" -> true;
+            default -> false;
+        };
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+        var tokenClient = new RestClientAuthorizationCodeTokenResponseClient();
+        var oidcUserService = new OidcUserService();
         Set<String> origins = new HashSet<>(Arrays.asList(ALLOWED_ORIGINS));
         if (StringUtils.hasText(frontendUrl)) {
             origins.add(frontendUrl);
@@ -123,20 +149,7 @@ public class SecurityConfig {
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> {
-                    CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-                    csrfRepository.setCookiePath("/");
-                    csrf.ignoringRequestMatchers(
-                                    "/api/auth/login",
-                                    "/api/auth/mobile/exchange",
-                                    "/api/auth/refresh",
-                                    "/api/users/register",
-                                    "/login/webauthn",
-                                    "/webauthn/**"
-                            )
-                            .csrfTokenRepository(csrfRepository)
-                            .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler());
-                })
+                .csrf(SecurityConfig::configureCsrf)
                 .webAuthn(webAuthn -> webAuthn
                         .rpId(rpId)
                         .rpName(rpName)
@@ -164,6 +177,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/expenses/group/*").authenticated()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
+                        .tokenEndpoint(token -> token.accessTokenResponseClient(grant ->
+                                SlowOperationTimingFilter.measure("provider_token_exchange", () -> tokenClient.getTokenResponse(grant))))
+                        .userInfoEndpoint(info -> info
+                                .userService(customOAuth2UserService)
+                                .oidcUserService(request -> SlowOperationTimingFilter.measure(
+                                        "oidc_profile", () -> oidcUserService.loadUser(request))))
                         .authorizationEndpoint(auth -> auth
                                 .authorizationRequestRepository(cookieAuthorizationRequestRepository))
                         .successHandler(oAuth2AuthenticationSuccessHandler)
@@ -178,7 +197,6 @@ public class SecurityConfig {
                         .logoutSuccessUrl(frontendUrl)
                         .invalidateHttpSession(true)
                         .deleteCookies("JWT_TOKEN", "JSESSIONID"))
-                .addFilterBefore(new CsrfCookieFilter(), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(new SpaWebFilter(), BasicAuthenticationFilter.class)
                 .exceptionHandling(exceptionHandling -> exceptionHandling

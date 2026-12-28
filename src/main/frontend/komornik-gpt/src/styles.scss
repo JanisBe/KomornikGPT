@@ -1,203 +1,83 @@
 @use '@angular/material' as mat;
 
-@include mat.core();
-
-$komornik-primary: mat.m2-define-palette(mat.$m2-indigo-palette);
-$komornik-accent: mat.m2-define-palette(mat.$m2-pink-palette, A200, A100, A400);
-$komornik-warn: mat.m2-define-palette(mat.$m2-red-palette);
-
-$komornik-light-theme: mat.m2-define-light-theme((
-  color: (
-    primary: $komornik-primary,
-    accent: $komornik-accent,
-    warn: $komornik-warn,
-  )
-));
-
-$komornik-dark-theme: mat.m2-define-dark-theme((
-  color: (
-    primary: $komornik-primary,
-    accent: $komornik-accent,
-    warn: $komornik-warn,
-  )
-));
-
-@include mat.all-component-themes($komornik-light-theme);
-
-// System color roles used by application styles alongside the Material 2 theme.
 :root {
+  @include mat.theme((
+    color: mat.$azure-palette,
+    typography: Roboto,
+    density: 0
+  ));
   color-scheme: light;
-  --mat-sys-surface: #ffffff;
-  --mat-sys-surface-container-low: #fafafa;
-  --mat-sys-surface-container-lowest: #ffffff;
-  --mat-sys-surface-container: #f3f4f8;
-  --mat-sys-surface-container-high: #e8eaf2;
-  --mat-sys-on-surface: #202124;
-  --mat-sys-on-surface-variant: #545866;
-  --mat-sys-outline: #737786;
-  --mat-sys-outline-variant: #c6c8d3;
-  --mat-sys-primary: #3547a3;
-  --mat-sys-secondary: #3547a3;
-  --mat-sys-error: #b3261e;
-  --mat-sys-warning-container: #fff3cd;
-  --mat-sys-warning: #8c6400;
-  --mat-sys-on-warning-container: #614600;
-  --app-background: #fafafa;
-  --app-success: #216e3c;
-  --app-success-container: #dff4e5;
-  --app-on-success-container: #18552d;
-  --app-info-container: #e4edff;
-  --app-on-info-container: #22498a;
+  --app-background: var(--mat-sys-surface-container-low);
+  --app-info-container: var(--mat-sys-primary-container);
+  --app-on-info-container: var(--mat-sys-on-primary-container);
+  --app-success: light-dark(#216e3c, #8cdda4);
+  --app-success-container: light-dark(#dff4e5, #1c422d);
+  --app-on-success-container: light-dark(#18552d, #a9edbb);
+  --mat-sys-warning-container: light-dark(#fff3cd, #453510);
+  --mat-sys-warning: light-dark(#8c6400, #ebc364);
+  --mat-sys-on-warning-container: light-dark(#614600, #ffe19b);
+  --app-radius: 20px;
+  --app-gutter: clamp(12px, 3vw, 24px);
+  @include mat.card-overrides((
+    elevated-container-color: var(--mat-sys-surface-container-lowest),
+    elevated-container-shape: var(--app-radius),
+    elevated-container-elevation: none
+  ));
 }
 
 :root[data-theme='dark-theme'] {
   color-scheme: dark;
-  --mat-sys-surface: #262830;
-  --mat-sys-surface-container-low: #202229;
-  --mat-sys-surface-container-lowest: #191b22;
-  --mat-sys-surface-container: #30323c;
-  --mat-sys-surface-container-high: #3a3d48;
-  --mat-sys-on-surface: #f0f0f6;
-  --mat-sys-on-surface-variant: #c5c6d3;
-  --mat-sys-outline: #a0a4b4;
-  --mat-sys-outline-variant: #626675;
-  --mat-sys-primary: #bcc5ff;
-  --mat-sys-secondary: #bcc5ff;
-  --mat-sys-error: #ffb4a9;
-  --mat-sys-warning-container: #453510;
-  --mat-sys-warning: #ebc364;
-  --mat-sys-on-warning-container: #ffe19b;
-  --app-background: #303030;
-  --app-success: #8cdda4;
-  --app-success-container: #1c422d;
-  --app-on-success-container: #a9edbb;
-  --app-info-container: #243b62;
-  --app-on-info-container: #c6daff;
-  @include mat.all-component-colors($komornik-dark-theme);
-}
-
-body.mat-app-background {
-  background-color: var(--app-background);
-  color: var(--mat-sys-on-surface);
 }
 
 html, body {
-  height: 100%;
   margin: 0;
-  font-family: Roboto, "Helvetica Neue", sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  height: 100%;
+  font: var(--mat-sys-body-large);
+  background: var(--app-background);
+  color: var(--mat-sys-on-surface);
 }
 
-.container {
-  padding: 20px;
-}
-
-@media (max-width: 600px) {
-  .container {
-    padding: 5px;
-  }
+body.mat-app-background {
+  background: var(--app-background);
 }
 
 mat-card {
-  margin-bottom: 20px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  border-radius: 4px;
+  border: 1px solid var(--mat-sys-outline-variant);
 }
 
-mat-card-header {
-  padding: 16px 16px 0;
+button[color='warn'], mat-icon[color='warn'] {
+  color: var(--mat-sys-error);
 }
 
-mat-card-title {
-  font-size: 20px;
-  font-weight: 500;
+button[mat-raised-button][color='warn']:enabled {
+  background: var(--mat-sys-error);
+  color: var(--mat-sys-on-error);
 }
 
-mat-card-content {
-  padding: 16px;
+.cdk-overlay-pane.app-dialog {
+  width: min(800px, 92vw);
+  max-height: 90dvh;
+  @include mat.dialog-overrides((container-max-width: 100vw, container-small-max-width: 100vw, container-min-width: 0));
 }
 
-mat-card-actions {
-  padding: 8px 16px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-mat-icon-button {
-  margin: 0 4px;
-}
-
-/* Mobile dialog styles */
-.mobile-dialog-container {
-  width: 100vw !important;
-  height: 100vh !important;
-  max-width: 100vw !important;
-  max-height: 100vh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-}
-
-.mobile-dialog-container .mat-mdc-dialog-container {
-  width: 100vw !important;
-  height: 100vh !important;
-  max-width: 100vw !important;
-  max-height: 100vh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  overflow: hidden !important;
-}
-
-.mobile-dialog-container .mat-mdc-dialog-surface {
-  width: 100vw !important;
-  height: 100vh !important;
-  max-width: 100vw !important;
-  max-height: 100vh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  overflow: hidden !important;
-}
-
-@media (max-width: 600px) {
-  .mobile-dialog-container {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    z-index: 1000 !important;
+@media (max-width: 768px) {
+  .cdk-overlay-pane.app-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    @include mat.dialog-overrides((container-shape: 0));
   }
-
-  .mobile-dialog-container .cdk-overlay-pane {
-    width: 100vw !important;
-    height: 100vh !important;
-    max-width: 100vw !important;
-    max-height: 100vh !important;
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
+  .mobile-list {
+    display: block;
+    border-radius: 16px;
+    overflow: hidden;
   }
-
-  .cdk-overlay-backdrop.mobile-dialog-container {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
+  .app-dialog button[mat-flat-button] {
+    min-height: 48px;
   }
-}
-
-.mobile-dialog-container .mat-mdc-dialog-container .mdc-dialog__surface {
-  border-radius: 0;
-  padding: 16px;
+  input, textarea {
+    font-size: 16px;
+  }
 }
 
 /* Snackbar styles */

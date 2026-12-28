@@ -19,7 +19,7 @@ import {GroupFormComponent} from '../group-form/group-form.component';
       </mat-dialog-content>
       <mat-dialog-actions>
         <button mat-button mat-dialog-close>Anuluj</button>
-        <button mat-raised-button color="primary" (click)="groupFormRef.onSubmit()">Utwórz</button>
+        <button mat-flat-button color="primary" (click)="groupFormRef.onSubmit()">Utwórz</button>
       </mat-dialog-actions>
     </div>
   `,
@@ -35,11 +35,12 @@ import {GroupFormComponent} from '../group-form/group-form.component';
       display: flex;
       flex-direction: column;
       height: 100%;
-      padding: 24px;
+      padding: 0;
       box-sizing: border-box;
     }
 
     mat-dialog-content {
+      max-height: none;
       flex: 1;
       overflow-y: auto;
     }
@@ -47,7 +48,7 @@ import {GroupFormComponent} from '../group-form/group-form.component';
     mat-dialog-actions {
       display: flex;
       justify-content: space-between;
-      padding: 16px 24px;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--mat-sys-outline-variant);
     }
 

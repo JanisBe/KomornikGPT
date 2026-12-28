@@ -35,13 +35,8 @@ import {finalize} from "rxjs";
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    .dialog-container {
-      padding: 24px;
-    }
-
     mat-dialog-content {
-      margin: 20px 0;
-      min-width: 300px;
+      overflow-wrap: anywhere;
     }
 
     .loading-spinner {
@@ -53,7 +48,7 @@ import {finalize} from "rxjs";
     }
 
     mat-dialog-actions {
-      padding: 16px 0 0 0;
+      padding: 16px;
       margin-bottom: 0;
     }
 

@@ -1,5 +1,9 @@
+import {EmptyStateComponent} from '../../shared/ui/empty-state.component';
+import {MemberAvatarComponent} from '../../shared/ui/member-avatar.component';
+import {responsiveDialog} from '../../shared/ui/responsive-dialog';
+import {BalanceSummaryComponent} from '../../shared/ui/balance-summary.component';
+import {ExpenseCardComponent} from '../../shared/ui/expense-card.component';
 import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
 import {ActivatedRoute, Router, RouterModule} from '@angular/router';
 import {GroupService} from '../../core/services/group.service';
 import {Group} from '../../core/models/group.model';
@@ -19,76 +23,71 @@ import {ExpenseService} from '../../core/services/expense.service';
 import {User} from '../../core/models/user.model';
 import {EditGroupDialogComponent} from './edit-group-dialog/edit-group-dialog.component';
 import {DeleteGroupDialogComponent} from './delete-group-dialog/delete-group-dialog.component';
-import {BreakpointObserver, Breakpoints} from '@angular/cdk/layout';
-import {map} from 'rxjs/operators';
 import {Expense, GroupedExpenses} from '../../core/models/expense.model';
 import {MatTabsModule} from '@angular/material/tabs';
 import {CommonModule} from '@angular/common';
 import {CopyUrlButtonComponent} from '../expenses/copy-url-button';
 import {ExcelExportService} from '../../core/services/excel-export.service';
 import {NotificationService} from '../../core/services/notification.service';
-import {Currency, CurrencyDetails} from '../../core/models/currency.model';
-
 
 @Component({
   selector: 'app-group-details',
   standalone: true,
-  imports: [RouterModule, MatCardModule, MatIconModule, MatButtonModule, MatListModule, MatProgressSpinner, MatTooltipModule, MatMenuModule, MatTabsModule, CommonModule, CopyUrlButtonComponent],
+  imports: [EmptyStateComponent, MemberAvatarComponent, BalanceSummaryComponent, ExpenseCardComponent, RouterModule, MatCardModule, MatIconModule, MatButtonModule, MatListModule, MatProgressSpinner, MatTooltipModule, MatMenuModule, MatTabsModule, CommonModule, CopyUrlButtonComponent],
   template: `
     @if (group; as g) {
       <div class="container">
         <!-- Header Card -->
         <mat-card class="header-card">
-          <mat-card-header>
-            <mat-card-title>
-              <div class="header-content">
-                <div class="title-section">
-                  <div class="title-with-copy">
-                    <h1>{{ g.name }}</h1>
-                    <copy-url-button [groupId]="g.id" [viewToken]="g.viewToken" [groupName]="g.name"></copy-url-button>
-                  </div>
-                  @if (g.description) {
-                    <p class="description">{{ g.description }}</p>
-                  }
-                </div>
-                <div class="action-section">
-                  <div class="action-buttons">
-                    <button mat-raised-button color="primary" (click)="addExpense(group)" matTooltip="Dodaj wydatek">
-                      <mat-icon>add</mat-icon>
-                      Dodaj wydatek
-                    </button>
-                    <button mat-raised-button color="accent" (click)="settleExpenses(group)"
-                            matTooltip="Rozlicz wydatki">
-                      <mat-icon>payments</mat-icon>
-                      Rozlicz
-                    </button>
-                    <button mat-raised-button (click)="exportToExcel()"
-                            [disabled]="expensesLoading() || expenses.length === 0"
-                            matTooltip="Eksportuj wydatki do Excel (.xlsx)"
-                            class="export-button">
-                      <mat-icon>table_chart</mat-icon>
-                      Excel
-                    </button>
-                  </div>
-                  <div class="menu-section">
-                    <button mat-icon-button [matMenuTriggerFor]="cardMenu" matTooltip="Więcej opcji">
-                      <mat-icon>more_vert</mat-icon>
-                    </button>
-                    <mat-menu #cardMenu="matMenu" xPosition="before">
-                      <button mat-menu-item (click)="editGroup(group)" [disabled]="!canEditGroup(group)">
-                        <mat-icon>edit</mat-icon>
-                        <span>Edytuj grupę</span>
-                      </button>
-                      <button mat-menu-item (click)="deleteGroup(group)" [disabled]="!canDeleteGroup(group)">
-                        <mat-icon>delete</mat-icon>
-                        <span>Usuń grupę</span>
-                      </button>
-                    </mat-menu>
-                  </div>
-                </div>
+          <div class="header-content">
+            <div class="title-section">
+              <div class="title-with-copy">
+                <h1>{{ g.name }}</h1>
+                <app-copy-url-button [groupId]="g.id" [viewToken]="g.viewToken"
+                                     [groupName]="g.name"></app-copy-url-button>
               </div>
-            </mat-card-title>
-          </mat-card-header>
+              @if (g.description) {
+                <p class="description">{{ g.description }}</p>
+              }
+            </div>
+            <div class="action-section">
+              <div class="action-buttons">
+                <button mat-flat-button color="primary" (click)="addExpense(group)" matTooltip="Dodaj wydatek">
+                  <mat-icon>add</mat-icon>
+                  Dodaj wydatek
+                </button>
+                <button mat-stroked-button (click)="settleExpenses(group)"
+                        matTooltip="Rozlicz wydatki">
+                  <mat-icon>payments</mat-icon>
+                  Rozlicz
+                </button>
+                <button mat-stroked-button (click)="exportToExcel()"
+                        [disabled]="expensesLoading() || expenses.length === 0"
+                        matTooltip="Eksportuj wydatki do Excel (.xlsx)">
+                  <mat-icon>table_chart</mat-icon>
+                  Excel
+                </button>
+              </div>
+              <div class="menu-section">
+                <button mat-icon-button [matMenuTriggerFor]="cardMenu" matTooltip="Więcej opcji">
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+                <mat-menu #cardMenu="matMenu" xPosition="before">
+                  <button mat-menu-item (click)="editGroup(group)" [disabled]="!canEditGroup(group)">
+                    <mat-icon>edit</mat-icon>
+                    <span>Edytuj grupę</span>
+                  </button>
+                  <button mat-menu-item (click)="deleteGroup(group)" [disabled]="!canDeleteGroup(group)">
+                    <mat-icon>delete</mat-icon>
+                    <span>Usuń grupę</span>
+                  </button>
+                </mat-menu>
+              </div>
+            </div>
+          </div>
+          @if (currentUser && isMember && !expensesLoading() && !expensesFailed()) {
+            <app-balance-summary [expenses]="expenses" [userId]="currentUser.id"/>
+          }
         </mat-card>
 
         <!-- Content Tabs -->
@@ -101,16 +100,15 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
                     <mat-spinner></mat-spinner>
                     <p>Ładowanie wydatków...</p>
                   </div>
-                } @else if (groupedExpenses.length === 0) {
+                } @else if (expensesFailed()) {
                   <div class="empty-state">
-                    <mat-icon>receipt_long</mat-icon>
-                    <h3>Brak wydatków</h3>
-                    <p>Dodaj pierwszy wydatek do tej grupy</p>
-                    <button mat-raised-button color="primary" (click)="addExpense(group)">
-                      <mat-icon>add</mat-icon>
-                      Dodaj wydatek
-                    </button>
+                    <p role="alert">Nie udało się pobrać wydatków.</p>
+                    <button mat-stroked-button (click)="loadExpenses()">Spróbuj ponownie</button>
                   </div>
+                } @else if (groupedExpenses.length === 0) {
+                  <app-empty-state icon="receipt_long" heading="Brak wydatków">
+                    <button mat-stroked-button (click)="addExpense(group)">Dodaj pierwszy wydatek</button>
+                  </app-empty-state>
                 } @else {
                   <div class="expenses-content">
                     @for (expenseGroup of groupedExpenses; track expenseGroup.date) {
@@ -120,49 +118,8 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
                         </div>
                         <div class="expenses-list">
                           @for (expense of expenseGroup.expenses; track expense.id) {
-                            <div class="expense-item"
-                                 (click)="currentUser ? editExpense(expense) : null"
-                                 (keyup.enter)="currentUser ? editExpense(expense) : null"
-                                 (keyup.space)="currentUser ? editExpense(expense) : null"
-                                 [attr.tabindex]="currentUser?.authenticated ? 0 : -1"
-                                 role="button"
-                                 [class.clickable]="currentUser?.authenticated">
-                              <div class="expense-main">
-                                <div class="expense-header">
-                                  <div class="expense-category">
-                                    <mat-icon
-                                      [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')">
-                                      {{ expense.category?.icon || 'category' }}
-                                    </mat-icon>
-                                    <span>{{ expense.category?.subCategory || 'Ogólne' }}</span>
-                                  </div>
-                                  <div class="expense-status">
-                                    @if (expense.isPaid) {
-                                      <mat-icon matTooltip="Uregulowane" class="status-icon paid">check_circle
-                                      </mat-icon>
-                                    } @else {
-                                      <mat-icon matTooltip="Nieuregulowane" class="status-icon unpaid">cancel</mat-icon>
-                                    }
-                                  </div>
-                                </div>
-                                <div class="expense-description">{{ expense.description }}</div>
-                                <div class="expense-details">
-                                  <div
-                                    class="expense-amount">{{ expense.amount | number:'1.2-2' }} {{ getCurrencySymbol(expense.currency) }}
-                                  </div>
-                                  <div class="expense-payer">Płacił: {{ expense.payer.name }}</div>
-                                </div>
-                              </div>
-                              <div class="expense-splits">
-                                @for (split of expense.splits; track split.id) {
-                                  <div class="split-item" [class.paid]="split.isPaid"
-                                       [class.owner]="split.user.id === expense.payer.id">
-                                    <span class="split-name">{{ split.user.name }}</span>
-                                    <span class="split-amount">{{ split.amountOwed | number:'1.2-2' }}</span>
-                                  </div>
-                                }
-                              </div>
-                            </div>
+                            <app-expense-card [expense]="expense" [editable]="!!currentUser?.authenticated"
+                                              (edit)="editExpense(expense)"/>
                           }
                         </div>
                       </div>
@@ -177,7 +134,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
                 <div class="members-grid">
                   @for (member of g.members; track member.id) {
                     <div class="member-card">
-                      <mat-icon class="member-icon">person</mat-icon>
+                      <app-member-avatar [name]="member.name"/>
                       <div class="member-info">
                         <div class="member-name">{{ member.name }}</div>
                         <div class="member-email">{{ member.email }}</div>
@@ -185,7 +142,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
                     </div>
                   }
                 </div>
-                @if (!g.isPublic && !isAuthenticated) {
+                @if (!g.isPublic && !currentUser) {
                   <div class="warning-message">
                     <mat-icon>warning</mat-icon>
                     <p>Ta grupa jest prywatna. Zaloguj się, aby do niej wejść</p>
@@ -217,51 +174,47 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     .container {
       max-width: 1200px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 0;
       display: flex;
       flex-direction: column;
       gap: 20px;
     }
 
-    .header-card {
-      background: linear-gradient(135deg, #4c5ab7 0%, #67408f 100%);
-      color: white;
-    }
-
-    .header-card mat-card-title {
-      color: white;
+    .header-card, .content-card {
+      margin: 0;
+      background: var(--mat-sys-surface);
+      color: var(--mat-sys-on-surface);
+      border-radius: var(--app-radius);
+      overflow: hidden;
     }
 
     .header-content {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      width: 100%;
-      gap: 20px;
+      flex-wrap: wrap;
+      padding: 20px 64px 20px 24px;
+      gap: 16px;
+    }
+
+    .title-section {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .title-with-copy {
+      justify-content: space-between;
       display: flex;
-      gap: 16px;
-      margin-bottom: 8px;
-      align-items: baseline;
+      align-items: center;
+      gap: 8px;
     }
 
-    /* Fix copy-url-button styling on colored background */
-    .title-with-copy copy-url-button button {
-      background-color: rgba(255, 255, 255, 0.1) !important;
-      color: white !important;
-    }
-
-    .title-with-copy copy-url-button button:hover {
-      background-color: rgba(255, 255, 255, 0.2) !important;
-    }
-
-    .title-with-copy copy-url-button button .mat-ripple-element {
-      background-color: rgba(255, 255, 255, 0.3) !important;
+    .title-with-copy app-copy-url-button {
+      flex-shrink: 0;
     }
 
     .title-section h1 {
+      line-height: 1.2;
       margin: 0;
       font-size: 28px;
       font-weight: 500;
@@ -269,47 +222,23 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
 
     .description {
       margin: 0;
-      opacity: 0.9;
+      color: var(--mat-sys-on-surface-variant);
       font-size: 16px;
-    }
-
-    .action-section {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-shrink: 0;
     }
 
     .action-buttons {
       display: flex;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
 
-    .action-buttons button {
-      min-width: 140px;
-    }
-
-    .export-button {
-      background-color: var(--app-success-container) !important;
-      color: var(--app-on-success-container) !important;
-    }
-
-    .export-button:disabled {
-      background-color: var(--mat-sys-surface-container-high) !important;
-      color: var(--mat-sys-on-surface-variant) !important;
-    }
-
-    .content-card {
-      flex: 1;
-    }
-
-    .group-tabs {
-      min-height: 500px;
+    .action-buttons button[mat-stroked-button]:enabled {
+      color: var(--mat-sys-on-surface);
+      border-color: var(--mat-sys-outline-variant);
     }
 
     .tab-content {
       padding: 24px;
-      min-height: 400px;
     }
 
     /* Members Tab Styles */
@@ -328,7 +257,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       border: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
       border-radius: 8px;
       background: var(--mat-sys-surface-container-low, #fafafa);
-      transition: all 0.2s ease;
+      transition: background-color 0.2s ease;
     }
 
     .member-card:hover {
@@ -337,9 +266,9 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     }
 
-    .member-icon {
-      color: var(--mat-sys-on-surface-variant, #666);
-      font-size: 24px;
+    .member-info {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .member-name {
@@ -364,8 +293,8 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     /* Expenses Tab Styles */
-    .expenses-tab {
-      padding: 0 !important;
+    .tab-content.expenses-tab {
+      padding: 0;
     }
 
     .loading-container, .empty-state, .error-container {
@@ -377,32 +306,17 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       text-align: center;
     }
 
-    .empty-state mat-icon {
-      font-size: 64px;
-      height: 64px;
-      width: 64px;
-      color: var(--mat-sys-on-surface-variant, #ccc);
-      margin-bottom: 16px;
-    }
-
-    .empty-state h3 {
-      margin: 0 0 8px 0;
-      color: var(--mat-sys-on-surface, #666);
-    }
-
-    .empty-state p {
-      margin: 0 0 24px 0;
-      color: var(--mat-sys-on-surface-variant, #999);
-    }
-
     .expenses-content {
       padding: 24px;
-      max-height: 600px;
-      overflow-y: auto;
     }
 
     .date-group {
-      margin-bottom: 32px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 9px;
+    }
+
+    .date-group + .date-group {
+      margin-top: 20px;
     }
 
     .menu-section {
@@ -413,12 +327,12 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     .date-header {
-      background: var(--mat-sys-surface-container-high, #f5f5f5);
+      background: var(--mat-sys-surface-container, #f5f5f5);
       padding: 12px 16px;
       font-size: 16px;
       font-weight: 500;
       border-radius: 8px 8px 0 0;
-      border-bottom: 2px solid var(--mat-sys-outline-variant, #e0e0e0);
+      border-bottom: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
       position: sticky;
       top: 0;
       z-index: 1;
@@ -430,224 +344,56 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       overflow: hidden;
     }
 
-    .expense-item {
-      padding: 16px;
-      border-bottom: 1px solid var(--mat-sys-outline-variant, #f0f0f0);
-      transition: all 0.2s ease;
-    }
-
-    .expense-item:last-child {
-      border-bottom: none;
-    }
-
-    .expense-item.clickable {
-      cursor: pointer;
-    }
-
-    .expense-item.clickable:hover {
-      background: var(--mat-sys-surface-container, #f8f9fa);
-      transform: translateX(4px);
-    }
-
-    .expense-main {
-      margin-bottom: 12px;
-    }
-
-    .expense-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-
-    .expense-category {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      color: var(--mat-sys-on-surface-variant, #666);
-    }
-
-    .expense-category mat-icon {
-      font-size: 18px;
-      height: 18px;
-      width: 18px;
-    }
-
-    .status-icon {
-      font-size: 20px;
-      height: 20px;
-      width: 20px;
-    }
-
-    .status-icon.paid {
-      color: var(--app-success);
-    }
-
-    .status-icon.unpaid {
-      color: var(--mat-sys-error);
-    }
-
-    .expense-description {
-      font-size: 18px;
-      font-weight: 500;
-      margin-bottom: 8px;
-      color: var(--mat-sys-on-surface, #333);
-    }
-
-    .expense-details {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 14px;
-      color: var(--mat-sys-on-surface-variant, #666);
-    }
-
-    .expense-amount {
-      font-weight: 600;
-      font-size: 16px;
-      color: var(--mat-sys-on-surface, #333);
-    }
-
-    .expense-splits {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 12px;
-      border-top: 1px solid var(--mat-sys-outline-variant, #f0f0f0);
-    }
-
-    .split-item {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 8px;
-      background: var(--mat-sys-surface-container-low, #f8f9fa);
-      border-radius: 12px;
-      font-size: 12px;
-      color: var(--mat-sys-on-surface-variant, #666);
-    }
-
-    .split-item.paid {
-      background: var(--app-success-container);
-      color: var(--app-on-success-container);
-    }
-
-    .split-item.owner {
-      background: var(--app-info-container);
-      color: var(--app-on-info-container);
-      font-weight: 500;
-    }
-
-    .split-name {
-      font-weight: 500;
-    }
-
-    .split-amount {
-      font-weight: 600;
-    }
-
     /* Mobile Responsive */
     @media (max-width: 768px) {
       .container {
-        padding: 12px;
+        padding: 0;
         gap: 12px;
       }
 
-      .header-card {
-        margin-bottom: 16px;
+      .header-content, .tab-content {
+        padding: 16px;
       }
 
-      .header-card mat-card-header {
-        padding-bottom: 24px;
-      }
-
-      .header-content {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 16px;
-      }
-
-      .action-section {
-        flex-direction: column;
-        gap: 12px;
-        padding-top: 16px;
-      }
-
-      .action-buttons {
-        justify-content: center;
-      }
-
-      .action-buttons button {
-        min-width: 120px;
-        font-size: 14px;
-      }
-
-      .action-buttons .export-button {
-        min-width: 100px;
+      .title-section {
+        width: 100%;
+        box-sizing: border-box;
+        padding-right: 32px;
       }
 
       .title-section h1 {
         font-size: 24px;
       }
 
-      .title-with-copy {
-        display: flex;
-        flex-direction: row;
-        gap: 12px;
-        align-items: baseline;
-      }
-
-      .title-with-copy copy-url-button {
-        flex-shrink: 0;
-      }
-
       .members-grid {
         grid-template-columns: 1fr;
       }
 
-      .expense-details {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
-      }
-
-      .expense-splits {
-        justify-content: flex-start;
-      }
-
       .expenses-content {
-        padding: 16px;
-        max-height: 500px;
+        padding: 8px;
       }
     }
 
     @media (max-width: 480px) {
+      .action-buttons button {
+        min-height: 44px;
+      }
       .container {
         padding: 0;
       }
 
-      .header-card {
-        margin-bottom: 12px;
-      }
-
-      .header-card mat-card-header {
-        padding-bottom: 20px;
-      }
-
       .action-section {
-        padding-top: 0;
+        width: 100%;
       }
 
       .action-buttons {
-        flex-direction: column;
-        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
         gap: 8px;
       }
 
-      .action-buttons button {
-        width: 100%;
-        min-width: unset;
+      .action-buttons button:first-child {
+        grid-column: 1 / -1;
       }
     }
   `]
@@ -656,10 +402,17 @@ export class GroupDetailsComponent implements OnInit {
   group: Group | null = null;
   loading = signal(true);
   error: string | null = null;
-  isAuthenticated = false;
-  currentUser: User | null = null;
+  readonly expensesFailed = signal(false);
+  private readonly viewer = signal<User | null>(null);
 
-  // New properties for expenses
+  get currentUser(): User | null {
+    return this.viewer();
+  }
+
+  get isMember(): boolean {
+    return !!this.group?.members.some(member => member.id === this.currentUser?.id);
+  }
+
   expenses: Expense[] = [];
   groupedExpenses: GroupedExpenses[] = [];
   expensesLoading = signal(false);
@@ -673,13 +426,7 @@ export class GroupDetailsComponent implements OnInit {
   private readonly expenseService = inject(ExpenseService);
   private readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
-  private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly excelExportService = inject(ExcelExportService);
-
-  readonly isMobile = toSignal(
-    this.breakpointObserver.observe(Breakpoints.Handset).pipe(map(result => result.matches)),
-    {initialValue: false}
-  );
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -693,8 +440,7 @@ export class GroupDetailsComponent implements OnInit {
 
     this.authService.getCurrentUserOrNull().subscribe(
       (user) => {
-        this.currentUser = user;
-        this.isAuthenticated = !!user;
+        this.viewer.set(user?.authenticated ? user : null);
       }
     );
 
@@ -716,6 +462,7 @@ export class GroupDetailsComponent implements OnInit {
     if (!this.group) return;
 
     this.expensesLoading.set(true);
+    this.expensesFailed.set(false);
     this.expenseService.getExpensesByGroup(this.group.id, this.viewToken).subscribe({
       next: (expenses) => {
         this.expenses = this.expenseService.normalizeExpenseCategories(expenses);
@@ -723,6 +470,7 @@ export class GroupDetailsComponent implements OnInit {
         this.expensesLoading.set(false);
       },
       error: (error) => {
+        this.expensesFailed.set(true);
         console.error(error);
         this.notificationService.showError('Błąd podczas ładowania wydatków');
         this.expensesLoading.set(false);
@@ -732,7 +480,6 @@ export class GroupDetailsComponent implements OnInit {
 
   editExpense(expense: Expense): void {
     if (!this.group || !this.currentUser) return;
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {
         group: this.group,
@@ -740,11 +487,7 @@ export class GroupDetailsComponent implements OnInit {
         isEdit: true,
         currentUser: this.currentUser
       },
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
@@ -774,7 +517,7 @@ export class GroupDetailsComponent implements OnInit {
   }
 
   canDeleteGroup(group: Group): boolean {
-    if (!this.currentUser || !group || !group.members) return false;
+    if (!this.currentUser || !group?.members) return false;
 
     const isGroupMember = group.members.some(member => member.id === this.currentUser?.id);
     if (!isGroupMember) return false;
@@ -796,14 +539,9 @@ export class GroupDetailsComponent implements OnInit {
   }
 
   addExpense(group: Group): void {
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {group, currentUser: this.currentUser},
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
@@ -830,14 +568,9 @@ export class GroupDetailsComponent implements OnInit {
       return;
     }
 
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {group, currentUser: this.currentUser},
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(EditGroupDialogComponent, dialogConfig);
@@ -873,7 +606,7 @@ export class GroupDetailsComponent implements OnInit {
       if (result) {
         this.groupService.deleteGroup(group.id).subscribe({
           next: () => {
-            this.router.navigate(['/groups']);
+            void this.router.navigate(['/groups']);
             this.notificationService.showSuccess('Grupa została usunięta');
           },
           error: (error: HttpErrorResponse) => {
@@ -890,11 +623,7 @@ export class GroupDetailsComponent implements OnInit {
       this.notificationService.showInfo('Brak wydatków do eksportu');
       return;
     }
-    this.excelExportService.exportExpensesToExcel(this.expenses, this.group.name);
+    void this.excelExportService.exportExpensesToExcel(this.expenses, this.group.name);
   }
 
-  getCurrencySymbol(code: Currency | undefined): string {
-    if (!code) return '';
-    return CurrencyDetails[code]?.symbol || code;
-  }
 }

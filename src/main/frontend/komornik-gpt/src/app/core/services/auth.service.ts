@@ -42,12 +42,12 @@ export class AuthService {
       .subscribe({
         next: () => {
           this.clearAuthState();
-          this.router.navigate(['/login']);
+          void this.router.navigate(['/login']);
         },
         error: () => {
           // Even if there's an error, clear the auth state and redirect
           this.clearAuthState();
-          this.router.navigate(['/login']);
+          void this.router.navigate(['/login']);
         }
       });
   }
@@ -156,7 +156,7 @@ export class AuthService {
           this.currentUserSubject.next(user);
           // Only navigate if we're on the login page
           if (this.router.url === '/login') {
-            this.router.navigate(['/groups']);
+            void this.router.navigate(['/groups']);
           }
         } else {
           this.currentUserSubject.next(null);

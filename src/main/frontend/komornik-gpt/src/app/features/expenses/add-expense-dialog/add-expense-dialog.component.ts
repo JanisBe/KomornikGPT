@@ -1,7 +1,11 @@
-import {ChangeDetectionStrategy, Component, ElementRef, inject, ViewChild} from '@angular/core';
+import {compactLayout} from '../../../shared/ui/compact-layout';
+import {ConfirmDeleteDialogComponent} from '../view-expenses-dialog/confirm-delete-dialog.component';
+import {MatBottomSheet} from '@angular/material/bottom-sheet';
+import {CategoryPickerComponent} from '../../../shared/ui/category-picker.component';
+import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
-import {MAT_DIALOG_DATA, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
+import {MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
@@ -15,17 +19,7 @@ import {Currency} from '../../../core/models/currency.model';
 import {Expense} from '../../../core/models/expense.model';
 import {DATE_PROVIDERS} from '../../../core/config/date.config';
 import {AuthService} from '../../../core/services/auth.service';
-import {
-  categoryToEnumValue,
-  DEFAULT_CATEGORY,
-  ENTERTAINMENT,
-  EXPENSE_CATEGORIES,
-  ExpenseCategory,
-  FOOD_DRINKS,
-  HOME,
-  LIFE,
-  NO_CATEGORY
-} from '../../../core/models/expense-category.model';
+import {categoryToEnumValue, DEFAULT_CATEGORY, ExpenseCategory} from '../../../core/models/expense-category.model';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {NotificationService} from '../../../core/services/notification.service';
 import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
@@ -55,11 +49,11 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
     <div class="dialog-container">
       <div class="dialog-header">
         @if (this.isEditMode) {
-          <h2 mat-dialog-title>Edytuj wydatek dla "{{ data.expense?.description }}"</h2>
+          <h2 mat-dialog-title>Edytuj wydatek</h2>
         } @else {
           <h2 mat-dialog-title>Dodaj wydatek</h2>
         }
-        <button mat-icon-button mat-dialog-close class="close-button">
+        <button mat-icon-button mat-dialog-close class="close-button" aria-label="Zamknij formularz">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -67,43 +61,11 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       <form [formGroup]="expenseForm" (ngSubmit)="onSubmit()">
         <mat-dialog-content>
           <div class="form-row category-name-row">
-            <div class="category-selector" #categorySelector>
-              <div class="category-icon-container" (mouseenter)="openMainMenu()">
-                <mat-icon class="category-main-icon">{{ selectedCategoryIcon }}</mat-icon>
-
-                @if (showMainCategories) {
-                  <div class="category-dropdown" (mouseleave)="closeMenus()">
-                    <div class="category-list">
-                      @for (mainCategory of getMainCategories(); track mainCategory) {
-                        <div class="category-item"
-                             (mouseenter)="showSubcategories(mainCategory)"
-                             [class.active]="selectedCategory.mainCategory === mainCategory">
-                          <mat-icon>{{ getMainCategoryIcon(mainCategory) }}</mat-icon>
-                          <span>{{ mainCategory }}</span>
-                        </div>
-                      }
-                    </div>
-                    <!-- Subcategories dropdown -->
-                    @if (activeMainCategory && showSubcategoriesMenu) {
-                      <div class="subcategory-dropdown">
-                        <div class="category-list">
-                          @for (subcategory of getSubcategoriesFor(
-                            activeMainCategory); track subcategory.subCategory) {
-                            <div class="category-item"
-                                 (click)="selectCategory(subcategory)"
-                                 [class.active]="isSelectedCategory(subcategory)">
-                              <mat-icon>{{ subcategory.icon }}</mat-icon>
-                              <span>{{ subcategory.subCategory }}</span>
-                            </div>
-                          }
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-              <div class="selected-category-name">{{ selectedCategoryName }}</div>
-            </div>
+            <button type="button" class="category-selector" (click)="pickCategory()" aria-haspopup="dialog">
+              <mat-icon>{{ selectedCategory().icon }}</mat-icon>
+              <span>Kategoria · {{ selectedCategory().subCategory }}</span>
+              <mat-icon>expand_more</mat-icon>
+            </button>
             <div class="form-field flex-1">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Nazwa wydatku</mat-label>
@@ -124,11 +86,16 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                   (input)="onAmountInput($event); splitEqually()"
                   matInput
                   type="text"
+                  #amountInput [attr.inputmode]="calculateMode() ? 'text' : 'decimal'"
                   formControlName="amount"
                   required
                   placeholder="100+10"
                 />
-                <mat-icon matSuffix>payments</mat-icon>
+                <button mat-icon-button matSuffix type="button" aria-label="Przełącz klawiaturę do działań"
+                        [attr.aria-pressed]="calculateMode()"
+                        (click)="calculateMode.set(!calculateMode()); amountInput.focus()">
+                  <mat-icon>{{ calculateMode() ? 'dialpad' : 'calculate' }}</mat-icon>
+                </button>
                 @if (expenseForm.get('amount')?.errors?.['required']) {
                   <mat-error>Kwota jest wymagana</mat-error>
                 }
@@ -157,10 +124,10 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
           <div class="form-row">
             <div class="form-field flex-1">
               <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Data DD/MM/YYYY</mat-label>
+                <mat-label>Data wydatku</mat-label>
                 <input matInput [matDatepicker]="picker" formControlName="date" required/>
                 <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
-                <mat-datepicker #picker></mat-datepicker>
+                <mat-datepicker #picker [touchUi]="compact()"></mat-datepicker>
                 @if (expenseForm.get('date')?.errors?.['required']) {
                   <mat-error>Data jest wymagana</mat-error>
                 }
@@ -169,7 +136,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
 
             <div class="form-field flex-1">
               <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Kto zapłaci</mat-label>
+                <mat-label>Kto zapłacił</mat-label>
                 <mat-select formControlName="payerId" required>
                   @for (member of data.group.members; track member.id) {
                     <mat-option [value]="member.id">{{ member.username }} ({{ member.name }})</mat-option>
@@ -201,9 +168,9 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             @if (totalSplitAmount > 0) {
               <div class="total-info">
                   <span [class.error]="!isSplitValid">
-                    W sumie: {{ totalSplitAmount | number: '1.2-2' }}
+                    W sumie: {{ totalSplitAmount | number: '1.2-2':'pl' }}
                     @if (totalAmountCents !== null) {
-                      z {{ totalAmountCents / 100 | number: '1.2-2' }}
+                      z {{ totalAmountCents / 100 | number: '1.2-2':'pl' }}
                       ({{ getSplitPercentage() | number: '1.0-0' }}%)
                     }
                   </span>
@@ -224,11 +191,12 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                     (focus)="onSplitFocus(member.id.toString())"
                     (blur)="onSplitBlur()"
                   />
-                  <mat-icon matSuffix
-                            class="person-icon-clickable"
+                  <button type="button" mat-icon-button matSuffix
+                          [attr.aria-label]="'Przypisz całą kwotę do ' + member.name"
                             (click)="assignFullAmountToMember(member.id)"
-                            matTooltip="Przypisz całą kwotę do {{ member.name }}">person_outline
-                  </mat-icon>
+                          matTooltip="Przypisz całą kwotę do {{ member.name }}">
+                    <mat-icon>person_outline</mat-icon>
+                  </button>
                   @if (getSplitControl(member.id.toString())?.errors?.['required']) {
                     <mat-error>Kwota wymagana</mat-error>
                   }
@@ -248,9 +216,9 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                 <button mat-raised-button
                         color="warn"
                         type="button"
-                        (click)="deleteExpense()">
+                        aria-label="Usuń wydatek" (click)="deleteExpense()">
                   <mat-icon>delete</mat-icon>
-                  Usuń wydatek
+                  <span class="delete-label">Usuń wydatek</span>
                 </button>
               }
             </div>
@@ -259,7 +227,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                 <mat-icon>close</mat-icon>
                 Anuluj
               </button>
-              <button mat-raised-button
+              <button mat-flat-button
                       color="primary"
                       type="submit"
                       [disabled]="!expenseForm.valid || !isSplitValid">
@@ -282,7 +250,9 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       display: flex;
       flex-direction: column;
       height: 100%;
-      /* Obsługa safe area dla urządzeń mobilnych */
+      max-height: 90dvh;
+      box-sizing: border-box;
+      min-height: 0;
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -290,6 +260,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       display: flex;
       flex-direction: column;
       height: 100%;
+      min-height: 0;
       padding: 24px;
       box-sizing: border-box;
     }
@@ -302,27 +273,27 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
     }
 
     .form-field {
-      margin-bottom: 16px;
+      margin-bottom: 4px;
     }
 
     .full-width {
       width: 100%;
     }
 
-    mat-dialog-content {
+    form mat-dialog-content {
       flex: 1;
       overflow-y: auto;
-      min-width: 400px;
-      padding: 0 8px;
+      min-width: 0;
+      max-height: none;
+      padding: 8px;
       margin: 0 -8px;
     }
 
-    mat-dialog-actions {
+    form mat-dialog-actions {
       margin: 0;
       min-height: 52px;
       border-top: 1px solid var(--mat-sys-outline-variant);
-      /* Dodaj padding na dole dla urządzeń mobilnych */
-      padding: 16px 0 env(safe-area-inset-bottom, 16px);
+      padding: 12px 0;
     }
 
     .dialog-actions-container {
@@ -353,106 +324,39 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       margin-left: auto;
     }
 
-    /* Category selector styles */
     .category-selector {
       display: flex;
-      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      width: 80px;
-      position: relative;
-    }
-
-    .category-icon-container {
-      position: relative;
-      cursor: pointer;
-    }
-
-    .category-main-icon {
-      font-size: 50px;
-      width: 50px;
-      height: 50px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--mat-sys-primary);
-    }
-
-    .selected-category-name {
-      font-size: 12px;
-      text-align: center;
-      margin-top: 4px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 80px;
-    }
-
-    .category-dropdown {
-      position: absolute;
-      top: 60px;
-      left: 0;
-      width: 250px;
-      background: white;
-      border-radius: 4px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-      z-index: 1000;
-      display: flex;
-      padding: 8px 0;
-    }
-
-    .subcategory-dropdown {
-      position: absolute;
-      top: 0;
-      left: 250px;
-      width: 250px;
-      background: white;
-      border-radius: 4px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-      z-index: 1001;
-    }
-
-    .category-list {
-      width: 100%;
-      max-height: 300px;
-      overflow-y: auto;
-    }
-
-    .category-item {
-      display: flex;
-      align-items: center;
+      gap: 10px;
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+      border: 0;
+      border-radius: 16px;
       padding: 12px 16px;
       cursor: pointer;
-      height: 50px;
-      box-sizing: border-box;
+      font: var(--mat-sys-label-large);
+      text-align: left;
+      min-height: 52px;
     }
 
-    .category-item:hover {
-      background-color: var(--mat-sys-surface-container);
-    }
-
-    .category-item.active {
-      background-color: var(--app-info-container);
-    }
-
-    .category-item mat-icon {
-      margin-right: 12px;
-      color: var(--mat-sys-primary);
-    }
-
-    .category-item span {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .category-selector mat-icon:last-child {
+      margin-left: auto;
     }
 
     .form-row {
       display: flex;
-      gap: 16px;
+      gap: 12px;
+      align-items: flex-start;
     }
 
-    ::ng-deep .mat-mdc-form-field-subscript-wrapper {
-      height: 0;
+    .form-field {
+      min-width: 0;
+    }
+
+    .category-name-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
     }
 
     .amount-field {
@@ -470,7 +374,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
     .splits-section {
       margin: 24px 0;
       background-color: var(--mat-sys-surface-container-low);
-      border-radius: 4px;
+      border-radius: 16px;
       padding: 24px;
     }
 
@@ -493,7 +397,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       margin: 16px 0;
       padding: 12px;
       background-color: var(--mat-sys-surface-container-high);
-      border-radius: 4px;
+      border-radius: 16px;
       font-size: 14px;
     }
 
@@ -516,117 +420,79 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       margin-bottom: 8px;
     }
 
-    .person-icon-clickable {
-      cursor: pointer;
-      transition: color 0.2s ease;
-    }
-
-    .person-icon-clickable:hover {
-      color: var(--mat-sys-primary);
-      transform: scale(1.1);
-    }
-
-    /* Custom scrollbar styles */
-    mat-dialog-content::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-
-    mat-dialog-content::-webkit-scrollbar-track {
-      background: var(--mat-sys-surface-container-high);
-      border-radius: 4px;
-    }
-
-    mat-dialog-content::-webkit-scrollbar-thumb {
-      background: var(--mat-sys-outline);
-      border-radius: 4px;
-    }
-
-    mat-dialog-content::-webkit-scrollbar-thumb:hover {
-      background: var(--mat-sys-on-surface-variant);
-    }
-
-    @media (max-width: 600px) {
+    @media (max-width: 768px) {
       :host {
-        max-height: calc(100vh - env(safe-area-inset-bottom, 0px) - 20px);
-        height: auto;
+        max-height: 100dvh;
       }
 
       .dialog-container {
-        padding: 16px;
-        max-height: calc(100vh - env(safe-area-inset-bottom, 0px) - 40px);
-        height: auto;
+        padding: 12px 16px 0;
       }
 
-      mat-dialog-content {
-        min-width: unset;
-        width: 100%;
+      .dialog-header {
+        padding-bottom: 4px;
       }
 
-      .form-row {
-        flex-direction: column;
-        gap: 0;
+      .dialog-header h2 {
+        padding: 0;
+        font: var(--mat-sys-title-large);
       }
 
-      .form-row .form-field {
-        width: 100%;
+      .form-row:not(.category-name-row) {
+        flex-wrap: wrap;
+        gap: 0 12px;
       }
 
-      .category-name-row {
-        flex-direction: row;
-        align-items: center;
-        gap: 16px;
+      .flex-1 {
+        flex-basis: 100%;
       }
 
-      .category-name-row .category-selector {
-        flex-shrink: 0;
+      .currency-field {
+        min-width: 112px;
       }
 
-      .category-name-row .form-field {
-        width: auto;
-        flex: 1;
-      }
-
-      .category-name-row ::ng-deep .mat-mdc-form-field-infix {
-        width: auto;
+      .currency-field mat-icon {
+        display: none;
       }
 
       .splits-section {
-        margin: 16px 0;
-        padding: 16px;
+        margin: 0;
+        padding: 12px;
       }
 
       .splits-container {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
       }
 
-      h2 {
-        margin: 0 0 16px 0;
+      .right-actions {
+        flex: 1;
+      }
+
+      .right-actions button[type=submit] {
+        width: 100%;
+        min-height: 48px;
+      }
+
+      .right-actions button[type=button] {
+        display: none;
       }
 
       .dialog-actions-container {
-        flex-direction: column;
-        gap: 12px;
-        align-items: stretch;
+        gap: 8px;
       }
 
-      .left-actions, .right-actions {
-        justify-content: center;
+      .left-actions button {
+        min-width: 48px;
+        padding: 0;
       }
 
-      /* Dodatkowy padding na dole dla urządzeń mobilnych */
-      mat-dialog-actions {
-        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
-        margin-bottom: 0;
+      .left-actions mat-icon {
+        margin: 0;
       }
 
-      /* Zapewnij, że przyciski są zawsze widoczne */
-      .dialog-actions-container {
-        position: relative;
-        z-index: 10;
-        background: white;
-        margin: 0 -16px;
-        padding: 12px 16px;
+      .delete-label {
+        display: none;
       }
     }
   `]
@@ -638,6 +504,7 @@ export class AddExpenseDialogComponent {
     isEdit?: boolean;
   };
   private readonly fb = inject(FormBuilder);
+  readonly compact = compactLayout();
   private readonly dialogRef = inject(MatDialogRef<AddExpenseDialogComponent>);
   private readonly dateAdapter = inject(DateAdapter<Date>);
   private readonly authService = inject(AuthService);
@@ -650,49 +517,19 @@ export class AddExpenseDialogComponent {
   isEditMode = false;
   group!: Group;
   expense?: Expense;
-  selectedCategory: ExpenseCategory = DEFAULT_CATEGORY;
-  showMainCategories = false;
-  showSubcategoriesMenu = false;
-  activeMainCategory: string | null = null;
+  readonly calculateMode = signal(false);
+  readonly selectedCategory = signal<ExpenseCategory>(DEFAULT_CATEGORY);
+  private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   lastEditedField: string | null = null;
-  @ViewChild('categorySelector') categorySelector!: ElementRef;
 
-  get selectedCategoryName(): string {
-    return `${this.selectedCategory.mainCategory} - ${this.selectedCategory.subCategory}`;
-  }
-
-  get selectedCategoryIcon(): string {
-    return this.selectedCategory.icon;
-  }
-
-  getMainCategories(): string[] {
-    return [HOME, ENTERTAINMENT, LIFE, FOOD_DRINKS, NO_CATEGORY];
-  }
-
-  getMainCategoryIcon(mainCategory: string): string {
-    const subcategories = this.getSubcategoriesFor(mainCategory);
-    return subcategories.length > 0 ? subcategories[0].icon : 'category';
-  }
-
-  getSubcategoriesFor(mainCategory: string): ExpenseCategory[] {
-    return EXPENSE_CATEGORIES.filter(cat => cat.mainCategory === mainCategory);
-  }
-
-  showSubcategories(mainCategory: string): void {
-    this.activeMainCategory = mainCategory;
-    this.showSubcategoriesMenu = true;
-  }
-
-  openMainMenu(): void {
-    this.showMainCategories = true;
-  }
-
-  closeMenus(): void {
-    setTimeout(() => {
-      this.showMainCategories = false;
-      this.showSubcategoriesMenu = false;
-      this.activeMainCategory = null;
-    }, 300);
+  pickCategory(): void {
+    this.bottomSheet.open<CategoryPickerComponent, ExpenseCategory, ExpenseCategory>(CategoryPickerComponent, {
+      data: this.selectedCategory(),
+      ariaLabel: 'Kategoria wydatku'
+    }).afterDismissed().subscribe(category => {
+      if (category) this.selectedCategory.set(category);
+    });
   }
 
   constructor() {
@@ -802,7 +639,7 @@ export class AddExpenseDialogComponent {
         amountOwed: splitAmountInCents(amountOwed)! / 100
       }));
 
-      const categoryEnumValue = categoryToEnumValue(this.selectedCategory);
+      const categoryEnumValue = categoryToEnumValue(this.selectedCategory());
 
       const expenseData = {
         description: formValue.description,
@@ -843,28 +680,15 @@ export class AddExpenseDialogComponent {
     this.updateTotalSplit();
   }
 
-  isSelectedCategory(category: ExpenseCategory): boolean {
-    return this.selectedCategory.mainCategory === category.mainCategory &&
-      this.selectedCategory.subCategory === category.subCategory;
-  }
-
-  selectCategory(category: ExpenseCategory): void {
-    this.selectedCategory = category;
-    this.closeMenus();
-  }
-
   deleteExpense(): void {
     if (!this.data.expense) return;
 
     const expense = this.data.expense;
-    const hasUnpaidSplits = expense.splits.some(split => !split.isPaid);
-
-    let confirmMessage = 'Czy na pewno chcesz usunąć ten wydatek?';
-    if (hasUnpaidSplits) {
-      confirmMessage = 'UWAGA: Ten wydatek ma nierozliczone części. Czy na pewno chcesz go usunąć?';
-    }
-
-    if (confirm(confirmMessage)) {
+    this.dialog.open(ConfirmDeleteDialogComponent, {
+      data: expense,
+      width: '400px'
+    }).afterClosed().subscribe(confirmed => {
+      if (confirmed !== true) return;
       this.expenseService.deleteExpense(expense.id).subscribe({
         next: () => {
           this.notificationService.showSuccess('Wydatek został usunięty');
@@ -875,7 +699,7 @@ export class AddExpenseDialogComponent {
           this.notificationService.showError('Błąd podczas usuwania wydatku');
         }
       });
-    }
+    });
   }
 
   private populateForm(expense: Expense, defaultCurrency: Currency | undefined) {
@@ -893,7 +717,7 @@ export class AddExpenseDialogComponent {
     });
 
     if (expense.category) {
-      this.selectedCategory = expense.category;
+      this.selectedCategory.set(expense.category);
     }
 
     this.updateTotalSplit();
@@ -901,7 +725,7 @@ export class AddExpenseDialogComponent {
 
   private initForm() {
     let currentUserId: number | null = null;
-    const currentUser = this.authService['currentUserSubject']?.value;
+    const currentUser = this.authService.getLoggedUser();
     if (currentUser && this.data.group.members.some(m => m.id === currentUser.id)) {
       currentUserId = currentUser.id;
     }

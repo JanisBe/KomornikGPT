@@ -1,5 +1,7 @@
+import {compactLayout} from '../../../shared/ui/compact-layout';
+import {responsiveDialog} from '../../../shared/ui/responsive-dialog';
+import {ExpenseCardComponent} from '../../../shared/ui/expense-card.component';
 import {Component, inject, OnInit} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
 import {CommonModule} from '@angular/common';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogModule} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
@@ -12,15 +14,13 @@ import {AddExpenseDialogComponent} from '../add-expense-dialog/add-expense-dialo
 import {ConfirmDeleteDialogComponent} from './confirm-delete-dialog.component';
 import {SettleExpensesDialogComponent} from '../settle-expenses-dialog';
 import {CopyUrlButtonComponent} from '../copy-url-button';
-import {BreakpointObserver, Breakpoints} from '@angular/cdk/layout';
-import {map} from 'rxjs/operators';
 import {NotificationService} from '../../../core/services/notification.service';
 
 
 @Component({
   selector: 'app-view-expenses-dialog',
   standalone: true,
-  imports: [
+  imports: [ExpenseCardComponent,
     CommonModule,
     MatDialogModule,
     MatButtonModule,
@@ -31,14 +31,12 @@ import {NotificationService} from '../../../core/services/notification.service';
   template: `
     <div class="dialog-container">
       <div class="dialog-header">
-        <copy-url-button [groupId]="data.group.id" [viewToken]="data.group.viewToken" [groupName]="data.group.name"></copy-url-button>
+        <app-copy-url-button [groupId]="data.group.id" [viewToken]="data.group.viewToken"
+                             [groupName]="data.group.name"></app-copy-url-button>
         <h2 mat-dialog-title>Wydatki dla {{ data.group.name }}</h2>
-        <div class="row" (click)="settleExpenses(data.group)"> Rozlicz wydatki
-          <button mat-icon-button color="primary"
-                matTooltip="Rozlicz wydatki">
+        <button mat-icon-button aria-label="Rozlicz wydatki" (click)="settleExpenses(data.group)">
           <mat-icon>payments</mat-icon>
         </button>
-        </div>
         <button mat-icon-button mat-dialog-close class="close-button">
           <mat-icon>close</mat-icon>
         </button>
@@ -50,69 +48,78 @@ import {NotificationService} from '../../../core/services/notification.service';
             <div class="date-header">
               {{ group.date | date:'shortDate':'':'pl' }}
             </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                <tr>
-                  <th>Opis</th>
-                  <th>Kategoria</th>
-                  <th>Kwota</th>
-                  <th>Płacił</th>
-                  <th>Kto</th>
-                  <th>Akcje</th>
-                </tr>
-                </thead>
-                <tbody>
-                  @for (expense of group.expenses; track expense.id) {
-                    <tr>
-                      <td>
-                        <span [matTooltip]="expense.date | date:'medium':'':'pl'" matTooltipPosition="above">
-                          {{ expense.description | slice:0:30 }}
-                        </span>
-                        @if (expense.isPaid) {
-                          <mat-icon matTooltip="Uregulowane" class="paid-icon green-icon">check_circle</mat-icon>
-                        } @else {
-                          <mat-icon matTooltip="Nieuregulowane" color="warn" class="paid-icon">cancel</mat-icon>
-                        }
-                      </td>
-                      <td>
-                        <div class="category-cell">
-                          <mat-icon
-                            [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')">
-                            {{ expense.category?.icon || 'category' }}
-                          </mat-icon>
-                          <span class="category-name">{{ expense.category?.subCategory || 'Ogólne' }}</span>
-                        </div>
-                      </td>
-                      <td>{{ expense.amount | number:'1.2-2' }} {{ expense.currency }}</td>
-                      <td><span matTooltip="{{expense.payer.email}}">{{ expense.payer.name }}</span></td>
-                      <td>
-                        <div class="splits-container">
-                          @for (split of expense.splits; track split.id) {
-                            <div class="split-item" [class.paid]="split.isPaid">
-                              <span
-                                matTooltip="{{split.user.email}}">{{ split.user.name }}</span>: {{ split.amountOwed | number:'1.2-2' }}
-                            </div>
+            @if (compact()) {
+              <div class="mobile-list">
+                @for (expense of group.expenses; track expense.id) {
+                  <app-expense-card [expense]="expense" [editable]="true" [deletable]="true"
+                                    (edit)="editExpense(expense)" (remove)="deleteExpense(expense)"/>
+                }
+              </div>
+            } @else {
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                  <tr>
+                    <th>Opis</th>
+                    <th>Kategoria</th>
+                    <th>Kwota</th>
+                    <th>Płacił</th>
+                    <th>Kto</th>
+                    <th>Akcje</th>
+                  </tr>
+                  </thead>
+                  <tbody>
+                    @for (expense of group.expenses; track expense.id) {
+                      <tr>
+                        <td>
+                          <span [matTooltip]="expense.date | date:'medium':'':'pl'" matTooltipPosition="above">
+                            {{ expense.description | slice:0:30 }}
+                          </span>
+                          @if (expense.isPaid) {
+                            <mat-icon matTooltip="Uregulowane" class="paid-icon green-icon">check_circle</mat-icon>
+                          } @else {
+                            <mat-icon matTooltip="Nieuregulowane" color="warn" class="paid-icon">cancel</mat-icon>
                           }
-                        </div>
-                      </td>
-                      <td class="actions">
-                        <button mat-icon-button color="primary"
-                                (click)="editExpense(expense)"
-                                matTooltip="Edytuj wydatek">
-                          <mat-icon>edit</mat-icon>
-                        </button>
-                        <button mat-icon-button color="warn"
-                                (click)="deleteExpense(expense)"
-                                matTooltip="Skasuj wydatek">
-                          <mat-icon>delete</mat-icon>
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+                        </td>
+                        <td>
+                          <div class="category-cell">
+                            <mat-icon
+                              [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')">
+                              {{ expense.category?.icon || 'category' }}
+                            </mat-icon>
+                            <span class="category-name">{{ expense.category?.subCategory || 'Ogólne' }}</span>
+                          </div>
+                        </td>
+                        <td>{{ expense.amount | number:'1.2-2' }} {{ expense.currency }}</td>
+                        <td><span matTooltip="{{expense.payer.email}}">{{ expense.payer.name }}</span></td>
+                        <td>
+                          <div class="splits-container">
+                            @for (split of expense.splits; track split.id) {
+                              <div class="split-item" [class.paid]="split.isPaid">
+                                <span
+                                  matTooltip="{{split.user.email}}">{{ split.user.name }}</span>: {{ split.amountOwed | number:'1.2-2' }}
+                              </div>
+                            }
+                          </div>
+                        </td>
+                        <td class="actions">
+                          <button mat-icon-button color="primary"
+                                  (click)="editExpense(expense)"
+                                  matTooltip="Edytuj wydatek">
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                          <button mat-icon-button color="warn"
+                                  (click)="deleteExpense(expense)"
+                                  matTooltip="Skasuj wydatek">
+                            <mat-icon>delete</mat-icon>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
           </div>
         }
       </mat-dialog-content>
@@ -124,7 +131,9 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     .dialog-container {
-      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      max-height: 90dvh;
       box-sizing: border-box;
     }
 
@@ -139,7 +148,7 @@ import {NotificationService} from '../../../core/services/notification.service';
       justify-content: space-between;
       align-items: baseline;
       margin-bottom: 24px;
-      background: white;
+      background: var(--mat-sys-surface);
       position: sticky;
       top: 0;
       z-index: 3;
@@ -152,10 +161,30 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     mat-dialog-content {
-      max-height: calc(80vh - 120px) !important;
+      max-height: none;
       overflow: auto;
     }
 
+    @media (max-width: 768px) {
+      .dialog-container {
+        max-height: 100dvh;
+      }
+
+      .dialog-header {
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      .dialog-header h2 {
+        order: 1;
+        width: 100%;
+        overflow-wrap: anywhere;
+      }
+
+      mat-dialog-content {
+        padding: 0 8px;
+      }
+    }
     .table-wrapper {
       position: relative;
       margin: 0;
@@ -175,7 +204,7 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     th {
-      background: white;
+      background: var(--mat-sys-surface);
       padding: 12px;
       text-align: left;
       font-weight: 500;
@@ -230,7 +259,7 @@ import {NotificationService} from '../../../core/services/notification.service';
     }
 
     .green-icon {
-      color: green;
+      color: var(--app-success);
     }
 
     .category-cell {
@@ -258,6 +287,7 @@ import {NotificationService} from '../../../core/services/notification.service';
   `]
 })
 export class ViewExpensesDialogComponent implements OnInit {
+  readonly compact = compactLayout();
   expenses: Expense[] = [];
   groupedExpenses: GroupedExpenses[] = [];
 
@@ -265,12 +295,7 @@ export class ViewExpensesDialogComponent implements OnInit {
   private readonly expenseService = inject(ExpenseService);
   private readonly notificationService = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
-  private readonly breakpointObserver = inject(BreakpointObserver);
 
-  readonly isMobile = toSignal(
-    this.breakpointObserver.observe(Breakpoints.Handset).pipe(map(result => result.matches)),
-    {initialValue: false}
-  );
 
   ngOnInit() {
     this.loadExpenses();
@@ -291,6 +316,7 @@ export class ViewExpensesDialogComponent implements OnInit {
 
   deleteExpense(expense: Expense) {
     const dialogRef = this.dialog.open(ConfirmDeleteDialogComponent, {
+      data: expense,
       width: '400px'
     });
 
@@ -300,11 +326,11 @@ export class ViewExpensesDialogComponent implements OnInit {
           next: () => {
             this.expenses = this.expenses.filter(e => e.id !== expense.id);
             this.groupedExpenses = this.expenseService.groupExpensesByDay(this.expenses);
-            this.notificationService.showSuccess('Expense deleted successfully');
+            this.notificationService.showSuccess('Usunięto wydatek');
           },
           error: (error) => {
             console.error(error);
-            this.notificationService.showError('Error deleting expense');
+            this.notificationService.showError('Nie udało się usunąć wydatku');
           }
         });
       }
@@ -312,32 +338,29 @@ export class ViewExpensesDialogComponent implements OnInit {
   }
 
   editExpense(expense: Expense) {
-    const isMobile = this.isMobile();
     const dialogConfig = {
       data: {
         group: this.data.group,
         expense,
         isEdit: true
       },
-      width: isMobile ? '100vw' : '800px',
-      maxWidth: isMobile ? '100vw' : '90vw',
-      height: isMobile ? '100vh' : undefined,
-      maxHeight: isMobile ? '100vh' : '90vh',
-      panelClass: isMobile ? 'mobile-dialog-container' : undefined
+      ...responsiveDialog
     };
 
     const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
+      if (result?.deleted) {
+        this.loadExpenses();
+      } else if (result) {
         this.expenseService.updateExpense(expense.id, result).subscribe({
           next: () => {
-            this.notificationService.showSuccess('Expense updated successfully');
+            this.notificationService.showSuccess('Zaktualizowano wydatek');
             this.loadExpenses();
           },
           error: (error) => {
             console.error(error);
-            this.notificationService.showError('Error updating expense');
+            this.notificationService.showError('Nie udało się zaktualizować wydatku');
           }
         });
       }

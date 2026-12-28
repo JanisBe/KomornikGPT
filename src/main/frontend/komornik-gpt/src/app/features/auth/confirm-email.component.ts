@@ -23,7 +23,8 @@ import {finalize} from "rxjs";
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      height: 100vh;
+      min-height: calc(100dvh - 116px);
+      box-sizing: border-box;
       font-size: 24px;
       gap: 20px;
     }
@@ -46,7 +47,7 @@ export class ConfirmEmailComponent implements OnInit {
           next: () => {
             this.message.set('Adres e-mail został pomyślnie zweryfikowany. Zostaniesz przekierowany na stronę główną.');
             setTimeout(() => {
-              this.router.navigate(['/groups']);
+              void this.router.navigate(['/groups']);
             }, 3000);
           },
           error: (error) => {

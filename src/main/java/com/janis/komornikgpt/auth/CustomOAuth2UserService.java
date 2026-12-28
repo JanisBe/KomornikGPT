@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 
+import static com.janis.komornikgpt.config.SlowOperationTimingFilter.measure;
+
 @Service
 @Slf4j
 public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequest, OAuth2User> {
@@ -37,12 +39,11 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
     @Override
     public OAuth2User loadUser(OAuth2UserRequest userRequest) throws OAuth2AuthenticationException {
         String registrationId = userRequest.getClientRegistration().getRegistrationId();
-        log.info("Loading OAuth2 user for provider: {}", registrationId);
-        OAuth2User oauth2User = delegate.loadUser(userRequest);
+        OAuth2User oauth2User = measure("provider_profile", () -> delegate.loadUser(userRequest));
 
-        String primaryEmailAddress = extractPrimaryEmailAddress(
+        String primaryEmailAddress = measure("provider_email_resolution", () -> extractPrimaryEmailAddress(
                 oauth2User,
-                userRequest.getAccessToken().getTokenValue());
+                userRequest.getAccessToken().getTokenValue()));
 
         if (primaryEmailAddress == null) {
             log.error("Email not found from OAuth2 provider");
@@ -51,7 +52,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         String firstName;
         String lastName;
         Map<String, Object> attributes = new HashMap<>(oauth2User.getAttributes());
-        switch (userRequest.getClientRegistration().getRegistrationId().toLowerCase()) {
+        switch (registrationId.toLowerCase(Locale.ROOT)) {
             case "google" -> {
                 firstName = (String) attributes.get("given_name");
                 lastName = (String) attributes.get("family_name");
@@ -90,7 +91,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
                 oauth2User.getAuthorities(),
                 attributes,
                 NAME_ATTRIBUTE);
-        findOrCreateUser(primaryEmailAddress, firstName, lastName);
+        measure("local_account", () -> findOrCreateUser(primaryEmailAddress, firstName, lastName));
         return oAuth2User;
     }
 
@@ -109,10 +110,8 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
     User findOrCreateUser(String email, String firstName, String lastName) {
         Optional<User> userOptional = userRepository.findByEmail(email);
         if (userOptional.isPresent()) {
-            log.info("OAuth2 user with email [{}] already exists in the database. Logging in.", email);
             return userOptional.get();
         }
-        log.info("OAuth2 user with email [{}] not found. Creating a new local user account.", email);
         User user = new User();
         user.setName(firstName);
         user.setSurname(lastName);

@@ -6,7 +6,7 @@ import {CreateExpenseDto, Expense, GroupedExpenses, SettlementDto} from '../mode
 import {tap} from 'rxjs/operators';
 import {NotificationService} from './notification.service';
 import {GroupExpenses} from '../models/group.model';
-import {DEFAULT_CATEGORY, enumValueToCategory} from '../models/expense-category.model';
+import {DEFAULT_CATEGORY, enumValueToCategory, type ExpenseCategory} from '../models/expense-category.model';
 
 @Injectable({
   providedIn: 'root'
@@ -55,8 +55,8 @@ export class ExpenseService {
     )
   }
 
-  settleExpense(groupId: number): Observable<any> {
-    return this.http.post(`${environment.apiUrl}/expenses/groups/${groupId}/settle`, {})
+  settleExpense(groupId: number): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/groups/${groupId}/settle`, {});
   }
 
   updateExpense(id: number, expense: CreateExpenseDto): Observable<Expense> {
@@ -92,18 +92,20 @@ export class ExpenseService {
       groups.get(dateKey)?.push(expense);
     });
 
-    return Array.from(groups.entries())
-      .map(([dateKey, expenses]) => ({
-        date: new Date(dateKey),
-        expenses: expenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      }))
-      .sort((a, b) => b.date.getTime() - a.date.getTime());
+    const days = Array.from(groups, ([dateKey, dailyExpenses]) => {
+      dailyExpenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      return {date: new Date(dateKey), expenses: dailyExpenses};
+    });
+    days.sort((a, b) => b.date.getTime() - a.date.getTime());
+    return days;
   }
 
-  normalizeExpenseCategories(expenses: any[]): any[] {
+  normalizeExpenseCategories(expenses: (Omit<Expense, 'category'> & {
+    category?: ExpenseCategory | string
+  })[]): Expense[] {
     return expenses.map(expense => {
       const category = typeof expense.category === 'string'
-        ? enumValueToCategory(expense.category as string)
+        ? enumValueToCategory(expense.category)
         : expense.category || DEFAULT_CATEGORY;
 
       return {

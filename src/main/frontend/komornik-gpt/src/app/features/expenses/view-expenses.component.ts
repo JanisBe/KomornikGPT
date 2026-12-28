@@ -1,3 +1,7 @@
+import {ConfirmDeleteDialogComponent} from './view-expenses-dialog/confirm-delete-dialog.component';
+import {compactLayout} from '../../shared/ui/compact-layout';
+import {responsiveDialog} from '../../shared/ui/responsive-dialog';
+import {ExpenseCardComponent} from '../../shared/ui/expense-card.component';
 import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {MatButtonModule} from '@angular/material/button';
@@ -22,7 +26,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
 @Component({
   selector: 'app-view-expenses',
   standalone: true,
-  imports: [
+  imports: [ExpenseCardComponent,
     CommonModule,
     MatButtonModule,
     MatIconModule,
@@ -35,11 +39,11 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     <div class="container">
       @if (group) {
         <div class="header">
-          <copy-url-button [groupId]="group.id" [viewToken]="group.viewToken"
-                           [groupName]="group.name"></copy-url-button>
+          <app-copy-url-button [groupId]="group.id" [viewToken]="group.viewToken"
+                               [groupName]="group.name"></app-copy-url-button>
           <h2>Wydatki dla {{ group.name }}</h2>
           <div class="export-buttons">
-            <button mat-raised-button color="accent" (click)="exportToExcel()"
+            <button mat-stroked-button (click)="exportToExcel()"
                     [disabled]="loading() || expenses.length === 0"
                     matTooltip="Eksportuj do Excel (.xlsx)">
               <mat-icon>table_view</mat-icon>
@@ -54,85 +58,101 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
             <mat-spinner></mat-spinner>
           </div>
         } @else {
-          <div class="table-wrapper">
-            <table class="expenses-table">
-              <thead>
-              <tr>
-                <th>Opis</th>
-                <th>Kategoria</th>
-                <th>Kwota</th>
-                <th>Płacił</th>
-                <th>Kto</th>
-                @if (currentUser?.authenticated) {
-                  <th>Akcje</th>
-                }
-              </tr>
-              </thead>
-              <tbody>
+          @if (compact()) {
+            <div class="mobile-list">
               @for (group of groupedExpenses; track group.date) {
-                <tr class="date-header-row">
-                  <td [attr.colspan]="currentUser?.authenticated ? 6 : 5">
-                    {{ group.date | date:'shortDate':'':'pl' }}
-                  </td>
-                </tr>
+                <h3>{{ group.date | date:'shortDate':'':'pl' }}</h3>
                 @for (expense of group.expenses; track expense.id) {
-                  <tr class="expense-row">
-                    <td data-label="Opis">
-                    <span [class.expense-description]="currentUser"
-                          [class.expense-description-readonly]="!currentUser"
-                          (click)="currentUser?.authenticated ? editExpense(expense) : null"
-                          [matTooltip]="expense.date | date:'medium':'':'pl'"
-                          matTooltipPosition="above">
-                      {{ expense.description | slice:0:30 }}
-                    </span>
-                      @if (expense.isPaid) {
-                        <mat-icon matTooltip="Uregulowane" class="paid-icon green-icon">check_circle</mat-icon>
-                      } @else {
-                        <mat-icon matTooltip="Nieuregulowane" color="warn" class="paid-icon">cancel</mat-icon>
-                      }
-                    </td>
-                    <td data-label="Kategoria">
-                      <div class="category-cell">
-                        <mat-icon
-                          [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')">
-                          {{ expense.category?.icon || 'category' }}
-                        </mat-icon>
-                        <span class="category-name">{{ expense.category?.subCategory || 'Ogólne' }}</span>
-                      </div>
-                    </td>
-                    <td data-label="Kwota">{{ expense.amount | number:'1.2-2' }} {{ getCurrencySymbol(expense.currency) }}</td>
-                    <td data-label="Płacił"><span
-                      matTooltip="{{expense.payer.email}}">{{ expense.payer.name }}</span>
-                    </td>
-                    <td data-label="Kto">
-                      <div class="splits-container">
-                        @for (split of expense.splits; track split.id) {
-                          <div class="split-item" [class.paid]="split.isPaid"
-                               [class.owner]="split.user.id === expense.payer.id">
-                          <span
-                            matTooltip="{{split.user.email}}">{{ split.user.name }}</span>:
-                            <span>{{ split.amountOwed | number:'1.2-2' }}</span>
-                          </div>
-                        }
-                      </div>
-                    </td>
-                    @if (currentUser?.authenticated) {
-                      <td data-label="Akcje" class="actions-cell">
-                        <button mat-icon-button
-                                class="delete-button"
-                                (click)="deleteExpense(expense)"
-                                matTooltip="Usuń wydatek"
-                                color="warn">
-                          <mat-icon>delete</mat-icon>
-                        </button>
-                      </td>
-                    }
-                  </tr>
+                  <app-expense-card [expense]="expense" [editable]="!!currentUser?.authenticated"
+                                    [deletable]="!!currentUser?.authenticated"
+                                    (edit)="editExpense(expense)" (remove)="deleteExpense(expense)"/>
                 }
               }
-              </tbody>
-            </table>
-          </div>
+            </div>
+          } @else {
+            <div class="table-wrapper">
+              <table class="expenses-table">
+                <thead>
+                <tr>
+                  <th>Opis</th>
+                  <th>Kategoria</th>
+                  <th>Kwota</th>
+                  <th>Płacił</th>
+                  <th>Kto</th>
+                  @if (currentUser?.authenticated) {
+                    <th>Akcje</th>
+                  }
+                </tr>
+                </thead>
+                <tbody>
+                  @for (group of groupedExpenses; track group.date) {
+                    <tr class="date-header-row">
+                      <td [attr.colspan]="currentUser?.authenticated ? 6 : 5">
+                        {{ group.date | date:'shortDate':'':'pl' }}
+                      </td>
+                    </tr>
+                    @for (expense of group.expenses; track expense.id) {
+                      <tr class="expense-row">
+                        <td data-label="Opis">
+                          <button type="button" class="edit-description" [disabled]="!currentUser?.authenticated"
+                                  [class.expense-description]="currentUser"
+                                  [class.expense-description-readonly]="!currentUser"
+                                  (click)="currentUser?.authenticated ? editExpense(expense) : null"
+                                  [matTooltip]="expense.date | date:'medium':'':'pl'"
+                                  matTooltipPosition="above">
+                            {{ expense.description | slice:0:30 }}
+                          </button>
+                          @if (expense.isPaid) {
+                            <mat-icon matTooltip="Uregulowane" class="paid-icon green-icon">check_circle</mat-icon>
+                          } @else {
+                            <mat-icon matTooltip="Nieuregulowane" color="warn" class="paid-icon">cancel</mat-icon>
+                          }
+                        </td>
+                        <td data-label="Kategoria">
+                          <div class="category-cell">
+                            <mat-icon
+                              [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')">
+                              {{ expense.category?.icon || 'category' }}
+                            </mat-icon>
+                            <span class="category-name">{{ expense.category?.subCategory || 'Ogólne' }}</span>
+                          </div>
+                        </td>
+                        <td
+                          data-label="Kwota">{{ expense.amount | number:'1.2-2' }} {{ getCurrencySymbol(expense.currency) }}
+                        </td>
+                        <td data-label="Płacił"><span
+                          matTooltip="{{expense.payer.email}}">{{ expense.payer.name }}</span>
+                        </td>
+                        <td data-label="Kto">
+                          <div class="splits-container">
+                            @for (split of expense.splits; track split.id) {
+                              <div class="split-item" [class.paid]="split.isPaid"
+                                   [class.owner]="split.user.id === expense.payer.id">
+                            <span
+                              matTooltip="{{split.user.email}}">{{ split.user.name }}</span>:
+                                <span>{{ split.amountOwed | number:'1.2-2' }}</span>
+                              </div>
+                            }
+                          </div>
+                        </td>
+                        @if (currentUser?.authenticated) {
+                          <td data-label="Akcje" class="actions-cell">
+                            <button mat-icon-button
+                                    class="delete-button"
+                                    (click)="deleteExpense(expense)"
+                                    matTooltip="Usuń wydatek"
+                                    color="warn">
+                              <mat-icon>delete</mat-icon>
+                            </button>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         }
       </div>
     </div>
@@ -145,7 +165,8 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
 
     .container {
       padding: 24px;
-      height: 85vh;
+      max-width: 1200px;
+      margin: auto;
       box-sizing: border-box;
       display: flex;
       flex-direction: column;
@@ -153,7 +174,10 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
 
     .header {
       display: flex;
-      align-items: baseline;
+      align-items: center;
+      padding: 16px;
+      border-radius: var(--app-radius);
+      overflow-wrap: anywhere;
       justify-content: space-between;
       margin-bottom: 24px;
       background: var(--mat-sys-surface);
@@ -174,8 +198,13 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       gap: 4px;
     }
 
+    .edit-description {
+      border: none;
+      background: transparent;
+      padding: 0;
+      font: inherit;
+    }
     .expenses-content {
-      overflow-y: auto;
       flex-grow: 1;
     }
 
@@ -284,7 +313,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
     }
 
     .green-icon {
-      color: green;
+      color: var(--app-success);
     }
 
     .category-cell {
@@ -350,6 +379,7 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
       .header {
         flex-direction: column;
         align-items: flex-start;
+        margin-bottom: 0;
         gap: 12px;
         padding: 16px;
       }
@@ -359,99 +389,20 @@ import {Currency, CurrencyDetails} from '../../core/models/currency.model';
         justify-content: center;
       }
 
-      .expenses-table, .expenses-table thead, .expenses-table tbody, .expenses-table th, .expenses-table td, .expenses-table tr {
-        display: block;
-      }
-
-      .expenses-table thead {
-        display: none;
-      }
-
-      .expenses-table tr {
-        margin-bottom: 16px;
-        border: 1px solid var(--mat-sys-outline-variant);
-        border-radius: 8px;
-        background: var(--mat-sys-surface-container-lowest);
-      }
-
-      .expenses-table td {
-        border: none;
-        border-bottom: 1px solid var(--mat-sys-outline-variant);
-        position: relative;
-        padding-left: 120px;
-        text-align: right;
-        color: var(--mat-sys-on-surface);
-      }
-
-      .expenses-table td:last-child {
-        border-bottom: 0;
-      }
-
-      .expenses-table td:before {
-        position: absolute;
-        left: 12px;
-        width: 100px;
-        content: attr(data-label);
-        font-weight: 500;
-        text-align: left;
-        color: var(--mat-sys-on-surface-variant);
-      }
-
-      .category-cell {
-        justify-content: flex-end;
-      }
-
-      .category-cell mat-icon {
-        margin-right: 8px;
-      }
-
-      .splits-container {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 8px;
-        overflow-x: auto;
-        white-space: nowrap;
-        width: 100%;
-        padding-top: 5px;
-      }
-
-      .split-item {
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-
-      td[data-label="Kto"] {
-        text-align: left;
-        padding-left: 8px !important;
-      }
-
-      td[data-label="Akcje"] {
-        text-align: right;
-        padding-left: 8px !important;
-        padding-right: 16px !important;
-        display: flex;
-        justify-content: flex-end;
-        align-items: center;
-      }
-
-      td[data-label="Akcje"]:before {
-        display: none; /* Hide the "Akcje" label on mobile */
-      }
-
-      .delete-button {
-        opacity: 1 !important; /* Always visible on mobile */
-        margin-left: auto;
-      }
     }
   `]
 })
 export class ViewExpensesComponent implements OnInit {
+  readonly compact = compactLayout();
   expenses: Expense[] = [];
   groupedExpenses: GroupedExpenses[] = [];
   group: Group | null = null;
   loading = signal(true);
-  currentUser: User | null = null;
+  private readonly viewer = signal<User | null>(null);
+
+  get currentUser() {
+    return this.viewer();
+  }
   viewToken: string | null = null;
 
   private readonly expenseService = inject(ExpenseService);
@@ -467,11 +418,11 @@ export class ViewExpensesComponent implements OnInit {
     const id = this.route.snapshot.paramMap.get('id');
     this.viewToken = this.route.snapshot.queryParamMap.get('token');
     if (!id) {
-      this.router.navigate(['/groups']);
+      void this.router.navigate(['/groups']);
       return;
     }
     this.authService.getCurrentUserOrNull().subscribe(user => {
-      this.currentUser = user;
+      this.viewer.set(user);
     });
 
     this.groupService.getGroup(+id, this.viewToken).subscribe({
@@ -481,14 +432,15 @@ export class ViewExpensesComponent implements OnInit {
         },
         error: (error) => {
           console.error(error);
-          this.notificationService.showError('Error loading group');
-          this.router.navigate(['/groups']);
+          this.notificationService.showError('Nie udało się pobrać grupy');
+          void this.router.navigate(['/groups']);
         }
       }
     )
   }
 
   loadExpenses() {
+    this.loading.set(true);
     if (!this.group) {
       this.loading.set(false);
       return;
@@ -501,7 +453,7 @@ export class ViewExpensesComponent implements OnInit {
       },
       error: (error) => {
         console.error(error);
-        this.notificationService.showError('Error loading expenses');
+        this.notificationService.showError('Nie udało się pobrać wydatków');
         this.loading.set(false);
       }
     });
@@ -511,9 +463,7 @@ export class ViewExpensesComponent implements OnInit {
     if (!this.group) return;
 
     const dialogRef = this.dialog.open(AddExpenseDialogComponent, {
-      width: '800px',
-      maxWidth: '90vw',
-      maxHeight: '90vh',
+      ...responsiveDialog,
       data: {
         group: this.group,
         expense: expense,
@@ -545,9 +495,11 @@ export class ViewExpensesComponent implements OnInit {
   }
 
   deleteExpense(expense: Expense): void {
-    const confirmed = confirm(`Czy na pewno chcesz usunąć wydatek "${expense.description}"?`);
-
-    if (confirmed) {
+    this.dialog.open(ConfirmDeleteDialogComponent, {
+      data: expense,
+      width: '400px'
+    }).afterClosed().subscribe(confirmed => {
+      if (confirmed !== true) return;
       this.expenseService.deleteExpense(expense.id).subscribe({
         next: () => {
           this.notificationService.showSuccess('Wydatek został usunięty');
@@ -558,12 +510,12 @@ export class ViewExpensesComponent implements OnInit {
           this.notificationService.showError('Błąd podczas usuwania wydatku');
         }
       });
-    }
+    });
   }
 
   exportToExcel(): void {
     if (!this.group) return;
-    this.excelExportService.exportExpensesToExcel(this.expenses, this.group.name);
+    void this.excelExportService.exportExpensesToExcel(this.expenses, this.group.name);
   }
 
   getCurrencySymbol(code: Currency | undefined): string {

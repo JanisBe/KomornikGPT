@@ -205,7 +205,7 @@ jobs:
 
       - name: Generate Docker metadata
         id: metadata
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
             ${{ secrets.DOCKERHUB_USERNAME }}/komornik-gpt
@@ -217,7 +217,7 @@ jobs:
             type=raw,value=${{ steps.vars.outputs.BUILD_DATE }}-${{ steps.vars.outputs.SHORT_SHA }}
             type=ref,event=tag
 
-      - name: Build and push Docker image
+      - name: Train and verify Java AOT cache, build and push image
         id: docker-build
         uses: docker/build-push-action@v7
         with:
@@ -282,6 +282,7 @@ jobs:
             compose pull app
             
             echo "Starting new container..."
+            START_TIME=$(date +%s)
             
             if compose up -d \
               --no-deps \
@@ -291,6 +292,8 @@ jobs:
               app; then
             
               echo "Deployment successful"
+              echo "Compose startup including health checks (seconds) $(( $(date +%s) - START_TIME ))"
+              compose logs --no-color app 2>&1 | grep -E 'Using AOT-linked classes|\[warning\]\[aot\]|Started KomornikApp in' || echo "Startup metrics unavailable"
             
               printf 'APP_IMAGE=%s\n' "$NEW_IMAGE" \
                 > .deploy.env.tmp

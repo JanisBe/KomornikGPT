@@ -339,6 +339,10 @@ docker compose -f docker-compose-local.yml up
 
 ## 8. CI/CD
 
+- The production Dockerfile trains Java 25 AOT Cache offline on the extracted JAR. Only training disables
+  Flyway and JDBC metadata access. The final image checks cache loading with a small heap before publication.
+  Deployment logs show JVM AOT status, Spring startup time and elapsed Compose health check time.
+
 - Slow OAuth callbacks and expense creation emit stage timings with a server-generated request ID. Hibernate JDBC
   acquisition and statement timings are nested measurements. Logs contain durations and stage names without SQL or user data.
 

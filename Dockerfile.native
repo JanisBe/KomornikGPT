@@ -15,6 +15,15 @@ RUN mkdir -p BOOT-INF/classes/META-INF/native-image/com.janis/proxies \
         sub(/^BOOT-INF\/classes\//, ""); sub(/\.class$/, ""); gsub(/\//, "."); \
         printf "%s{\"type\":\"%s\",\"fields\":[{\"name\":\"CGLIB$FACTORY_DATA\"},{\"name\":\"CGLIB$CALLBACK_FILTER\"}]}", sep, $0; sep="," \
       } END { print "]}" }' > BOOT-INF/classes/META-INF/native-image/com.janis/proxies/reachability-metadata.json
+# WebAuthn uses its own Jackson converters outside the MVC controller graph.
+RUN mkdir -p BOOT-INF/classes/META-INF/native-image/com.janis/webauthn \
+    && for lib in BOOT-INF/lib/spring-security-webauthn-*.jar BOOT-INF/lib/webauthn4j-core-*.jar; do jar tf "$lib"; done \
+    | awk '\
+      BEGIN { printf "{\"reflection\":[" } \
+      /^(org\/springframework\/security\/web\/webauthn\/(api|jackson|registration|authentication|management)|com\/webauthn4j\/(data|converter))\/.*\.class$/ { \
+        sub(/\.class$/, ""); gsub(/\//, "."); \
+        printf "%s{\"type\":\"%s\",\"allDeclaredConstructors\":true,\"allDeclaredFields\":true,\"allDeclaredMethods\":true}", sep, $0; sep="," \
+      } END { print "]}"; if (!sep) exit 1 }' > BOOT-INF/classes/META-INF/native-image/com.janis/webauthn/reachability-metadata.json
 RUN native-image --no-fallback -march=compatibility -Ob -J-Xmx12g --parallelism=6 \
     --enable-url-protocols=http,https \
     -cp 'BOOT-INF/classes:BOOT-INF/lib/*' -o komornik com.janis.komornikgpt.KomornikApp

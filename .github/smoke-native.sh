@@ -39,6 +39,26 @@ docker run --rm --network none --entrypoint sh eclipse-temurin:25-jre -ec '
   tar -C /tmp -cf - test.p12
 ' | docker cp - "$app:/app"
 docker start "$app"
+check_passkey_options() {
+  local operation=$1 token
+  token=$(docker exec "$app" awk '$6=="XSRF-TOKEN" {print $7}' /tmp/cookies)
+  test -n "$token"
+  docker exec "$app" curl -kfsS -b /tmp/cookies -c /tmp/cookies -H "X-XSRF-TOKEN: $token" \
+    --json '{}' "https://localhost/webauthn/$operation/options" | python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)
+def encoded(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]+", value)
+if not encoded(data.get("challenge")):
+    sys.exit("Missing WebAuthn challenge for " + sys.argv[1])
+if sys.argv[1] == "register":
+    if not (encoded(data["user"]["id"]) and data["rp"]["id"] and data["pubKeyCredParams"]):
+        sys.exit("Incomplete WebAuthn registration options")
+elif not data.get("rpId"):
+    sys.exit("Missing WebAuthn rpId")
+print("WebAuthn options OK:", sys.argv[1])
+' "$operation"
+}
 for _ in {1..90}; do
   if ! docker exec "$app" true; then exit 1; fi
   if docker exec "$app" curl -kfs --max-time 3 https://localhost/actuator/health/readiness >/dev/null; then
@@ -56,9 +76,11 @@ VALUES ('smoke','smoke@example.invalid',crypt('test-only',gen_salt('bf')),'Smoke
 SQL
     token=$(docker exec "$app" awk '$6=="XSRF-TOKEN" {print $7}' /tmp/cookies)
     test -n "$token"
+    check_passkey_options authenticate
     docker exec "$app" curl -kfsS -b /tmp/cookies -c /tmp/cookies -H "X-XSRF-TOKEN: $token" \
       --json '{"email":"smoke@example.invalid","password":"test-only"}' https://localhost/api/auth/login >/dev/null
-    docker exec "$app" curl -kfsS -b /tmp/cookies https://localhost/api/v1/dashboard | grep '"totals"' >/dev/null
+    docker exec "$app" curl -kfsS -b /tmp/cookies -c /tmp/cookies https://localhost/api/v1/dashboard | grep '"totals"' >/dev/null
+    check_passkey_options register
     docker logs "$app" 2>&1 | grep 'Started KomornikApp in'
     docker exec "$app" grep -E 'VmRSS|VmHWM|VmSwap' /proc/1/status
     exit 0

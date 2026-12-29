@@ -30,6 +30,6 @@ FROM base
 COPY --from=training /app/lib/*.jar lib/
 COPY --from=training /app/app.jar /app/app.aot ./
 # Verify the final classpath with a small heap before publishing.
-RUN java -Xmx238m -XX:+UseSerialGC -XX:AOTMode=on -XX:AOTCache=app.aot --dry-run -jar app.jar
+RUN java -Xmx238m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:AOTMode=on -XX:AOTCache=app.aot --dry-run -jar app.jar
 EXPOSE 80 443
-ENTRYPOINT ["java", "-Xlog:aot=info", "-XX:AOTCache=app.aot", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:TieredStopAtLevel=1", "-Xlog:aot=info", "-XX:AOTCache=app.aot", "-jar", "app.jar"]

@@ -34,7 +34,8 @@ KomornikGPT/
 │   │   └── resources/                    ← application*.properties
 │   └── test/
 ├── pom.xml                               ← Maven root (manages both)
-├── Dockerfile                            ← Production image
+├── Dockerfile.native                     ← Production GraalVM executable
+├── Dockerfile                            ← JVM alternative (Spring AOT, Leyden and C1)
 ├── docker-compose.yml                    ← Local PostgreSQL and MailDev
 ├── docker-compose-prod.yml               ← Production app on mojaVM
 ├── .github/deploy.sh                     ← Remote deployment and rollback
@@ -292,7 +293,13 @@ pnpm start           # → ng serve (uses environment.ts & proxy.conf.json)
 ### Docker
 
 ```bash
-# Production image (requires the production Spring AOT initializer)
+# Native production image and isolated integration test
+./mvnw clean package -Pdocker-build,native
+cp target/Komornik-*.jar target/app.jar
+docker build -f Dockerfile.native -t komornik-native:test .
+bash .github/smoke-native.sh
+
+# JVM alternative
 ./mvnw clean package -Pdocker-build
 cp target/Komornik-*.jar target/app.jar
 docker build -t komornikgpt .
@@ -303,11 +310,12 @@ docker compose up -d
 
 ### Maven Profiles
 
-| Profile        | Frontend build script | Use case                |
-|----------------|-----------------------|-------------------------|
-| *(none)*       | `pnpm run build`      | Default build (prod)    |
-| `docker-build` | `pnpm run buildProd`  | Production Docker image |
-| `docker-local` | `pnpm run buildDev`   | Local Docker image      |
+| Profile               | Frontend build script | Use case                                   |
+|-----------------------|-----------------------|--------------------------------------------|
+| *(none)*              | `pnpm run build`      | Default build (prod)                       |
+| `docker-build`        | `pnpm run buildProd`  | Production Spring AOT initializer          |
+| `docker-build,native` | `pnpm run buildProd`  | Also package GraalVM reachability metadata |
+| `docker-local`        | `pnpm run buildDev`   | Local Docker image                         |
 
 ---
 
@@ -322,7 +330,7 @@ docker compose up -d
 | `src/main/resources/application-prod.properties`   | Prod profile overrides (HTTPS, secure cookies, SMTP, metrics)       |
 | `src/main/frontend/komornik-gpt/src/environments/` | Angular environment files (`environment.ts`, `environment.prod.ts`) |
 | `docker-compose.yml`                               | Local PostgreSQL 15 (5432) and MailDev (SMTP 1025, UI 1080)         |
-| `docker-compose-prod.yml`                          | Production app, TLS, JVM limits, health check and log rotation      |
+| `docker-compose-prod.yml`                          | Production app, TLS, health check and log rotation                  |
 | `prometheus.yml`                                   | Prometheus scrape config                                            |
 
 ---
@@ -342,10 +350,14 @@ docker compose up -d
 
 ## 8. CI/CD
 
-- Maven's docker-build profile runs Spring Boot process-aot with the prod profile. Keep production bean
-  conditions consistent at build and runtime. Docker trains Java 25 AOT Cache with Spring AOT and Flyway
-  against a temporary PostgreSQL on tmpfs without external networking. Only training skips Hibernate schema
-  validation. The final image uses Spring AOT, Leyden and C1 and checks cache loading with a small heap.
+- Maven's docker-build profile runs Spring Boot process-aot with prod. Keep bean conditions consistent at
+  build and runtime. Deployments default to native. Select jvm in Run workflow to rebuild the JVM variant.
+  Both images run as UID 10001 with a 384 MiB heap limit. Only the JVM image trains Leyden and uses C1.
+- Dockerfile.native compiles the unpacked Spring Boot JAR on the CI runner for compatible Linux AMD64 CPUs.
+  Custom resource, reflection and serialization metadata lives under src/main/resources/META-INF/native-image.
+  The native smoke test uses isolated PostgreSQL, MailDev and a disposable TLS certificate to check startup,
+  Flyway, the Angular shell, login and dashboard access before publication. Deployment logs include PID 1
+  memory at health check time. Compare memory again at similar uptime and traffic.
 
 - Slow OAuth callbacks and expense creation emit stage timings with a server-generated request ID. Hibernate JDBC
   acquisition and statement timings are nested measurements. Logs contain durations and stage names without SQL or user data.

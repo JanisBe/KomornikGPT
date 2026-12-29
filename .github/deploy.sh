@@ -52,7 +52,8 @@ mv "$work/compose" docker-compose.yml
 start_time=$(date +%s)
 if start_app && mv "$work/image" .deploy.env; then
   echo "Compose startup including health checks (seconds) $(( $(date +%s) - start_time ))"
-  compose logs --no-color app 2>&1 | grep -E 'Using AOT-linked classes|\[warning\]\[aot\]|Starting AOT-processed|Started KomornikApp in' || echo "Startup metrics unavailable"
+  compose logs --no-color app 2>&1 | grep -E 'Using AOT-linked classes|\[warning\]\[aot\]|Starting (native|AOT-processed)|Started KomornikApp in' || echo "Startup metrics unavailable"
+  compose exec -T app grep -E '^(Name|VmRSS|VmHWM|VmSwap):' /proc/1/status || echo "Memory metrics unavailable"
 else
   echo "Deployment failed"
   if [ -f "$work/previous" ]; then

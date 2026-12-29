@@ -17,7 +17,7 @@ public class KomornikApp {
 
     private final EmailService emailService;
 
-    static void main(String[] args) {
+    public static void main(String[] args) {
         SpringApplication.run(KomornikApp.class, args);
     }
 

@@ -1,3 +1,4 @@
 /mvnw text eol=lf
 /.github/deploy.sh text eol=lf
+/.github/smoke-native.sh text eol=lf
 *.cmd text eol=crlf

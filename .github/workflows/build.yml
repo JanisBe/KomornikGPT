@@ -8,12 +8,19 @@ on:
   pull_request:
     branches: [ master, main ]
   workflow_dispatch:
+    inputs:
+      runtime:
+        description: Production runtime
+        type: choice
+        default: native
+        options: [ native, jvm ]
 
 permissions:
   contents: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  RUNTIME: ${{ inputs.runtime || 'native' }}
 
 jobs:
   build-and-test:
@@ -30,13 +37,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # ==============================
-      # Frontend
-      # ==============================
-
       - name: Validate production deployment files
         run: |
           sh -n .github/deploy.sh
+          bash -n .github/smoke-native.sh
           docker compose -f docker-compose-prod.yml config --no-interpolate --quiet
 
       - name: Install pnpm
@@ -87,7 +91,12 @@ jobs:
           echo "Project version: $VERSION"
 
       - name: Test backend and generate Spring AOT for production
-        run: mvn -B verify -DskipFrontend=true -Pdocker-build
+        run: |
+          profiles=docker-build
+          if [[ "$RUNTIME" == native ]]; then
+            profiles+=,native
+          fi
+          mvn -B verify -DskipFrontend=true -P"$profiles"
 
       - name: Verify and prepare JAR
         shell: bash
@@ -147,7 +156,7 @@ jobs:
     name: Build Docker image and deploy
     needs: build-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     environment: production
 
@@ -228,17 +237,44 @@ jobs:
             type=raw,value=${{ steps.vars.outputs.BUILD_DATE }}-${{ steps.vars.outputs.SHORT_SHA }}
             type=ref,event=tag
 
-      - name: Train and verify Java AOT cache, build and push image
+      - name: Provide compiler memory on smaller hosted runners
+        if: env.RUNTIME == 'native'
+        run: |
+          available=$(awk '/^(MemTotal|SwapTotal):/ { total += $2 } END { print int(total/1024) }' /proc/meminfo)
+          if (( available < 16384 )); then
+            swap="$RUNNER_TEMP/native.swap"
+            sudo install -m 600 /dev/null "$swap"
+            sudo fallocate -l "$((16384 - available))M" "$swap"
+            sudo mkswap "$swap"
+            sudo swapon "$swap"
+          fi
+
+      - name: Compile GraalVM Native Image for Linux AMD64
+        if: env.RUNTIME == 'native'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.native
+          load: true
+          tags: komornik-native:test
+          labels: ${{ steps.metadata.outputs.labels }}
+          cache-from: type=gha,scope=native
+
+      - name: Verify native startup with PostgreSQL and HTTPS
+        if: env.RUNTIME == 'native'
+        run: bash .github/smoke-native.sh
+
+      - name: Publish production image
         id: docker-build
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: Dockerfile
+          file: ${{ env.RUNTIME == 'native' && 'Dockerfile.native' || 'Dockerfile' }}
           push: true
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ env.RUNTIME }}
+          cache-to: type=gha,scope=${{ env.RUNTIME }},mode=max
 
       # ==============================
       # Production deployment
@@ -279,4 +315,5 @@ jobs:
             echo "| Build date | ${{ steps.vars.outputs.BUILD_DATE }} |"
             echo "| Image digest | ${{ steps.docker-build.outputs.digest }} |"
             echo "| Environment | Production |"
+            echo "| Runtime | $RUNTIME |"
           } >> "$GITHUB_STEP_SUMMARY"

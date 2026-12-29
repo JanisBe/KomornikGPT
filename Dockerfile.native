@@ -1,0 +1,33 @@
+FROM ghcr.io/graalvm/native-image-community:25 AS compiler
+WORKDIR /build
+COPY target/app.jar .
+# Boot repackages AOT metadata at the archive root, outside BOOT-INF/classes.
+RUN jar xf app.jar BOOT-INF/classes BOOT-INF/lib META-INF/native-image META-INF/spring META-INF/spring.factories \
+    && test -s META-INF/native-image/com.janis/Komornik/reachability-metadata.json \
+    && cp -r META-INF BOOT-INF/classes/ \
+    && test -f BOOT-INF/classes/com/janis/komornikgpt/KomornikApp__ApplicationContextInitializer.class
+# Spring registers proxy constructors, but CGLIB also accesses two static
+# fields by reflection. Derive the proxy names from this build.
+RUN mkdir -p BOOT-INF/classes/META-INF/native-image/com.janis/proxies \
+    && jar tf app.jar | awk '\
+      BEGIN { printf "{\"reflection\":[" } \
+      /^BOOT-INF\/classes\/.*\$\$SpringCGLIB\$\$[0-9]+\.class$/ { \
+        sub(/^BOOT-INF\/classes\//, ""); sub(/\.class$/, ""); gsub(/\//, "."); \
+        printf "%s{\"type\":\"%s\",\"fields\":[{\"name\":\"CGLIB$FACTORY_DATA\"},{\"name\":\"CGLIB$CALLBACK_FILTER\"}]}", sep, $0; sep="," \
+      } END { print "]}" }' > BOOT-INF/classes/META-INF/native-image/com.janis/proxies/reachability-metadata.json
+RUN native-image --no-fallback -march=compatibility -Ob -J-Xmx12g --parallelism=6 \
+    --enable-url-protocols=http,https \
+    -cp 'BOOT-INF/classes:BOOT-INF/lib/*' -o komornik com.janis.komornikgpt.KomornikApp
+
+FROM ubuntu:24.04
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl zlib1g \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 spring \
+    && useradd --system --uid 10001 --gid spring spring \
+    && install -d -o spring -g spring /app
+WORKDIR /app
+COPY --from=compiler /build/komornik ./
+USER spring:spring
+EXPOSE 80 443
+ENTRYPOINT ["/app/komornik", "-Xmx384m"]

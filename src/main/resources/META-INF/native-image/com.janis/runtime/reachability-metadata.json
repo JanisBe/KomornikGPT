@@ -1,0 +1,72 @@
+{
+  "resources": [
+    {
+      "glob": "static/**"
+    },
+    {
+      "glob": "templates/**"
+    },
+    {
+      "glob": "db/migration/**"
+    },
+    {
+      "glob": "banner.txt"
+    }
+  ],
+  "reflection": [
+    {
+      "type": "com.janis.komornikgpt.config.JdbcTimingListener",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "com.janis.komornikgpt.expense.ExchangeRateResponse",
+      "allPublicConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "com.janis.komornikgpt.expense.Rate",
+      "allPublicConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
+      "serializable": true
+    },
+    {
+      "type": "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationResponseType",
+      "serializable": true
+    },
+    {
+      "type": "org.springframework.security.oauth2.core.AuthorizationGrantType",
+      "serializable": true
+    },
+    {
+      "type": "java.util.Collections$UnmodifiableMap",
+      "serializable": true
+    },
+    {
+      "type": "java.util.Collections$UnmodifiableSet",
+      "serializable": true
+    },
+    {
+      "type": "java.util.Collections$UnmodifiableCollection",
+      "serializable": true
+    },
+    {
+      "type": "java.util.LinkedHashMap",
+      "serializable": true
+    },
+    {
+      "type": "java.util.HashMap",
+      "serializable": true
+    },
+    {
+      "type": "java.util.LinkedHashSet",
+      "serializable": true
+    },
+    {
+      "type": "java.util.HashSet",
+      "serializable": true
+    }
+  ]
+}

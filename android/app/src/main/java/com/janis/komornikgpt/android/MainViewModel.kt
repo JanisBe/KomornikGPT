@@ -1,5 +1,7 @@
 package com.janis.komornikgpt.android
 
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.app.Application
 import android.net.Uri
 import android.content.Context
@@ -34,11 +36,13 @@ private data class BrowserRequest(val state: String, val verifier: String, val e
 
 internal data class ScreenState(
     val signedIn: Boolean = false,
+    val styles: Map<Long, org.json.JSONObject> = emptyMap(),
     val userId: Long? = null,
     val busy: Boolean = false,
     val groups: List<Group>? = null,
     val selectedGroup: Group? = null,
     val expenses: List<Expense>? = null,
+    val quickEntry: String = "",
     val expenseFormOpen: Boolean = false,
     val editedExpense: Expense? = null,
     val settlementOpen: Boolean = false,
@@ -59,20 +63,25 @@ internal data class ScreenState(
 private const val HTTPS_ = "https://"
 
 internal class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val preferences = application.getSharedPreferences("komornik_preferences", Context.MODE_PRIVATE)
+    val preferences = application.getSharedPreferences("komornik_preferences", Context.MODE_PRIVATE)
     private val currentTheme = MutableStateFlow(
         ThemeMode.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeMode.SYSTEM,
     )
     val theme = currentTheme.asStateFlow()
-    private val api = KomornikApi(
+    val api = KomornikApi(
         BuildConfig.BACKEND_URL,
         if (BuildConfig.BACKEND_URL.startsWith(HTTPS_)) SessionStorage(
             application,
             BuildConfig.BACKEND_URL
         ) else null,
     )
-    private val mutableState = MutableStateFlow(ScreenState())
+    val workspace = WorkspaceRepository(api, preferences) { mutableState.value.userId }
+    val mutableState = MutableStateFlow(ScreenState())
     val state = mutableState.asStateFlow()
+    val account = AccountActions(this)
+    val group = GroupActions(this)
+    val expense = ExpenseActions(this)
+    val settlement = SettlementActions(this)
     private var emailToken: String? = null
     private var pendingLink: AppLink? = null
     private var groupAfterSignIn: Long? = null
@@ -96,6 +105,10 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
             val token = selectCredential(challenge) ?: return@runRequest
             signedIn(api.googleSignIn(token, verifier))
         }
+
+    fun showGoogleAccountMissing() {
+        showError(null, "Brak dostępnego konta Google. Dodaj konto w ustawieniach telefonu lub zaloguj się e-mailem.")
+    }
 
     fun showGoogleSignInError() {
         showError(
@@ -169,7 +182,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         val verifier = randomSignInValue()
         val state = randomSignInValue()
         browserRequest = BrowserRequest(state, verifier, SystemClock.elapsedRealtime() + 300_000, mode == "enroll")
-        val url = Uri.parse(BuildConfig.BACKEND_URL).buildUpon()
+        val url = BuildConfig.BACKEND_URL.toUri().buildUpon()
             .appendPath("mobile-auth").appendQueryParameter("mode", mode)
             .appendQueryParameter("state", state).appendQueryParameter("challenge", signInChallenge(verifier))
             .appendQueryParameter("package", BuildConfig.APPLICATION_ID)
@@ -194,7 +207,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
             return
         }
         if (pending.enrollment) {
-            reloadAccountPage()
+            account.reloadAccountPage()
         } else if (link.code != null) {
             runRequest(login = true) { signedIn(api.exchangeMobileCode(link.code, pending.verifier)) }
         }
@@ -246,250 +259,15 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
 
     fun reload() = runRequest { loadGroups() }
 
-    fun openAccountPage(page: AccountPage) {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(accountPage = page, notice = null)
-        reloadAccountPage()
-    }
-
     fun setTheme(theme: ThemeMode) {
         currentTheme.value = theme
-        preferences.edit().putString("theme", theme.name).apply()
+        preferences.edit { putString("theme", theme.name) }
     }
 
     fun openGroupFromExpenses(group: Group) {
         if (mutableState.value.busy) return
-        closeAccountPage()
-        openGroup(group)
-    }
-
-    fun closeAccountPage() {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(accountPage = null, error = null, notice = null)
-    }
-
-    fun reloadAccountPage() = runRequest {
-        val current = mutableState.value
-        when (current.accountPage) {
-            AccountPage.EXPENSES -> current.userId?.let {
-                mutableState.value = mutableState.value.copy(myExpenses = api.myExpenses(it))
-            }
-
-            AccountPage.PROFILE -> {
-                mutableState.value = mutableState.value.copy(profile = api.profile())
-                mutableState.value = mutableState.value.copy(passkeys = api.passkeys())
-            }
-
-            null -> Unit
-        }
-    }
-
-    fun saveProfile(profile: Profile, currentPassword: String, newPassword: String) = runRequest {
-        val saved = api.updateProfile(profile, currentPassword, newPassword)
-        mutableState.value = mutableState.value.copy(profile = saved, notice = "Profil został zapisany.")
-    }
-
-    fun setInitialPassword(password: String) = runRequest {
-        api.setInitialPassword(password)
-        val current = mutableState.value
-        mutableState.value = current.copy(
-            profile = current.profile?.copy(requiresPasswordSetup = false),
-            notice = "Hasło zostało ustawione."
-        )
-    }
-
-    fun deletePasskey(id: Long) = runRequest {
-        api.deletePasskey(id)
-        val current = mutableState.value
-        mutableState.value = current.copy(passkeys = current.passkeys?.filterNot { it.id == id })
-    }
-
-    fun openGroup(group: Group) {
-        if (mutableState.value.busy) return
-        mutableState.value = mutableState.value.copy(selectedGroup = group, expenses = null)
-        reloadGroup()
-    }
-
-    fun openGroupForm() {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(groupFormOpen = true, availableMembers = null)
-        loadMembers()
-    }
-
-    fun editGroupFromList(group: Group) = runRequest {
-        val details = api.group(group.id)
-        val expenses = api.expenses(group.id)
-        val members = api.members()
-        mutableState.value = mutableState.value.copy(
-            selectedGroup = details, expenses = expenses, groupFormOpen = true, availableMembers = members,
-        )
-    }
-
-    fun loadMembers() = runRequest {
-        mutableState.value = mutableState.value.copy(availableMembers = api.members())
-    }
-
-    fun closeGroupForm() {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(groupFormOpen = false, availableMembers = null, error = null)
-    }
-
-    fun saveGroup(draft: GroupDraft) = runRequest {
-        val current = mutableState.value
-        val group = current.selectedGroup
-        if (group != null) {
-            val retained = draft.members.map { it.id }.toSet()
-            for (member in group.members.filter { it.id != group.ownerId && it.id !in retained }) {
-                if (!api.canRemoveMember(group.id, member.id)) {
-                    showError(group.id, "Nie można usunąć osoby ${member.name}, ponieważ ma wydatki w tej grupie.")
-                    return@runRequest
-                }
-            }
-        }
-        val saved = api.saveGroup(group?.id, draft)
-        val afterSave = mutableState.value
-        val list = afterSave.groups.orEmpty()
-        mutableState.value = afterSave.copy(
-            groupFormOpen = false,
-            availableMembers = null,
-            groups = if (group == null) list + saved else list.map { if (it.id == saved.id) saved else it },
-            selectedGroup = if (group == null) null else saved,
-        )
-    }
-
-    fun deleteGroup() {
-        val id = mutableState.value.selectedGroup?.id ?: return
-        deleteGroupById(id)
-    }
-
-    fun deleteGroupFromList(group: Group) = deleteGroupById(group.id)
-
-    private fun deleteGroupById(id: Long) {
-        runRequest {
-            api.deleteGroup(id)
-            val current = mutableState.value
-            mutableState.value = current.copy(
-                selectedGroup = null, expenses = null,
-                groups = current.groups?.filterNot { it.id == id })
-        }
-    }
-
-    fun openExpenseForm(expense: Expense?) {
-        val current = mutableState.value
-        if (current.busy || current.expenses == null) return
-        mutableState.value = current.copy(expenseFormOpen = true, editedExpense = expense, error = null)
-    }
-
-    fun startExpenseInGroup(group: Group) = runRequest {
-        val details = api.group(group.id)
-        val expenses = api.expenses(group.id)
-        mutableState.value = mutableState.value.copy(
-            selectedGroup = details, expenses = expenses, accountPage = null,
-            settlementOpen = false, settlements = null, expenseFormOpen = true, editedExpense = null,
-        )
-    }
-
-    fun showGroups() {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(
-            accountPage = null, selectedGroup = null, expenses = null,
-            settlementOpen = false, settlements = null, error = null, notice = null,
-        )
-    }
-
-    fun closeExpenseForm() {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(expenseFormOpen = false, editedExpense = null, error = null)
-    }
-
-    fun saveExpense(draft: ExpenseDraft) {
-        val current = mutableState.value
-        val group = current.selectedGroup ?: return
-        runRequest {
-            api.saveExpense(current.editedExpense?.id, group.id, draft)
-            expenseChanged(group.id)
-        }
-    }
-
-    fun deleteExpense() {
-        val current = mutableState.value
-        val group = current.selectedGroup ?: return
-        val expense = current.editedExpense ?: return
-        runRequest {
-            api.deleteExpense(expense.id)
-            expenseChanged(group.id)
-        }
-    }
-
-    private suspend fun expenseChanged(groupId: Long) {
-        mutableState.value = mutableState.value.copy(expenseFormOpen = false, editedExpense = null, expenses = null)
-        val expenses = api.expenses(groupId)
-        if (mutableState.value.selectedGroup?.id == groupId) {
-            mutableState.value = mutableState.value.copy(expenses = expenses)
-        }
-    }
-
-    fun openSettlement() {
-        val current = mutableState.value
-        if (current.busy || current.expenses == null) return
-        mutableState.value = current.copy(settlementOpen = true, settlements = null, convertedToPln = false)
-        loadSettlement(false)
-    }
-
-    fun openSettlementFromList(group: Group) = runRequest {
-        val details = api.group(group.id)
-        val expenses = api.expenses(group.id)
-        val settlements = api.settlements(group.id, false)
-        mutableState.value = mutableState.value.copy(
-            selectedGroup = details, expenses = expenses, settlementOpen = true,
-            settlements = settlements, convertedToPln = false,
-        )
-    }
-
-    fun loadSettlement(recalculate: Boolean) {
-        val id = mutableState.value.selectedGroup?.id ?: return
-        runRequest {
-            val settlements = api.settlements(id, recalculate)
-            mutableState.value = mutableState.value.copy(settlements = settlements, convertedToPln = recalculate)
-        }
-    }
-
-    fun closeSettlement() {
-        val current = mutableState.value
-        if (current.busy) return
-        mutableState.value = current.copy(settlementOpen = false, settlements = null, error = null)
-    }
-
-    fun settleGroup() {
-        val id = mutableState.value.selectedGroup?.id ?: return
-        runRequest {
-            api.settleGroup(id)
-            mutableState.value = mutableState.value.copy(settlementOpen = false, settlements = null)
-            expenseChanged(id)
-        }
-    }
-
-    fun reloadGroup() {
-        val id = mutableState.value.selectedGroup?.id ?: return
-        runRequest {
-            val group = api.group(id)
-            if (mutableState.value.selectedGroup?.id != id) return@runRequest
-            mutableState.value = mutableState.value.copy(selectedGroup = group)
-            val expenses = api.expenses(id)
-            if (mutableState.value.selectedGroup?.id == id) {
-                mutableState.value = mutableState.value.copy(expenses = expenses)
-            }
-        }
-    }
-
-    fun closeGroup() {
-        mutableState.value = mutableState.value.copy(selectedGroup = null, expenses = null, error = null)
+        account.closeAccountPage()
+        this.group.openGroup(group)
     }
 
     fun logout() = runRequest {
@@ -503,10 +281,12 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private suspend fun loadGroups() {
-        mutableState.value = mutableState.value.copy(groups = api.groups())
+        val groups = api.groups()
+        mutableState.value = mutableState.value.copy(groups = groups)
+        mutableState.value = mutableState.value.copy(styles = workspace.styles())
     }
 
-    private fun runRequest(login: Boolean = false, scope: CoroutineScope = viewModelScope, action: suspend () -> Unit) {
+    fun runRequest(login: Boolean = false, scope: CoroutineScope = viewModelScope, action: suspend () -> Unit) {
         if (mutableState.value.busy) return
         val groupId = mutableState.value.selectedGroup?.id
         mutableState.value = mutableState.value.copy(busy = true, error = null, notice = null)
@@ -545,7 +325,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private fun showError(groupId: Long?, message: String) {
+    fun showError(groupId: Long?, message: String) {
         val current = mutableState.value
         if (groupId == current.selectedGroup?.id) {
             mutableState.value = current.copy(error = message)

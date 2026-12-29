@@ -25,6 +25,7 @@ android {
 
     defaultConfig {
         applicationId = "com.janis.komornikgpt.android"
+        testInstrumentationRunner = "com.janis.komornikgpt.android.BackendIntegration"
         minSdk = 26
         targetSdk = 36
         versionCode = androidVersionCode.get().toInt()
@@ -63,6 +64,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.zxing)
     implementation(libs.activity.compose)
     implementation(libs.credentials.core)
     implementation(libs.credentials.play)

@@ -1,5 +1,6 @@
 package com.janis.komornikgpt.android
 
+import androidx.core.content.edit
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -122,7 +123,7 @@ internal fun ApkUpdatePrompt() {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
                     TextButton(onClick = { release = null }, enabled = !downloading) { Text("Odrzuć") }
                     TextButton(onClick = {
-                        preferences.edit().putBoolean("ignored_$version", true).apply()
+                        preferences.edit { putBoolean("ignored_$version", true) }
                         release = null
                     }, enabled = !downloading) { Text("Odrzuć tę wersję") }
                     Button(onClick = {

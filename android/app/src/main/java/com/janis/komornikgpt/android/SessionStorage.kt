@@ -1,5 +1,6 @@
 package com.janis.komornikgpt.android
 
+import androidx.core.content.edit
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -32,7 +33,7 @@ internal class SessionStorage(context: Context, private val origin: String) {
                 .put("expires", System.currentTimeMillis() / 1000 + cookie.maxAge)
                 .toString().toByteArray(Charsets.UTF_8)
             val bytes = encrypted.doFinal(payload)
-            preferences.edit().putString("refresh", encode(encrypted.iv) + "." + encode(bytes)).apply()
+            preferences.edit { putString("refresh", encode(encrypted.iv) + "." + encode(bytes)) }
         }.onFailure { clear() }
     }
 
@@ -62,7 +63,7 @@ internal class SessionStorage(context: Context, private val origin: String) {
     }
 
     fun clear() {
-        preferences.edit().remove("refresh").apply()
+        preferences.edit { remove("refresh") }
     }
 
     private fun key(): SecretKey {

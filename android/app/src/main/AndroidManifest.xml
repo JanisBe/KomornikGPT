@@ -3,6 +3,8 @@
 
     <application
             android:allowBackup="false"
+            android:fullBackupContent="false"
+            android:dataExtractionRules="@xml/data_extraction_rules"
             android:icon="@mipmap/komornik_icon"
             android:label="@string/app_name"
             android:theme="@android:style/Theme.Material.NoActionBar"
@@ -25,7 +27,8 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="komornik.uno"/>
+                <data android:scheme="https"/>
+                <data android:host="komornik.uno"/>
                 <data android:pathPrefix="/groups/"/>
                 <data android:path="/confirm-email"/>
                 <data android:path="/reset-password"/>

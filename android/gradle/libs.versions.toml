@@ -1,12 +1,14 @@
 [versions]
-activity = "1.13.0"
+zxing = "3.6.0"
+activity = "1.13.1"
 credentials = "1.6.0"
 googleid = "1.2.1"
-material3 = "1.4.0"
-lifecycle = "2.11.0"
+material3 = "1.5.0"
+lifecycle = "2.11.1"
 junit = "4.13.2"
 
 [libraries]
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 credentials-core = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 credentials-play = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }

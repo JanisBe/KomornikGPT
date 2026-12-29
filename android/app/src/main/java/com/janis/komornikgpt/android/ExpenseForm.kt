@@ -1,5 +1,6 @@
 package com.janis.komornikgpt.android
 
+import androidx.core.content.edit
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -59,6 +61,7 @@ internal data class ExpenseDraft(
     val payerId: Long,
     val category: String,
     val splits: Map<Long, BigDecimal>,
+    val note: NoteInput? = null,
 )
 
 @Composable
@@ -67,7 +70,7 @@ internal fun ExpenseForm(
     expense: Expense?,
     state: ScreenState,
     onBack: () -> Unit,
-    onSave: (ExpenseDraft) -> Unit,
+    onSave: (ExpenseDraft, Boolean) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier,
 ) {
@@ -89,13 +92,23 @@ internal fun ExpenseForm(
     var category by rememberSaveable { mutableStateOf(expense?.category.orEmpty().ifBlank { "NO_CATEGORY_GENERAL" }) }
     var splitAmounts by rememberSaveable {
         val savedAmounts = expense?.splits.orEmpty().associate { it.userId to it.amount }
-        mutableStateOf(ArrayList(members.map { savedAmounts[it.id]?.toPlainString() ?: "0" }))
+        mutableStateOf<List<String>>(ArrayList(members.map { savedAmounts[it.id]?.toPlainString() ?: "0" }))
     }
     var splitMember by rememberSaveable { mutableStateOf(members.firstOrNull()?.id) }
     var showSplitOptions by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
+    val repo = LocalWorkspace.current
+    val prefs = context.getSharedPreferences("komornik_preferences", 0)
+    var copy by rememberSaveable { mutableStateOf(false) }
+    val editing = expense != null && !copy
+    val draftKey = "draft-${state.userId}-${group.id}-${if (editing) expense.id else null}"
+    var draft by rememberSaveable(draftKey) { mutableStateOf(prefs.getString(draftKey, null)) }
+    var quick by rememberSaveable { mutableStateOf(state.quickEntry) }
+    var manual by rememberSaveable { mutableStateOf(expense != null) }
+    var note by remember(editing) { mutableStateOf(NoteInput("")) }
+    var pending by remember { mutableStateOf<ExpenseDraft?>(null) }
     val amount = amountText.expenseAmount()?.takeIf { it.signum() > 0 }
     val shares = splitAmounts.map { if (it.isBlank()) BigDecimal.ZERO else it.money() }
     val sum = shares.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
@@ -104,22 +117,32 @@ internal fun ExpenseForm(
     val valid = description.isNotBlank() && currency.isNotBlank() &&
             selectedPayer != null && amount != null &&
             shares.none { it == null } && sum.compareTo(amount) == 0
-    val canSave = valid && !state.busy
+    val run = rememberOperation()
+    val canSave =
+        valid && !state.busy && quick.isBlank() && (!editing || (note.body.isBlank() && note.attachment == null))
+    pending?.let { candidate ->
+        AlertDialog(
+            { pending = null }, title = { Text("Podobny wydatek już istnieje") },
+            confirmButton = { TextButton({ pending = null; onSave(candidate, copy) }) { Text("Zapisz mimo to") } },
+            dismissButton = { TextButton({ pending = null }) { Text("Anuluj") } })
+    }
     val save = {
         if (canSave) {
             val time = expense?.date?.toLocalTime() ?: LocalTime.now().withNano(0)
-            onSave(
-                ExpenseDraft(
-                    description.trim(), amount, currency, date.atTime(time),
-                    selectedPayer.id, category, members.map { it.id }.zip(shares.filterNotNull()).toMap()
-                )
-            )
+            val candidate = ExpenseDraft(
+                description.trim(), amount, currency, date.atTime(time),
+                selectedPayer.id, category, members.map { it.id }.zip(shares.filterNotNull()).toMap(),
+                note.takeIf { !editing && (it.body.isNotBlank() || it.attachment != null) })
+            if (editing) onSave(candidate, false)
+            else run {
+                if (repo.similar(group.id, candidate)) pending = candidate else onSave(candidate, copy)
+            }
         }
     }
 
     Column(modifier.padding(horizontal = 20.dp)) {
         ScreenToolbar(
-            if (expense == null) "Nowy wydatek" else "Edytuj wydatek",
+            if (!editing) "Nowy wydatek" else "Edytuj wydatek",
             onBack = onBack,
             backEnabled = !state.busy,
         ) {
@@ -132,6 +155,62 @@ internal fun ExpenseForm(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             RequestStatus(state)
+            if (editing) TextButton(
+                { copy = true; dateEpochDay = LocalDate.now().toEpochDay() },
+                enabled = note.body.isBlank() && note.attachment == null
+            ) { Text("Duplikuj wydatek") }
+            if (copy) Text("Nowy wydatek · kopia")
+            if (!editing) {
+                OutlinedTextField(quick, { quick = it }, label = { Text("Szybki wpis · Pizza 45 zł wczoraj") })
+                if (quick.isNotBlank()) {
+                    val parsed = parseGroupEntry(quick, group, state.userId ?: -1, LocalDate.now())
+                    TextButton(
+                        {
+                            parsed?.let { split ->
+                                val it = split.entry
+                                payerId = split.payer
+                                description = it.name
+                                amountText = it.amount.toPlainString()
+                                currency = it.currency
+                                dateEpochDay = LocalDate.now().minusDays(it.daysAgo).toEpochDay()
+                                val parts = distribute(it.amount, split.people.size).iterator()
+                                splitAmounts = ArrayList(members.map { person ->
+                                    if (person.id in split.people) parts.next().toPlainString() else "0"
+                                })
+                                quick = ""
+                                manual = false
+                            }
+                        },
+                        enabled = parsed != null
+                    ) { Text(if (parsed == null) "Sprawdź nazwę, kwotę i walutę" else "Uzupełnij formularz") }
+                }
+            }
+            Row {
+                TextButton({
+                    val saved = org.json.JSONObject().put("name", description).put("amount", amountText)
+                        .put("currency", currency).put("date", dateEpochDay).put("category", category)
+                        .put("payer", payerId).put("body", note.body).put("quick", quick)
+                    members.forEachIndexed { index, member -> saved.put("user-" + member.id, splitAmounts[index]) }
+                    draft = saved.toString()
+                    prefs.edit { putString(draftKey, draft) }
+                }) { Text("Szkic bez pliku") }
+                draft?.let { raw ->
+                    TextButton({
+                        val saved = org.json.JSONObject(raw)
+                        description = saved.str("name")
+                        amountText = saved.str("amount")
+                        currency = saved.str("currency").takeIf { it in currencyOptions } ?: group.currency
+                        dateEpochDay = saved.getLong("date")
+                        category = saved.str("category")
+                        manual = true
+                        payerId = saved.optLong("payer")
+                        splitAmounts = ArrayList(members.map { saved.str("user-" + it.id) })
+                        quick = saved.str("quick")
+                        note = NoteInput(saved.str("body"))
+                    }) { Text("Wznów") }
+                    TextButton({ draft = null; prefs.edit { remove(draftKey) } }) { Text("Odrzuć") }
+                }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Szczegóły wydatku", style = MaterialTheme.typography.titleLarge)
@@ -143,10 +222,19 @@ internal fun ExpenseForm(
                         enabled = !state.busy,
                         singleLine = true,
                     )
+                    Suggestions(description, !manual, { category = it; manual = true }) {
+                        category = it ?: "NO_CATEGORY_GENERAL"
+                    }
+                    prefs.getString("recent-${state.userId}", "").orEmpty().split(",")
+                        .filter { it in expenseCategories }.forEach { recent ->
+                            TextButton({
+                                category = recent; manual = true
+                            }) { Text("Ostatnio · " + expenseCategories[recent]) }
+                        }
                     ExpenseSelector(
                         "Kategoria", expenseCategories[category] ?: category, expenseCategories.toList(), !state.busy,
                         grouped = true,
-                    ) { category = it }
+                    ) { category = it; manual = true }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             amountText,
@@ -265,8 +353,9 @@ internal fun ExpenseForm(
                     }
                 }
             }
+            Notes(if (editing) expense.id else null, note) { note = it }
             Button(modifier = Modifier.fillMaxWidth(), enabled = canSave, onClick = save) { Text("Zapisz wydatek") }
-            if (expense != null) {
+            if (editing) {
                 TextButton(
                     onClick = { confirmDelete = true }, enabled = !state.busy,
                     modifier = Modifier.align(Alignment.CenterHorizontally),

@@ -48,7 +48,11 @@ internal fun MyExpensesScreen(
     onOpenGroup: (Group) -> Unit,
     modifier: Modifier,
 ) {
-    val groups = state.myExpenses.orEmpty()
+    var filters by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Filters(by = "Grupa")) }
+    val original = state.myExpenses.orEmpty()
+    val all = original.flatMap { it.expenses }
+    val groups = if (filters.by == "Grupa") original.map { it.copy(expenses = filters.apply(it.expenses)) }
+        .filter { it.expenses.isNotEmpty() } else filters.sections(all).map { GroupExpenses(it.key, it.value) }
     LazyColumn(modifier, contentPadding = PaddingValues(20.dp)) {
         item {
             ScreenToolbar("Moje wydatki", onBack = onBack, backEnabled = !state.busy) {
@@ -58,6 +62,7 @@ internal fun MyExpensesScreen(
             if (groups.any { it.expenses.isNotEmpty() }) ExportButton(groups, !state.busy)
             if (state.myExpenses?.isEmpty() == true) Text("Nie opłacono jeszcze żadnych wydatków.")
         }
+        item { ExpenseFilters(all, filters, { filters = it }, true) }
         groups.forEach { group ->
             item {
                 Row(
@@ -117,6 +122,7 @@ internal fun ProfileScreen(
     theme: ThemeMode,
     onTheme: (ThemeMode) -> Unit,
     onLogout: () -> Unit,
+    onRules: () -> Unit,
     modifier: Modifier,
 ) {
     var deleteId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -129,6 +135,7 @@ internal fun ProfileScreen(
         }
         RequestStatus(state)
         Column {
+            TextButton(onRules) { Text("Reguły kategorii") }
             Text("Motyw", style = MaterialTheme.typography.titleSmall)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ThemeMode.entries.forEachIndexed { index, mode ->

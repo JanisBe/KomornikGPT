@@ -21,9 +21,9 @@ public class CategoryPreferenceRestController {
     @PutMapping
     public ResponseEntity<CategoryPreferenceService.Settings> update(Principal principal, @RequestBody Update update) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.update(principal.getName(),
-                update.automatic(), update.name(), update.category(), update.forget()));
+                update.automatic(), update.name(), update.category(), Boolean.TRUE.equals(update.forget())));
     }
 
-    public record Update(Boolean automatic, String name, ExpenseCategory category, boolean forget) {
+    public record Update(Boolean automatic, String name, ExpenseCategory category, Boolean forget) {
     }
 }

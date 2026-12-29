@@ -1,7 +1,7 @@
 package com.janis.komornikgpt.android
 
+import androidx.core.net.toUri
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,14 +53,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
 private val polishLocale = Locale.forLanguageTag("pl-PL")
 private val fullExpenseDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(polishLocale)
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", polishLocale)
 private val expenseDayFormat = DateTimeFormatter.ofPattern("d MMM", polishLocale)
 
 @Composable
@@ -83,7 +81,10 @@ internal fun GroupScreen(
     val canManage = !readOnly && state.userId != null && state.userId == group.ownerId
     val actionsEnabled = !state.busy && state.expenses != null
     val currencies = (listOf(group.currency) + group.currencies).filter { it.isNotBlank() }.distinct()
-    val expensesByMonth = remember(state.expenses) { state.expenses.orEmpty().groupBy { YearMonth.from(it.date) } }
+    var qr by remember { mutableStateOf(false) }
+    if (qr) ShareCode(group) { qr = false }
+    var filters by rememberSaveable(group.id) { mutableStateOf(Filters()) }
+    val sections = remember(state.expenses, filters) { filters.sections(state.expenses.orEmpty()) }
     Column(modifier) {
         ScreenToolbar(group.name, Modifier.padding(end = 8.dp), onBack, !readOnly || !state.busy) {
             ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
@@ -92,9 +93,10 @@ internal fun GroupScreen(
                     ToolbarAction(R.drawable.ic_more, "Opcje grupy", { menuOpen = true })
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         if (canShare) {
+                            DropdownMenuItem(text = { Text("Kod QR") }, onClick = { menuOpen = false; qr = true })
                             DropdownMenuItem(text = { Text("Udostępnij grupę") }, onClick = {
                                 menuOpen = false
-                                val link = Uri.parse(BuildConfig.BACKEND_URL).buildUpon()
+                                val link = BuildConfig.BACKEND_URL.toUri().buildUpon()
                                     .appendPath("groups").appendPath(group.id.toString())
                                     .appendQueryParameter("token", group.viewToken).build()
                                 val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -154,10 +156,11 @@ internal fun GroupScreen(
             if (state.expenses?.isEmpty() == true) {
                 item { Text("Nie dodano jeszcze wydatków.") }
             }
-            expensesByMonth.forEach { (month, expenses) ->
-                item(key = month.toString()) {
+            item { ExpenseFilters(state.expenses.orEmpty(), filters, { filters = it }) }
+            sections.forEach { (month, expenses) ->
+                if (month.isNotEmpty()) item(key = month) {
                     Text(
-                        monthFormat.format(month).replaceFirstChar { it.titlecase(polishLocale) },
+                        month,
                         Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,

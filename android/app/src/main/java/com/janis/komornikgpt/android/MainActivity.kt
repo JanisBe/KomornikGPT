@@ -1,7 +1,7 @@
 package com.janis.komornikgpt.android
 
+import androidx.core.net.toUri
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -79,6 +78,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 
 class MainActivity : ComponentActivity() {
+    private val history by viewModels<HistoryViewModel>()
     private val model by viewModels<MainViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,136 +92,179 @@ class MainActivity : ComponentActivity() {
             val selectedGroup = state.selectedGroup
             var chooseExpenseGroup by rememberSaveable { mutableStateOf(false) }
             val groups = state.groups.orEmpty()
+            var page by rememberSaveable(state.userId) { mutableStateOf(Page.HOME) }
+            val navigate: (Page) -> Unit = { target ->
+                if (!state.busy) when (target) {
+                    Page.ADD -> if (groups.isEmpty()) {
+                        model.group.showGroups(); page = Page.GROUPS
+                    } else if (groups.size == 1) model.expense.startExpenseInGroup(groups.single()) else chooseExpenseGroup =
+                        true
+
+                    Page.PROFILE -> model.account.openAccountPage(AccountPage.PROFILE)
+                    else -> {
+                        model.group.showGroups(); page = target
+                    }
+                }
+            }
             val showHeader = state.signedIn && state.authPage == null && state.sharedLink == null &&
                     !state.groupFormOpen && !state.expenseFormOpen
             BackHandler(
-                enabled = selectedGroup != null || state.groupFormOpen || state.accountPage != null ||
+                enabled = page != Page.HOME || selectedGroup != null || state.groupFormOpen || state.accountPage != null ||
                         state.authPage != null || state.sharedLink != null
             ) {
                 when {
                     state.authPage != null -> model.openAuthPage(null)
                     state.sharedLink != null -> model.closeSharedGroup()
-                    state.accountPage != null -> model.closeAccountPage()
-                    state.groupFormOpen -> model.closeGroupForm()
-                    state.expenseFormOpen -> model.closeExpenseForm()
-                    state.settlementOpen -> model.closeSettlement()
-                    else -> model.closeGroup()
+                    state.accountPage != null -> model.account.closeAccountPage()
+                    state.groupFormOpen -> model.group.closeGroupForm()
+                    state.expenseFormOpen -> model.expense.closeExpenseForm()
+                    state.settlementOpen -> model.settlement.closeSettlement()
+                    selectedGroup != null -> model.group.closeGroup()
+                    else -> page = Page.HOME
                 }
             }
             val dark = theme == ThemeMode.DARK || (theme == ThemeMode.SYSTEM && isSystemInDarkTheme())
             MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                 if (!BuildConfig.DEBUG) ApkUpdatePrompt()
-                Scaffold(topBar = {
-                    if (showHeader) {
-                        ExpenseAppHeader(
-                            canAdd = !state.busy && (selectedGroup != null || groups.isNotEmpty()),
-                            enabled = !state.busy,
-                            onAdd = {
-                                when {
-                                    selectedGroup != null && state.accountPage == null -> {
-                                        if (!state.settlementOpen && state.expenses != null) model.openExpenseForm(null)
-                                        else model.startExpenseInGroup(selectedGroup)
-                                    }
-
-                                    groups.size == 1 -> model.startExpenseInGroup(groups.single())
-                                    groups.size > 1 -> chooseExpenseGroup = true
-                                }
-                            },
-                            onGroups = model::showGroups,
-                            onProfile = {
-                                if (state.accountPage != AccountPage.PROFILE) model.openAccountPage(AccountPage.PROFILE)
-                            },
+                androidx.compose.runtime.CompositionLocalProvider(LocalWorkspace provides model.workspace) {
+                    Scaffold(bottomBar = {
+                        if (showHeader && selectedGroup == null) Navigation(
+                            if (state.accountPage == AccountPage.PROFILE) Page.PROFILE else page, !state.busy, navigate
                         )
-                    }
-                }) { insets ->
-                    val content = Modifier.padding(insets).fillMaxSize().imePadding()
-                    when {
-                        state.authPage != null -> AuthScreen(state.authPage!!, state, model, content)
-                        state.sharedLink != null && selectedGroup == null ->
-                            Column(content.padding(20.dp)) {
-                                TextButton(onClick = model::closeSharedGroup, enabled = !state.busy) { Text("Wróć") }
-                                RequestStatus(state)
-                                if (state.error != null) TextButton(onClick = model::reloadSharedGroup) { Text("Ponów") }
-                            }
+                    }, topBar = {
+                        if (showHeader && selectedGroup != null) {
+                            ExpenseAppHeader(
+                                canAdd = !state.busy,
+                                enabled = !state.busy,
+                                onAdd = {
+                                    when {
+                                        state.accountPage == null -> {
+                                            if (!state.settlementOpen && state.expenses != null) model.expense.openExpenseForm(
+                                                null
+                                            )
+                                            else model.expense.startExpenseInGroup(selectedGroup)
+                                        }
 
-                        state.sharedLink != null && selectedGroup != null ->
-                            GroupScreen(
-                                selectedGroup, state, model::reloadSharedGroup, model::closeSharedGroup,
-                                {}, {}, {}, {}, content, readOnly = true
+                                        groups.size == 1 -> model.expense.startExpenseInGroup(groups.single())
+                                        groups.size > 1 -> chooseExpenseGroup = true
+                                    }
+                                },
+                                onGroups = { navigate(Page.GROUPS) },
+                                onProfile = {
+                                    if (state.accountPage != AccountPage.PROFILE) model.account.openAccountPage(
+                                        AccountPage.PROFILE
+                                    )
+                                },
                             )
+                        }
+                    }) { insets ->
+                        val content = Modifier.padding(insets).fillMaxSize().imePadding()
+                        when {
+                            state.authPage != null -> AuthScreen(state.authPage!!, state, model, content)
+                            state.sharedLink != null && selectedGroup == null ->
+                                Column(content.padding(20.dp)) {
+                                    TextButton(
+                                        onClick = model::closeSharedGroup,
+                                        enabled = !state.busy
+                                    ) { Text("Wróć") }
+                                    RequestStatus(state)
+                                    if (state.error != null) TextButton(onClick = model::reloadSharedGroup) { Text("Ponów") }
+                                }
 
-                        state.accountPage == AccountPage.EXPENSES ->
-                            MyExpensesScreen(
-                                state, model::closeAccountPage, model::reloadAccountPage,
-                                model::openGroupFromExpenses, content
-                            )
+                            state.sharedLink != null && selectedGroup != null ->
+                                GroupScreen(
+                                    selectedGroup, state, model::reloadSharedGroup, model::closeSharedGroup,
+                                    {}, {}, {}, {}, content, readOnly = true
+                                )
 
-                        state.accountPage == AccountPage.PROFILE ->
-                            ProfileScreen(
-                                state,
-                                model::closeAccountPage,
-                                model::reloadAccountPage,
-                                model::saveProfile,
-                                model::setInitialPassword,
-                                model::deletePasskey,
-                                { openBrowser("enroll") },
-                                theme,
-                                model::setTheme,
-                                model::logout,
-                                content
-                            )
+                            state.accountPage == AccountPage.EXPENSES ->
+                                MyExpensesScreen(
+                                    state, model.account::closeAccountPage, model.account::reloadAccountPage,
+                                    model::openGroupFromExpenses, content
+                                )
 
-                        state.groupFormOpen ->
-                            GroupForm(state, model::closeGroupForm, model::loadMembers, model::saveGroup, content)
+                            state.accountPage == AccountPage.PROFILE ->
+                                ProfileScreen(
+                                    state,
+                                    model.account::closeAccountPage,
+                                    model.account::reloadAccountPage,
+                                    model.account::saveProfile,
+                                    model.account::setInitialPassword,
+                                    model.account::deletePasskey,
+                                    { openBrowser("enroll") },
+                                    theme,
+                                    model::setTheme,
+                                    model::logout,
+                                    { navigate(Page.RULES) }, content
+                                )
 
-                        selectedGroup != null && state.expenseFormOpen ->
-                            ExpenseForm(
-                                selectedGroup, state.editedExpense, state, model::closeExpenseForm,
-                                model::saveExpense, model::deleteExpense, content
-                            )
+                            state.groupFormOpen ->
+                                GroupForm(
+                                    state,
+                                    model.group::closeGroupForm,
+                                    model.group::loadMembers,
+                                    model.group::saveGroup,
+                                    content
+                                )
 
-                        selectedGroup != null && state.settlementOpen ->
-                            SettlementScreen(
-                                selectedGroup, state, model::closeSettlement,
-                                model::loadSettlement, model::settleGroup, content
-                            )
+                            selectedGroup != null && state.expenseFormOpen ->
+                                ExpenseForm(
+                                    selectedGroup, state.editedExpense, state, model.expense::closeExpenseForm,
+                                    model.expense::saveExpense, model.expense::deleteExpense, content
+                                )
 
-                        selectedGroup != null ->
-                            GroupScreen(
-                                selectedGroup, state, model::reloadGroup, model::closeGroup,
-                                model::openExpenseForm, model::openSettlement, model::openGroupForm,
-                                model::deleteGroup, content
-                            )
+                            selectedGroup != null && state.settlementOpen ->
+                                SettlementScreen(
+                                    selectedGroup, state, model.settlement::closeSettlement,
+                                    model.settlement::loadSettlement, model.settlement::settleGroup, content
+                                )
 
-                        state.signedIn ->
-                            GroupsScreen(
+                            selectedGroup != null ->
+                                GroupScreen(
+                                    selectedGroup,
+                                    state,
+                                    model.group::reloadGroup,
+                                    model.group::closeGroup,
+                                    model.expense::openExpenseForm,
+                                    model.settlement::openSettlement,
+                                    model.group::openGroupForm,
+                                    model.group::deleteGroup,
+                                    content
+                                )
+
+                            state.signedIn && page != Page.GROUPS ->
+                                WorkspaceScreen(page, state, content, model, history, navigate)
+
+                            state.signedIn -> GroupsScreen(
                                 state = state,
                                 listState = groupListState,
-                                onOpen = model::openGroup,
-                                onCreate = model::openGroupForm,
-                                onAccountPage = model::openAccountPage,
+                                onOpen = model.group::openGroup,
+                                onCreate = model.group::openGroupForm,
+                                onAccountPage = model.account::openAccountPage,
                                 onReload = model::reload,
-                                onAddExpense = model::startExpenseInGroup,
-                                onSettlement = model::openSettlementFromList,
-                                onEdit = model::editGroupFromList,
-                                onDelete = model::deleteGroupFromList,
+                                onAddExpense = model.expense::startExpenseInGroup,
+                                onSettlement = model.settlement::openSettlementFromList,
+                                onEdit = model.group::editGroupFromList,
+                                onDelete = model.group::deleteGroupFromList,
+                                onStyle = model.group::saveStyle,
                                 modifier = content,
                             )
 
-                        else -> LoginScreen(
-                            state,
-                            model::login,
-                            model::openAuthPage,
-                            ::openBrowser,
-                            ::openGoogleSignIn,
-                            content
-                        )
+                            else -> LoginScreen(
+                                state,
+                                model::login,
+                                model::openAuthPage,
+                                ::openBrowser,
+                                ::openGoogleSignIn,
+                                content
+                            )
+                        }
                     }
                 }
                 if (showHeader && chooseExpenseGroup) {
-                    ExpenseGroupPicker(groups, onDismiss = { chooseExpenseGroup = false }, onSelect = {
+                    ExpenseGroupPicker(groups, onDismiss = { chooseExpenseGroup = false }, onSelect = { group, input ->
                         chooseExpenseGroup = false
-                        model.startExpenseInGroup(it)
+                        model.expense.startQuickEntry(group, input)
                     })
                 }
             }
@@ -235,7 +278,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLink(intent: Intent) {
         val uri = intent.data ?: return
-        val backend = Uri.parse(BuildConfig.BACKEND_URL)
+        val backend = BuildConfig.BACKEND_URL.toUri()
         if (intent.action != Intent.ACTION_VIEW || uri.scheme != backend.scheme ||
             uri.host != backend.host || uri.port != backend.port || !uri.isHierarchical
         ) return
@@ -292,6 +335,9 @@ class MainActivity : ComponentActivity() {
         } catch (_: GetCredentialCancellationException) {
             model.showGoogleSignInIncomplete()
             null
+        } catch (_: androidx.credentials.exceptions.NoCredentialException) {
+            model.showGoogleAccountMissing()
+            null
         } catch (_: GetCredentialException) {
             model.showGoogleSignInError()
             null
@@ -333,17 +379,22 @@ private fun ExpenseAppHeader(
 }
 
 @Composable
-private fun ExpenseGroupPicker(groups: List<Group>, onDismiss: () -> Unit, onSelect: (Group) -> Unit) {
+private fun ExpenseGroupPicker(groups: List<Group>, onDismiss: () -> Unit, onSelect: (Group, String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val match = quickGroup(input, groups)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Wybierz grupę") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                item {
+                    OutlinedTextField(input, { input = it }, label = { Text("Grupa i wydatek (opcjonalnie)") })
+                    if (match != null) TextButton({ onSelect(match, input) }) { Text("Uzupełnij · " + match.name) }
+                }
                 items(groups, key = { it.id }) { group ->
-                    ListItem(
-                        headlineContent = { Text(group.name) },
-                        modifier = Modifier.clickable { onSelect(group) },
-                    )
+                    ListItem(modifier = Modifier.clickable { onSelect(group, input) }) {
+                        Text(group.name)
+                    }
                 }
             }
         },
@@ -448,89 +499,6 @@ private fun LoginScreen(
                 ) { Text("Zaloguj kluczem dostępu") }
             }
             RequestStatus(state)
-        }
-    }
-}
-
-@Composable
-private fun GroupsScreen(
-    state: ScreenState,
-    listState: LazyListState,
-    onOpen: (Group) -> Unit,
-    onCreate: () -> Unit,
-    onAccountPage: (AccountPage) -> Unit,
-    onReload: () -> Unit,
-    onAddExpense: (Group) -> Unit,
-    onSettlement: (Group) -> Unit,
-    onEdit: (Group) -> Unit,
-    onDelete: (Group) -> Unit,
-    modifier: Modifier,
-) {
-    Column(modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenToolbar("Moje grupy") {
-            ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onCreate, enabled = !state.busy) { Text("Nowa grupa") }
-            FilledTonalButton(
-                onClick = { onAccountPage(AccountPage.EXPENSES) },
-                enabled = !state.busy
-            ) { Text("Moje wydatki") }
-        }
-        RequestStatus(state)
-
-        val groups = state.groups.orEmpty()
-        if (state.groups?.isEmpty() == true) {
-            Text("Utwórz grupę, żeby dodać pierwszy wydatek.")
-        }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(groups, key = { it.id }) { group ->
-                var menuOpen by remember { mutableStateOf(false) }
-                var confirmDelete by rememberSaveable { mutableStateOf(false) }
-                val canManage = state.userId != null && state.userId == group.ownerId
-                Card(onClick = { onOpen(group) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Text(
-                            group.name, Modifier.weight(1f).padding(vertical = 10.dp),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        ToolbarAction(R.drawable.ic_add, "Dodaj wydatek", { onAddExpense(group) }, !state.busy)
-                        ToolbarAction(R.drawable.ic_settlement, "Rozliczenia", { onSettlement(group) }, !state.busy)
-                        Box {
-                            ToolbarAction(R.drawable.ic_more_vertical, "Opcje grupy", { menuOpen = true }, !state.busy)
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(text = { Text("Edytuj grupę") }, enabled = canManage && !state.busy, onClick = {
-                                    menuOpen = false
-                                    onEdit(group)
-                                })
-                                DropdownMenuItem(
-                                    text = { Text("Usuń grupę") },
-                                    enabled = canManage && !state.busy,
-                                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
-                                    onClick = {
-                                        menuOpen = false
-                                        confirmDelete = true
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (group.description.isNotBlank()) Text(group.description)
-                        Text(
-                            listOf("Liczba członków: ${group.members.size}", group.currency)
-                                .filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-                if (confirmDelete && canManage) {
-                    GroupDeleteDialog(group.name, { confirmDelete = false }, { onDelete(group) })
-                }
-            }
         }
     }
 }

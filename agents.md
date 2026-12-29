@@ -366,3 +366,11 @@ docker compose -f docker-compose-local.yml up
 - The default backend is `https://komornik.uno`. Set `-PkomornikDebugUrl=http://10.0.2.2:8080` to target the local
   server from the emulator in a debug build.
 - See [android/README.md](android/README.md) for build and installation commands.
+
+- Android home and bottom navigation live in Workspace.kt. WorkspaceRepository handles dashboard, analytics,
+  preferences, activity and note endpoints through KomornikApi's shared cookie and CSRF handling.
+  HistoryViewModel owns pagination and undo. EntryTools and ExpenseFilters implement local parsing and filtering.
+  Group QR codes use ZXing Core locally. Android regression scenarios are in android/PARITY.md.
+- MainViewModel coordinates authentication, navigation and serialized requests. AccountActions, GroupActions,
+  ExpenseActions and SettlementActions handle feature operations. SessionHttp owns cookies, CSRF, refresh
+  and multipart transport. Models.kt contains shared API types. For local device integration see android/PARITY.md.

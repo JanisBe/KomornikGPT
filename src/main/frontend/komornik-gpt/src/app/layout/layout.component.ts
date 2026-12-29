@@ -1,8 +1,19 @@
+import {MatDialog, MatDialogModule} from '@angular/material/dialog';
 import {GroupStyleService} from '../core/services/group-style.service';
 import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {catchError, of, switchMap} from 'rxjs';
 import {MobileNavComponent} from '../shared/ui/mobile-nav.component';
-import {ChangeDetectionStrategy, Component, computed, HostListener, inject, signal, ViewChild} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  HostListener,
+  inject,
+  signal,
+  TemplateRef,
+  viewChild,
+  ViewChild
+} from '@angular/core';
 import {RouterModule} from '@angular/router';
 import {AuthService} from '../core/services/auth.service';
 import {ThemeService} from '../core/services/theme.service';
@@ -20,8 +31,22 @@ import {MatExpansionModule} from "@angular/material/expansion";
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [MobileNavComponent, RouterModule, MatButtonModule, MatIconModule, MatToolbarModule, MatSidenavModule, MatListModule, MatMenuModule, MatExpansionModule],
+  imports: [MatDialogModule, MobileNavComponent, RouterModule, MatButtonModule, MatIconModule, MatToolbarModule, MatSidenavModule, MatListModule, MatMenuModule, MatExpansionModule],
   template: `
+    <ng-template #installHelp>
+      <h2 mat-dialog-title>Jak zainstalować Komornika jako PWA?</h2>
+      <mat-dialog-content>
+        <p>Przeglądarka nie udostępnia teraz okna instalacji.</p>
+        <p><strong>Chrome lub Edge</strong> — otwórz menu przeglądarki i poszukaj opcji
+          „Zainstaluj aplikację” lub „Zainstaluj stronę jako aplikację”.</p>
+        <p><strong>iPhone lub iPad</strong> — w Safari wybierz „Udostępnij”, a następnie „Do ekranu początkowego”.</p>
+        <p>Jeśli nie widzisz tej opcji, sprawdź, czy Komornik jest już zainstalowany, lub użyj innej przeglądarki.</p>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button mat-dialog-close>Zamknij</button>
+      </mat-dialog-actions>
+    </ng-template>
+
     <mat-toolbar color="primary">
       <button mat-icon-button class="menu-button" aria-label="Menu" (click)="sidenav.toggle()">
         <mat-icon>menu</mat-icon>
@@ -76,7 +101,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
         <mat-menu #downloadMenu="matMenu">
           <a mat-menu-item [href]="androidDownloadUrl">Pobierz APK</a>
           @if (showInstallButton()) {
-            <button mat-menu-item (click)="installPWA()">Zainstaluj aplikację</button>
+            <button mat-menu-item (click)="installPWA()">Zainstaluj jako PWA</button>
           }
         </mat-menu>
 
@@ -91,6 +116,10 @@ import {MatExpansionModule} from "@angular/material/expansion";
       <mat-sidenav #sidenav mode="over" [fixedInViewport]="true" [fixedTopGap]="64">
         <mat-nav-list>
           <a mat-list-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK</a>
+          @if (showInstallButton()) {
+            <button mat-list-item class="menu-action" (click)="installPWA(); sidenav.close()">Zainstaluj jako PWA
+            </button>
+          }
           @if (currentUser()) {
             <a mat-list-item routerLink="/dashboard" routerLinkActive="active" (click)="sidenav.close()">Pulpit</a>
             <a mat-list-item routerLink="/analytics" routerLinkActive="active" (click)="sidenav.close()">Statystyki</a>
@@ -119,12 +148,6 @@ import {MatExpansionModule} from "@angular/material/expansion";
           } @else {
             <a mat-list-item routerLink="/login" routerLinkActive="active" (click)="sidenav.close()">Zaloguj</a>
             <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">Zarejestruj</a>
-          }
-          @if (showInstallButton()) {
-            <button mat-list-item (click)="installPWA(); sidenav.close()">
-              <mat-icon>cloud_download</mat-icon>
-              Zainstaluj aplikację
-            </button>
           }
           <button mat-list-item class="menu-action" type="button" (click)="toggleTheme(); sidenav.close()"
                   aria-label="Ciemny motyw" [attr.aria-pressed]="themeService.isDarkMode()">
@@ -247,8 +270,13 @@ import {MatExpansionModule} from "@angular/material/expansion";
 })
 export class LayoutComponent {
   protected readonly androidDownloadUrl = 'https://github.com/JanisBe/KomornikGPT/releases/latest/download/komornikgpt.apk';
-  deferredPrompt: { prompt: () => void; userChoice: Promise<{ outcome: string }> } | null = null;
-  showInstallButton = signal(false);
+  deferredPrompt: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
+  protected readonly showInstallButton = signal(
+    !window.matchMedia?.('(display-mode: standalone)').matches &&
+    !(navigator as Navigator & { standalone?: boolean }).standalone
+  );
+  private readonly dialog = inject(MatDialog);
+  private readonly installHelp = viewChild.required<TemplateRef<unknown>>('installHelp');
 
   @ViewChild('sidenav') sidenav!: MatSidenav;
 
@@ -273,22 +301,29 @@ export class LayoutComponent {
   @HostListener('window:beforeinstallprompt', ['$event'])
   onbeforeinstallprompt(e: Event) {
     e.preventDefault();
-    this.deferredPrompt = e as unknown as { prompt: () => void; userChoice: Promise<{ outcome: string }> };
+    this.deferredPrompt = e as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
     this.showInstallButton.set(true);
   }
 
+  @HostListener('window:appinstalled')
+  onInstalled() {
+    this.deferredPrompt = null;
+    this.showInstallButton.set(false);
+  }
+
   async installPWA() {
-    if (!this.deferredPrompt) return;
-    this.deferredPrompt.prompt();
-    await this.deferredPrompt.userChoice.then((choiceResult: { outcome: string }) => {
-      if (choiceResult.outcome === 'accepted') {
-        console.log('User accepted the A2HS prompt');
-      } else {
-        console.log('User dismissed the A2HS prompt');
+    const prompt = this.deferredPrompt;
+    this.deferredPrompt = null;
+    if (prompt) {
+      try {
+        await prompt.prompt();
+        if ((await prompt.userChoice).outcome === 'accepted') this.onInstalled();
+        return;
+      } catch {
+        // The browser may have invalidated the saved prompt.
       }
-      this.deferredPrompt = null;
-      this.showInstallButton.set(false);
-    });
+    }
+    this.dialog.open(this.installHelp(), {width: '480px'});
   }
 
   logout(): void {

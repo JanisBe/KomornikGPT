@@ -64,19 +64,24 @@ internal fun GroupForm(
     var name by rememberSaveable { mutableStateOf(group?.name.orEmpty()) }
     var description by rememberSaveable { mutableStateOf(group?.description.orEmpty()) }
     var currencies by rememberSaveable {
-        mutableStateOf(
+        mutableStateOf<List<String>>(
             ArrayList(
                 group?.currencies.orEmpty().ifEmpty { listOf("PLN") })
         )
     }
     var defaultCurrency by rememberSaveable { mutableStateOf(group?.currency.orEmpty().ifBlank { currencies.first() }) }
     var public by rememberSaveable { mutableStateOf(group?.public == true) }
-    var selectedIds by rememberSaveable { mutableStateOf(ArrayList(group?.members.orEmpty().map { it.id })) }
+    var selectedIds by rememberSaveable {
+        mutableStateOf<List<Long>>(
+            ArrayList(
+                group?.members.orEmpty().map { it.id })
+        )
+    }
     var search by rememberSaveable { mutableStateOf("") }
     var inviteName by rememberSaveable { mutableStateOf("") }
     var inviteEmail by rememberSaveable { mutableStateOf("") }
     var sendInvitationEmail by rememberSaveable { mutableStateOf(true) }
-    var invitationFields by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var invitationFields by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     val invitations = invitationFields.chunked(2).map { (invitee, email) -> invitee to email }
     val hasInvitationEmail = invitations.any { (_, email) -> email.isNotBlank() }
     val trimmedInviteName = inviteName.trim()

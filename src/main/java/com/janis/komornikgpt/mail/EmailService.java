@@ -5,6 +5,7 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -28,6 +29,29 @@ public class EmailService {
         this.frontendUrl = env.getProperty("frontend.url");
     }
 
+    private void sendWithTlsRetry(MimeMessage message) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                mailSender.send(message);
+                return;
+            } catch (MailSendException failure) {
+                // Retry only before SMTP submission. A later disconnect may mean delivery succeeded.
+                if (attempt >= 3 || !(failure.getCause() instanceof MessagingException tls)
+                        || !"Could not convert socket to TLS".equals(tls.getMessage())
+                        || !(tls.getCause() instanceof java.net.SocketException)) {
+                    throw failure;
+                }
+                log.warn("SMTP STARTTLS connection interrupted, retrying (attempt {}/3)", attempt + 1);
+                try {
+                    Thread.sleep(1000L * attempt);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                    throw failure;
+                }
+            }
+        }
+    }
+
     @Async
     public void sendVerificationEmail(String email, String token, String username) {
         try {
@@ -45,7 +69,7 @@ public class EmailService {
             helper.setSubject("Witaj w Komorniku!");
             helper.setText(htmlContent, true);
 
-            mailSender.send(message);
+            sendWithTlsRetry(message);
         } catch (MessagingException ex) {
             log.error(ex.getMessage());
         }
@@ -67,7 +91,7 @@ public class EmailService {
             helper.setSubject("Reset hasła");
             helper.setText(htmlContent, true);
 
-            mailSender.send(message);
+            sendWithTlsRetry(message);
         } catch (MessagingException ex) {
             log.error(ex.getMessage());
         }
@@ -89,7 +113,7 @@ public class EmailService {
             helper.setSubject("Ustaw swoje hasło");
             helper.setText(htmlContent, true);
 
-            mailSender.send(message);
+            sendWithTlsRetry(message);
         } catch (MessagingException ex) {
             log.error(ex.getMessage());
         }
@@ -112,7 +136,7 @@ public class EmailService {
             helper.setSubject("Zaproszenie do grupy");
             helper.setText(htmlContent, true);
 
-            mailSender.send(message);
+            sendWithTlsRetry(message);
         } catch (MessagingException ex) {
             log.error("Failed to send group invitation email: {}", ex.getMessage());
         }
@@ -137,7 +161,7 @@ public class EmailService {
             helper.setSubject("Zaproszenie do grupy i ustawienie hasła");
             helper.setText(htmlContent, true);
 
-            mailSender.send(message);
+            sendWithTlsRetry(message);
         } catch (MessagingException ex) {
             log.error("Failed to send group invitation and set password email: {}", ex.getMessage());
         }
@@ -153,7 +177,7 @@ public class EmailService {
             helper.setSubject(subject);
             helper.setText(content, false);
 
-            mailSender.send(message);
+            sendWithTlsRetry(message);
         } catch (MessagingException ex) {
             log.error("Failed to send simple email: {}", ex.getMessage());
         }

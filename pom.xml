@@ -279,6 +279,30 @@
             <properties>
                 <frontend.build.script>run buildProd</frontend.build.script>
             </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>production-aot</id>
+                                <goals>
+                                    <goal>process-aot</goal>
+                                </goals>
+                                <configuration>
+                                    <systemPropertyVariables>
+                                        <logging.file.name>${project.build.directory}/spring-aot.log</logging.file.name>
+                                    </systemPropertyVariables>
+                                    <profiles>
+                                        <profile>prod</profile>
+                                    </profiles>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
         <profile>
             <id>docker-local</id>

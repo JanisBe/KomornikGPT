@@ -35,9 +35,9 @@ KomornikGPT/
 │   └── test/
 ├── pom.xml                               ← Maven root (manages both)
 ├── Dockerfile                            ← Production image
-├── local.Dockerfile                      ← Local dev image
-├── docker-compose.yml                    ← Prod compose
-├── docker-compose-local.yml              ← Local compose (PostgreSQL + pgAdmin)
+├── docker-compose.yml                    ← Local PostgreSQL and MailDev
+├── docker-compose-prod.yml               ← Production app on mojaVM
+├── .github/deploy.sh                     ← Remote deployment and rollback
 ├── prometheus.yml
 └── agents.md                             ← THIS FILE
 ```
@@ -292,11 +292,13 @@ pnpm start           # → ng serve (uses environment.ts & proxy.conf.json)
 ### Docker
 
 ```bash
-# Production image
+# Production image (requires the production Spring AOT initializer)
+./mvnw clean package -Pdocker-build
+cp target/Komornik-*.jar target/app.jar
 docker build -t komornikgpt .
 
-# Local compose (app + postgres + pgadmin)
-docker compose -f docker-compose-local.yml up
+# Local infrastructure for the separate Spring Boot and Angular processes
+docker compose up -d
 ```
 
 ### Maven Profiles
@@ -319,7 +321,8 @@ docker compose -f docker-compose-local.yml up
 | `src/main/resources/application-local.properties`  | Local profile overrides (PostgreSQL localhost, MailDev, debug)      |
 | `src/main/resources/application-prod.properties`   | Prod profile overrides (HTTPS, secure cookies, SMTP, metrics)       |
 | `src/main/frontend/komornik-gpt/src/environments/` | Angular environment files (`environment.ts`, `environment.prod.ts`) |
-| `docker-compose-local.yml`                         | Local infra (PostgreSQL, pgAdmin)                                   |
+| `docker-compose.yml`                               | Local PostgreSQL 15 (5432) and MailDev (SMTP 1025, UI 1080)         |
+| `docker-compose-prod.yml`                          | Production app, TLS, JVM limits, health check and log rotation      |
 | `prometheus.yml`                                   | Prometheus scrape config                                            |
 
 ---
@@ -339,9 +342,10 @@ docker compose -f docker-compose-local.yml up
 
 ## 8. CI/CD
 
-- The production Dockerfile trains Java 25 AOT Cache offline on the extracted JAR. Only training disables
-  Flyway and JDBC metadata access. The final image checks cache loading with a small heap before publication.
-  Deployment logs show JVM AOT status, Spring startup time and elapsed Compose health check time.
+- Maven's docker-build profile runs Spring Boot process-aot with the prod profile. Keep production bean
+  conditions consistent at build and runtime. Docker trains Java 25 AOT Cache with Spring AOT and Flyway
+  against a temporary PostgreSQL on tmpfs without external networking. Only training skips Hibernate schema
+  validation. The final image uses Spring AOT, Leyden and C1 and checks cache loading with a small heap.
 
 - Slow OAuth callbacks and expense creation emit stage timings with a server-generated request ID. Hibernate JDBC
   acquisition and statement timings are nested measurements. Logs contain durations and stage names without SQL or user data.
@@ -350,8 +354,15 @@ docker compose -f docker-compose-local.yml up
 - Pipeline: build Maven (with frontend) → build Docker image → push to registry → deploy
 - Production runs as a single Docker container serving both backend API and Angular SPA as static resources.
 - PWA is enabled and should work offline.
-- After successful build, it pushes the image to the registry, downloads it on the Oracle Linux VM server running in
-  Oracle Cloud Free Tier and runs the application as a docker container.
+- On deploy, build.yml sends docker-compose-prod.yml and the image digest to .github/deploy.sh on mojaVM.
+  Edit the versioned Compose here. The script validates it and pulls the image before replacing
+  /home/opc/docker-compose.yml. If startup fails it restores the prior Compose and local image.
+- Keep /home/opc/.env, .deploy.env (APP_IMAGE), certs/ and logs/ on the VM. For a fresh host populate .env
+  with SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, DB_PASSWORD, ANDROID_APP_LINKS_RELEASE_SHA256,
+  SSL_KEY_STORE_PASSWORD, MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, JWT_SECRET and provider
+  credentials referenced in docker-compose-prod.yml. The first upgrade imports the JDBC URL, database
+  username and Android fingerprint from the old Compose when absent. Never commit their values.
+  Production Compose currently overrides the profile's Hibernate validate setting with update.
 
 ## 9. Android
 
@@ -378,3 +389,6 @@ docker compose -f docker-compose-local.yml up
 - MainViewModel coordinates authentication, navigation and serialized requests. AccountActions, GroupActions,
   ExpenseActions and SettlementActions handle feature operations. SessionHttp owns cookies, CSRF, refresh
   and multipart transport. Models.kt contains shared API types. For local device integration see android/PARITY.md.
+- Android uses HybridTheme (Hybrid.kt) with bundled Manrope, light and dark palettes, locally drawn balance
+  cards and charts. Group rows use member initials and preferred icons and colors.
+  Dashboard.kt owns the signed-in home. Group and settlement screens share memberBalances in Models.kt.

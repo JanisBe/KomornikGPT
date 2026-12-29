@@ -1,0 +1,90 @@
+services:
+  app:
+    image: ${APP_IMAGE:-janisbe/komornik-gpt:latest}
+    container_name: komornik-gpt
+    restart: unless-stopped
+
+    ports:
+      - "443:443"
+      - "80:80"
+
+    environment:
+      # JVM
+      - JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -Xms128m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError
+
+      # Database
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:?required}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:?required}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:?required}
+      - SPRING_SQL_INIT_MODE=never
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_FLYWAY_ENABLED=true
+
+      # Spring
+      - SPRING_PROFILES_ACTIVE=prod
+      - ANDROID_APP_LINKS_RELEASE_SHA256=${ANDROID_APP_LINKS_RELEASE_SHA256:?required}
+
+      # SSL
+      - SERVER_SSL_KEY_STORE=/certs/komornik.uno.p12
+      - SERVER_SSL_KEY_STORE_PASSWORD=${SSL_KEY_STORE_PASSWORD:?required}
+      - SERVER_SSL_KEY_STORE_TYPE=PKCS12
+      - SERVER_SSL_KEY_ALIAS=tomcat
+      - SERVER_PORT=443
+
+      # OAuth - Google
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-${SOCIAL_AUTH_GOOGLE_CLIENT_ID:-}}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-${SOCIAL_AUTH_GOOGLE_CLIENT_SECRET:-}}
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-${SOCIAL_AUTH_GOOGLE_CLIENT_ID:-}}
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-${SOCIAL_AUTH_GOOGLE_CLIENT_SECRET:-}}
+
+      # OAuth - Facebook
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID:-${SOCIAL_AUTH_FACEBOOK_APP_ID:-}}
+      - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET:-${SOCIAL_AUTH_FACEBOOK_APP_SECRET:-}}
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID=${FACEBOOK_APP_ID:-${SOCIAL_AUTH_FACEBOOK_APP_ID:-}}
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET=${FACEBOOK_APP_SECRET:-${SOCIAL_AUTH_FACEBOOK_APP_SECRET:-}}
+
+      # OAuth - GitHub
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-${SOCIAL_AUTH_GITHUB_CLIENT_ID:-}}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-${SOCIAL_AUTH_GITHUB_CLIENT_SECRET:-}}
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-${SOCIAL_AUTH_GITHUB_CLIENT_ID:-}}
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-${SOCIAL_AUTH_GITHUB_CLIENT_SECRET:-}}
+
+      # Mail
+      - SPRING_MAIL_HOST=${MAIL_HOST:?required}
+      - SPRING_MAIL_PORT=${MAIL_PORT:?required}
+      - SPRING_MAIL_USERNAME=${MAIL_USERNAME:?required}
+      - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:?required}
+      - SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true
+      - SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
+
+      # JWT
+      - JWT_SECRET=${JWT_SECRET:?required}
+
+      # Logging
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=INFO
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB=INFO
+      - LOGGING_LEVEL_ORG_APACHE_TOMCAT=INFO
+
+    healthcheck:
+      test: "exec curl --fail --silent --show-error --insecure --max-time 8 https://127.0.0.1/actuator/health"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - komornik-network
+
+    volumes:
+      - ./certs:/certs:ro
+      - ./logs:/app/logs
+
+networks:
+  komornik-network:
+    driver: bridge

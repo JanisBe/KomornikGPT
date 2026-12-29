@@ -34,6 +34,11 @@ jobs:
       # Frontend
       # ==============================
 
+      - name: Validate production deployment files
+        run: |
+          sh -n .github/deploy.sh
+          docker compose -f docker-compose-prod.yml config --no-interpolate --quiet
+
       - name: Install pnpm
         uses: pnpm/action-setup@v6
         with:
@@ -186,14 +191,15 @@ jobs:
         env:
           PROJECT_VERSION: ${{ needs.build-and-test.outputs.version }}
         run: |
-          echo "SHORT_SHA=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-          echo "FULL_SHA=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          echo "VERSION=$PROJECT_VERSION" >> "$GITHUB_OUTPUT"
-          echo "BUILD_DATE=$(date -u +'%Y%m%d')" >> "$GITHUB_OUTPUT"
-
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "TAG=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
-          fi
+          {
+            echo "SHORT_SHA=${GITHUB_SHA:0:7}"
+            echo "FULL_SHA=$GITHUB_SHA"
+            echo "VERSION=$PROJECT_VERSION"
+            echo "BUILD_DATE=$(date -u +'%Y%m%d')"
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "TAG=${GITHUB_REF#refs/tags/}"
+            fi
+          } >> "$GITHUB_OUTPUT"
 
       # ==============================
       # Docker Hub
@@ -238,109 +244,24 @@ jobs:
       # Production deployment
       # ==============================
 
+      - name: Prepare production Compose
+        id: compose
+        run: echo "config=$(base64 -w0 docker-compose-prod.yml)" >> "$GITHUB_OUTPUT"
+
       - name: Deploy application via SSH
         uses: appleboy/ssh-action@v1
         env:
+          COMPOSE_B64: ${{ steps.compose.outputs.config }}
           NEW_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/komornik-gpt@${{ steps.docker-build.outputs.digest }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USERNAME }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           fingerprint: ${{ secrets.SERVER_SSH_FINGERPRINT }}
-          envs: NEW_IMAGE
+          envs: NEW_IMAGE,COMPOSE_B64
           command_timeout: 30m
-          script: |
-            set -eu
-            
-            cd /home/opc
-            
-            compose() {
-              docker compose \
-                --env-file .env \
-                --env-file .deploy.env \
-                "$@"
-            }
-            
-            echo "Deploying image: $NEW_IMAGE"
-            
-            compose config --quiet
-            
-            PREVIOUS_CONTAINER=$(compose ps -a -q app)
-            PREVIOUS_IMAGE=""
-            ROLLBACK_IMAGE="komornik-gpt-rollback:local"
-            
-            if [ -n "$PREVIOUS_CONTAINER" ]; then
-              PREVIOUS_IMAGE=$(docker inspect \
-                --format='{{.Image}}' \
-                "$PREVIOUS_CONTAINER")
-            
-              docker image tag \
-                "$PREVIOUS_IMAGE" \
-                "$ROLLBACK_IMAGE"
-            
-              echo "Previous image secured for rollback"
-            fi
-            
-            export APP_IMAGE="$NEW_IMAGE"
-            
-            echo "Pulling new image..."
-            compose pull app
-            
-            echo "Starting new container..."
-            START_TIME=$(date +%s)
-            
-            if compose up -d \
-              --no-deps \
-              --pull never \
-              --wait \
-              --wait-timeout 600 \
-              app; then
-            
-              echo "Deployment successful"
-              echo "Compose startup including health checks (seconds) $(( $(date +%s) - START_TIME ))"
-              compose logs --no-color app 2>&1 | grep -E 'Using AOT-linked classes|\[warning\]\[aot\]|Starting AOT-processed|Started KomornikApp in' || echo "Startup metrics unavailable"
-            
-              printf 'APP_IMAGE=%s\n' "$NEW_IMAGE" \
-                > .deploy.env.tmp
-            
-              mv .deploy.env.tmp .deploy.env
-            
-            else
-            
-              echo "Deployment failed"
-            
-              compose logs --tail=100 app || true
-            
-              if [ -n "$PREVIOUS_IMAGE" ]; then
-            
-                echo "Rolling back to previous image..."
-            
-                export APP_IMAGE="$ROLLBACK_IMAGE"
-            
-                if compose up -d \
-                  --no-deps \
-                  --pull never \
-                  --wait \
-                  --wait-timeout 600 \
-                  app; then
-            
-                  printf 'APP_IMAGE=%s\n' "$ROLLBACK_IMAGE" \
-                    > .deploy.env.tmp
-            
-                  mv .deploy.env.tmp .deploy.env
-            
-                  echo "Rollback successful"
-            
-                else
-                  echo "Rollback failed"
-                fi
-            
-              else
-                echo "No previous container available"
-              fi
-            
-              exit 1
-            fi
+          script_path: .github/deploy.sh
+
       # ==============================
       # Deployment summary
       # ==============================

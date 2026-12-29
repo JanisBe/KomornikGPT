@@ -46,6 +46,7 @@ public class SecurityConfig {
             "/*.json",
             "/*.css",
             "/*.js",
+            "/media/*.woff2",
             "/manifest.webmanifest",
             "/icons/**",
             "/assets/**"

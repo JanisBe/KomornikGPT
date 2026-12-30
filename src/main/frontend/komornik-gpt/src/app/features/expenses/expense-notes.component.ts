@@ -1,7 +1,7 @@
 import {MatDialog} from '@angular/material/dialog';
 import {ConfirmDialogComponent} from '../../shared/ui/confirm-dialog.component';
 import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, inject, input, output, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, effect, inject, input, output, signal} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIcon} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
@@ -10,9 +10,100 @@ import {ExpenseNote, ExpenseToolsService} from '../../core/services/expense-tool
 import {NotificationService} from '../../core/services/notification.service';
 
 @Component({
+  selector: 'app-attachment-preview',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (url(); as src) {
+      <button class="thumbnail" type="button" (click)="viewer.showModal()"
+              [attr.aria-label]="'Powiększ ' + note().filename">
+        <img [src]="src" alt="" (error)="url.set(null)"/>
+      </button>
+      <dialog #viewer [attr.aria-label]="note().filename">
+        <button type="button" (click)="viewer.close()">Zamknij</button>
+        <img [src]="src" [alt]="note().filename || 'Załącznik'"/>
+      </dialog>
+    } @else if (url() === null) {
+      <small>Podgląd niedostępny</small>
+    }
+  `,
+  styles: `
+    .thumbnail {
+      display: block;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: zoom-in;
+    }
+
+    .thumbnail img {
+      display: block;
+      width: 116px;
+      height: 116px;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+
+    dialog {
+      background: #101515;
+      padding: 12px;
+      border: none;
+      border-radius: 16px;
+    }
+
+    dialog::backdrop {
+      background: #000c;
+    }
+
+    dialog button {
+      display: block;
+      margin-left: auto;
+      padding: 12px;
+      cursor: pointer;
+      color: white;
+      background: transparent;
+      border: none;
+    }
+
+    dialog img {
+      display: block;
+      max-width: 90vw;
+      max-height: 80dvh;
+      object-fit: contain;
+    }
+  `
+})
+class AttachmentPreviewComponent {
+  readonly expenseId = input.required<number>();
+  readonly note = input.required<ExpenseNote>();
+  readonly url = signal<string | null | undefined>(undefined);
+  private readonly api = inject(ExpenseToolsService);
+
+  constructor() {
+    effect(cleanup => {
+      const note = this.note();
+      this.url.set(undefined);
+      let src: string | undefined;
+      const request = this.api.download(this.expenseId(), note.id).subscribe({
+        next: blob => {
+          const type = note.filename?.endsWith('.png') ? 'image/png' : 'image/jpeg';
+          src = URL.createObjectURL(blob.slice(0, blob.size, type));
+          this.url.set(src);
+        },
+        error: () => this.url.set(null)
+      });
+      cleanup(() => {
+        request.unsubscribe();
+        if (src) URL.revokeObjectURL(src);
+      });
+    });
+  }
+}
+
+@Component({
   selector: 'app-expense-notes',
   standalone: true,
-  imports: [DatePipe, MatButtonModule, MatIcon, MatFormFieldModule, MatInputModule],
+  imports: [AttachmentPreviewComponent, DatePipe, MatButtonModule, MatIcon, MatFormFieldModule, MatInputModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <details (toggle)="opened($event)">
@@ -31,6 +122,9 @@ import {NotificationService} from '../../core/services/notification.service';
           }
           <p>{{ note.body }}</p>
           @if (note.filename) {
+            @if (note.filename.endsWith('.jpeg') || note.filename.endsWith('.jpg') || note.filename.endsWith('.png')) {
+              <app-attachment-preview [expenseId]="expenseId()!" [note]="note"/>
+            }
             <button mat-button type="button" (click)="download(note)">
               <mat-icon>download</mat-icon>
               {{ note.filename }}

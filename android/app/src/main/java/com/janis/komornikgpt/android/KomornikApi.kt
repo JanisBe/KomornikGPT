@@ -36,6 +36,15 @@ internal class KomornikApi(baseUrl: String, sessionStorage: SessionStorage? = nu
         JSONObject(http.request("/api/auth/mobile/exchange", "POST", payload)).getLong("id")
     }
 
+    suspend fun passkeyOptions(): String = withContext(Dispatchers.IO) {
+        val options = JSONObject(http.publicPost("/webauthn/authenticate/options", JSONObject()))
+        options.put("userVerification", "required").toString()
+    }
+
+    suspend fun authenticatePasskey(assertion: String): Long = withContext(Dispatchers.IO) {
+        JSONObject(http.publicPost("/login/webauthn", JSONObject(assertion))).getLong("id")
+    }
+
     suspend fun beginGoogleSignIn(challenge: String): GoogleChallenge = withContext(Dispatchers.IO) {
         val result =
             JSONObject(http.publicPost("/api/auth/mobile/google/challenge", JSONObject().put("challenge", challenge)))

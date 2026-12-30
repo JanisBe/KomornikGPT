@@ -18,7 +18,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AnalyticsService {
     private final GroupRepository groups;
-    private final ExpenseRepository expenses;
+    private final ExpenseReadRepository expenses;
     private final ActivityRepository events;
     private final ActivityService activity;
 
@@ -28,16 +28,7 @@ public class AnalyticsService {
         var ids = groups.findByUsers_Id(userId).stream().map(Group::getId).toList();
         if (ids.isEmpty()) return new AnalyticsDto(List.of(), List.of());
 
-        var entries = expenses.forAnalytics(ids).stream().map(e -> {
-            var shares = e.getSplits().stream().filter(s -> userId.equals(s.getUser().getId()))
-                    .map(ExpenseSplit::getAmountOwed).reduce(BigDecimal.ZERO, BigDecimal::add);
-            var category = e.getCategory() == null ? ExpenseCategory.NO_CATEGORY_GENERAL : e.getCategory();
-            return new AnalyticsDto.Entry(e.getId(), e.getGroup().getId(), e.getDescription(),
-                    (e.getDate() == null ? e.getCreatedAt() : e.getDate()).toLocalDate(), category.getSubCategory(),
-                    e.getCurrency(), e.getAmount(), e.getPayer().getId(), ActivityDto.label(e.getPayer()), shares,
-                    Boolean.TRUE.equals(e.getPaid()), e.getSplits().stream()
-                    .filter(s -> s.getAmountOwed().signum() > 0).map(s -> s.getUser().getId()).toList());
-        }).toList();
+        var entries = expenses.entries(ids, userId);
 
         Map<Period, BigDecimal> changes = new HashMap<>();
         for (Activity event : events.findByGroupIdInAndExpenseIdIsNotNull(ids)) {

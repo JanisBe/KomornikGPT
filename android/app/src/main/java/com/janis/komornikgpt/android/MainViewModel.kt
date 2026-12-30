@@ -97,6 +97,13 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         signedIn(api.login(email.trim(), password))
     }
 
+    fun passkeySignIn(scope: CoroutineScope, selectCredential: suspend (String) -> String?) =
+        runRequest(login = true, scope = scope) {
+            if (!BuildConfig.BACKEND_URL.startsWith(HTTPS_)) return@runRequest
+            val assertion = selectCredential(api.passkeyOptions()) ?: return@runRequest
+            signedIn(api.authenticatePasskey(assertion))
+        }
+
     fun googleSignIn(scope: CoroutineScope, selectCredential: suspend (GoogleChallenge) -> String?) =
         runRequest(login = true, scope = scope) {
             if (!BuildConfig.BACKEND_URL.startsWith(HTTPS_)) return@runRequest

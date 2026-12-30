@@ -52,7 +52,7 @@ public class ExpenseService {
     @Transactional(rollbackFor = java.io.IOException.class)
     public Expense createWithNote(CreateExpenseRequest request, Principal principal, String body,
                                   org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
-        Expense expense = createExpense(request, principal);
+        Expense expense = createExpenseInTransaction(request, principal);
         notes.add(expense.getId(), principal.getName(), body, file);
         return expense;
     }
@@ -79,6 +79,10 @@ public class ExpenseService {
 
     @Transactional
     public Expense createExpense(CreateExpenseRequest request, Principal principal) {
+        return createExpenseInTransaction(request, principal);
+    }
+
+    private Expense createExpenseInTransaction(CreateExpenseRequest request, Principal principal) {
         Group group = measure("membership", () -> lockGroup(request.groupId(), principal));
 
         User payer = measure("payer_lookup", () -> userRepository.findById(request.payerId()))
@@ -195,7 +199,7 @@ public class ExpenseService {
     }
 
     public boolean hasUnpaidExpenses(Long groupId) {
-        return !expenseRepository.findAllByGroup_IdAndPaidFalse(groupId).isEmpty();
+        return expenseRepository.existsByGroup_IdAndPaidFalse(groupId);
     }
 
     @Transactional

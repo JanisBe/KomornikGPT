@@ -359,8 +359,15 @@ docker compose up -d
   Custom resource, reflection and serialization metadata lives under src/main/resources/META-INF/native-image.
   The native smoke test uses isolated PostgreSQL, MailDev and a disposable TLS certificate to check startup,
   Flyway, the Angular shell, password login and dashboard access before publication. smoke-passkey.cjs
-  registers a virtual Chrome credential and signs in with a fresh cookie jar. WebAuthnCredential fetches
-  its owner eagerly because the native image cannot create Hibernate proxies during login.
+  registers a virtual Chrome credential and signs in with a fresh cookie jar. smoke-domain.cjs checks
+  refresh without an access token and exercises two members, expenses, notes, undo and settlement.
+  Hibernate runs Maven bytecode enhancement at process-classes before Spring AOT. Keep expense
+  and group to-one associations lazy, fetch relations used by DTOs explicitly and run native smoke tests.
+  Dashboard and settlement reads aggregate payments and shares separately. Analytics uses PostgreSQL
+  aggregation to avoid materializing the full entity graph.
+  Run `bash .github/smoke-native.sh --benchmark IMAGE` with Docker and Node for an isolated 10,000-expense
+  test. Compare images sequentially on an idle host. Each endpoint gets two warmups and five measured
+  requests. SQL counts average all seven. VmHWM is cumulative for the process.
   Deployment logs include PID 1
   memory at health check time. Compare memory again at similar uptime and traffic.
 

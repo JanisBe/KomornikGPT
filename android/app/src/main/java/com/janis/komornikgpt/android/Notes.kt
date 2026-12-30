@@ -1,5 +1,12 @@
 package com.janis.komornikgpt.android
 
+import android.graphics.BitmapFactory
+import android.util.Log
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -45,6 +52,12 @@ internal data class NoteInput(val body: String, val attachment: ByteArray? = nul
     }
 }
 
+private fun File.deleteTempFile() {
+    if (!delete() && exists()) {
+        Log.w("Notes", "Failed to delete temporary attachment file")
+    }
+}
+
 private fun Context.cameraFile(name: String) = File(File(cacheDir, "exports").apply { mkdirs() }, name)
 private fun Context.cameraUri(name: String) = FileProvider.getUriForFile(this, "$packageName.exports", cameraFile(name))
 
@@ -68,7 +81,7 @@ internal fun Notes(id: Long?, note: NoteInput, change: (NoteInput) -> Unit) {
                         }
                     }
                 } finally {
-                    file.delete()
+                    file.deleteTempFile()
                 }
             }
         }
@@ -92,21 +105,26 @@ internal fun Notes(id: Long?, note: NoteInput, change: (NoteInput) -> Unit) {
                 invalid = bytes.size !in 1..8388608
                 change(latest.copy(attachment = bytes.takeUnless { invalid }))
             } finally {
-                temp?.delete()
+                temp?.deleteTempFile()
             }
         }
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { read(it) } }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) {
-        if (it) read(context.cameraUri(photo), context.cameraFile(photo)) else context.cameraFile(photo).delete()
+        val file = context.cameraFile(photo)
+        if (it) read(context.cameraUri(photo), file) else file.deleteTempFile()
     }
     Text("Komentarze i załączniki", style = MaterialTheme.typography.titleMedium)
     if (id != null) Resource(revision, { repo.notes(id) }) { rows, _ ->
         rows.forEach { row ->
             val key = row.getLong("id")
             Text(row.str("author") + " · " + row.str("postedAt").take(10) + "  " + row.str("body"))
-            if (row.str("filename").isNotEmpty()) TextButton({ download = key; save.launch(row.str("filename")) }) {
+            val filename = row.str("filename")
+            if (filename.substringAfterLast('.').lowercase() in listOf("jpeg", "jpg", "png")) {
+                key(id, key) { AttachmentPreview(id, key, filename) }
+            }
+            if (filename.isNotEmpty()) TextButton({ download = key; save.launch(row.str("filename")) }) {
                 Text("Pobierz " + row.str("filename"))
             }
             if (row.optBoolean("mine")) {
@@ -144,4 +162,60 @@ internal fun Notes(id: Long?, note: NoteInput, change: (NoteInput) -> Unit) {
     if (id != null && (note.body.isNotBlank() || note.attachment != null)) {
         Button({ run { repo.addNote(id, note); change(NoteInput("")); revision++ } }) { Text("Dodaj wpis") }
     }
+}
+
+@Composable
+private fun AttachmentPreview(expense: Long, note: Long, filename: String) {
+    val repo = LocalWorkspace.current
+    val cache = LocalContext.current.cacheDir
+    var expanded by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val file by produceState<File?>(null) {
+        try {
+            val temp = File.createTempFile("preview", ".tmp", cache)
+            try {
+                repo.download(expense, note, temp)
+                value = temp
+                awaitCancellation()
+            } finally {
+                temp.deleteTempFile()
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            failed = true
+        }
+    }
+    val source = file
+    if (failed) Text("Podgląd niedostępny")
+    else if (source == null) LinearProgressIndicator()
+    else {
+        PreviewImage(
+            source, 384, "Powiększ $filename",
+            Modifier.clickable { expanded = true }.size(116.dp)
+        )
+        if (expanded) Dialog({ expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.safeDrawingPadding().padding(12.dp)) {
+                    TextButton({ expanded = false }) { Text("Zamknij") }
+                    PreviewImage(source, 2560, filename, Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewImage(file: File, limit: Int, label: String, modifier: Modifier) {
+    val bitmap by produceState<android.graphics.Bitmap?>(null, file, limit) {
+        value = withContext(Dispatchers.IO) {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, options)
+            options.inJustDecodeBounds = false
+            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > limit) {
+                options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
+            }
+            BitmapFactory.decodeFile(file.path, options)
+        }
+    }
+    bitmap?.let { Image(it.asImageBitmap(), label, modifier) }
 }

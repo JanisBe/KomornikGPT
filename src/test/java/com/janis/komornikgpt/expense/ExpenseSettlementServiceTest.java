@@ -23,6 +23,9 @@ import static org.mockito.Mockito.*;
 class ExpenseSettlementServiceTest {
 
     @Mock
+    private ExpenseReadRepository reads;
+
+    @Mock
     private ExpenseRepository expenseRepository;
 
     @Mock
@@ -91,7 +94,7 @@ class ExpenseSettlementServiceTest {
         expenses.add(expense1);
         expenses.add(expense2);
 
-        when(expenseRepository.findAllByGroup_IdAndPaidFalse(groupId)).thenReturn(expenses);
+        mockBalances(groupId);
 
         // When
         List<SettlementDto> result = expenseSettlementService.getSettlementDtos(groupId, false);
@@ -107,7 +110,7 @@ class ExpenseSettlementServiceTest {
 
         assertTrue(foundUser3ToUser1, "Nie znaleziono rozliczenia z Piotr do Jan na kwotę 100");
 
-        verify(expenseRepository).findAllByGroup_IdAndPaidFalse(groupId);
+        verify(reads).openBalances(List.of(groupId));
     }
 
     @Test
@@ -122,7 +125,7 @@ class ExpenseSettlementServiceTest {
 
         expenses.add(expense1);
 
-        when(expenseRepository.findAllByGroup_IdAndPaidFalse(groupId)).thenReturn(expenses);
+        mockBalances(groupId);
 
         // When
         List<Settlement> result = expenseSettlementService.processSettlementsForGroup(groupId, false);
@@ -147,7 +150,7 @@ class ExpenseSettlementServiceTest {
         assertTrue(foundSettlement1);
         assertTrue(foundSettlement2);
 
-        verify(expenseRepository).findAllByGroup_IdAndPaidFalse(groupId);
+        verify(reads).openBalances(List.of(groupId));
         verifyNoInteractions(nbpExchangeService);
     }
 
@@ -167,7 +170,7 @@ class ExpenseSettlementServiceTest {
         expenses.add(expensePLN);
         expenses.add(expenseEUR);
 
-        when(expenseRepository.findAllByGroup_IdAndPaidFalse(groupId)).thenReturn(expenses);
+        mockBalances(groupId);
         // Użycie doReturn zamiast when dla uniknięcia problemu z dokładnością liczb zmiennoprzecinkowych
         doReturn(BigDecimal.valueOf(100)).when(nbpExchangeService).convertToPln(any(BigDecimal.class), eq(eur));
 
@@ -176,7 +179,7 @@ class ExpenseSettlementServiceTest {
 
         // Then
         assertEquals(1, result.size());
-        Settlement settlement = result.get(0);
+        Settlement settlement = result.getFirst();
 
         // Porównujemy na podstawie ID, zamiast bezpośrednio obiekty User
         assertEquals(user1.getId(), settlement.from().getId());
@@ -184,7 +187,7 @@ class ExpenseSettlementServiceTest {
         assertEquals(BigDecimal.valueOf(50).stripTrailingZeros(), settlement.amount().stripTrailingZeros());
         assertEquals(pln, settlement.currency());
 
-        verify(expenseRepository).findAllByGroup_IdAndPaidFalse(groupId);
+        verify(reads).openBalances(List.of(groupId));
         verify(nbpExchangeService).convertToPln(any(BigDecimal.class), eq(eur));
     }
 
@@ -280,7 +283,7 @@ class ExpenseSettlementServiceTest {
         expenses.add(expenseEUR);
         expenses.add(expenseCZK);
 
-        when(expenseRepository.findAllByGroup_IdAndPaidFalse(groupId)).thenReturn(expenses);
+        mockBalances(groupId);
 
         // When
         List<Settlement> result = expenseSettlementService.processSettlementsForGroup(groupId, false);
@@ -305,7 +308,7 @@ class ExpenseSettlementServiceTest {
         // Wynik będzie różny w zależności od algorytmu, więc nie możemy dokładnie określić
         // oczekiwanej liczby rozliczeń, ale każda waluta powinna być reprezentowana
 
-        verify(expenseRepository).findAllByGroup_IdAndPaidFalse(groupId);
+        verify(reads).openBalances(List.of(groupId));
     }
 
     @Test
@@ -324,7 +327,17 @@ class ExpenseSettlementServiceTest {
         assertEquals(pln, updated.currency());
     }
 
-    // Helper methods
+    private void mockBalances(Long groupId) {
+        List<BalanceRow> rows = new ArrayList<>();
+        for (Expense expense : expenses) {
+            rows.add(new BalanceRow(groupId, expense.getCurrency(), expense.getPayer(), expense.getAmount()));
+            for (ExpenseSplit split : expense.getSplits()) {
+                rows.add(new BalanceRow(groupId, expense.getCurrency(), split.getUser(), split.getAmountOwed().negate()));
+            }
+        }
+        when(reads.openBalances(List.of(groupId))).thenReturn(rows);
+    }
+
     private Expense createExpense(Long id, User payer, BigDecimal amount, Currency currency) {
         Expense expense = new Expense();
         expense.setId(id);

@@ -8,12 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class ExpenseSettlementService {
 
+    private final ExpenseReadRepository reads;
     private final ExpenseRepository expenseRepository;
     private final NBPExchangeService nbpExchangeService;
 
@@ -25,23 +25,18 @@ public class ExpenseSettlementService {
 
     public List<Settlement> processSettlementsForGroup(Long groupId, boolean recalculate) {
 
-        List<Expense> expenses = expenseRepository.findAllByGroup_IdAndPaidFalse(groupId);
-        return calculateSettlements(expenses, recalculate);
+        return calculateSettlements(reads.openBalances(List.of(groupId)), recalculate);
     }
 
-    List<Settlement> calculateSettlements(List<Expense> expenses, boolean recalculate) {
-        Map<Currency, List<Expense>> expensesByCurrency = expenses.stream()
-                .collect(Collectors.groupingBy(Expense::getCurrency));
-
-        List<Settlement> allSettlements = new ArrayList<>();
-
-        for (Map.Entry<Currency, List<Expense>> entry : expensesByCurrency.entrySet()) {
-            Currency currency = entry.getKey();
-            List<Expense> currencyExpenses = entry.getValue();
-
-            List<Settlement> settlements = settlePerCurrency(currencyExpenses, currency);
-            allSettlements.addAll(settlements);
+    List<Settlement> calculateSettlements(List<BalanceRow> rows, boolean recalculate) {
+        Map<Currency, Map<User, BigDecimal>> balances = new EnumMap<>(Currency.class);
+        for (BalanceRow row : rows) {
+            balances.computeIfAbsent(row.currency(), ignored -> new HashMap<>())
+                    .merge(row.user(), row.amount(), BigDecimal::add);
         }
+        List<Settlement> allSettlements = new ArrayList<>();
+        balances.forEach((currency, amounts) -> allSettlements.addAll(minimizeTransfers(amounts, currency)));
+
         if (recalculate) {
             Map<String, Settlement> plnMap = new HashMap<>();
 
@@ -71,25 +66,6 @@ public class ExpenseSettlementService {
         }
 
         return allSettlements;
-    }
-
-    private List<Settlement> settlePerCurrency(List<Expense> expenses, Currency currency) {
-        Map<User, BigDecimal> balances = new HashMap<>();
-
-        for (Expense expense : expenses) {
-            User payer = expense.getPayer();
-            BigDecimal amount = expense.getAmount();
-
-            balances.merge(payer, amount, BigDecimal::add);
-
-            for (ExpenseSplit split : expense.getSplits()) {
-                User participant = split.getUser();
-                BigDecimal share = split.getAmountOwed();
-                balances.merge(participant, share.negate(), BigDecimal::add);
-            }
-        }
-
-        return minimizeTransfers(balances, currency);
     }
 
     public List<Settlement> simplifySettlements(List<Settlement> settlements) {

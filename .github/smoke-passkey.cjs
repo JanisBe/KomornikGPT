@@ -1,27 +1,9 @@
-const {execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright-core');
+const {request, origin} = require('./smoke-http.cjs');
 
 // Keep the app and its cookies in the isolated Docker network. Chrome only
 // performs the WebAuthn ceremonies against a local, intercepted document.
-const app = process.argv[2];
-const origin = 'https://localhost';
-
-function request(cookies, path, body) {
-    const args = ['exec', '-i', app, 'curl', '-ksS', '-b', cookies, '-c', cookies];
-    if (body) {
-        const token = execFileSync('docker', ['exec', app, 'awk', '$6=="XSRF-TOKEN" {print $7}', cookies],
-            {encoding: 'utf8'}).trim();
-        assert.ok(token, 'Missing XSRF cookie');
-        args.push('-H', 'X-XSRF-TOKEN: ' + token, '--json', '@-');
-    }
-    const response = execFileSync('docker', [...args, '-w', '\n%{http_code}', origin + path], {
-        input: body && JSON.stringify(body), encoding: 'utf8', timeout: 15000
-    });
-    assert.equal(response.slice(-3), '200', path);
-    return response.slice(0, -4);
-}
-
 async function testPasskey() {
     const browser = await chromium.launch({channel: 'chrome'});
     try {

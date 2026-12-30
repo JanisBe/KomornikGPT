@@ -19,10 +19,11 @@ import static org.mockito.Mockito.*;
 class DashboardServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final GroupRepository groups = mock(GroupRepository.class);
+    private final ExpenseReadRepository reads = mock(ExpenseReadRepository.class);
     private final ExpenseRepository expenses = mock(ExpenseRepository.class);
     private final NBPExchangeService rates = mock(NBPExchangeService.class);
-    private final DashboardService service = new DashboardService(users, groups, expenses,
-            new ExpenseSettlementService(expenses, rates), rates);
+    private final DashboardService service = new DashboardService(users, groups, reads, expenses,
+            new ExpenseSettlementService(reads, expenses, rates), rates);
     private final User me = User.builder().id(1L).name("Ala").build();
     private final User other = User.builder().id(2L).name("Ala").build();
 
@@ -34,7 +35,7 @@ class DashboardServiceTest {
     @Test
     void emptyMembershipDoesNotQueryExpenses() {
         assertTrue(service.load("ala", false).groups().isEmpty());
-        verifyNoInteractions(expenses, rates);
+        verifyNoInteractions(reads, expenses, rates);
     }
 
     @Test
@@ -43,10 +44,13 @@ class DashboardServiceTest {
         var b = group(20L);
         var ids = List.of(10L, 20L);
         when(groups.findByUsers_Id(1L)).thenReturn(List.of(a, b));
-        when(expenses.findOpenForDashboard(ids)).thenReturn(List.of(
-                expense(a, me, other, "80.05", Currency.PLN),
-                expense(b, other, me, "20.10", Currency.PLN),
-                expense(b, other, me, "10.00", Currency.EUR)));
+        when(reads.openBalances(ids)).thenReturn(List.of(
+                new BalanceRow(10L, Currency.PLN, me, new BigDecimal("80.05")),
+                new BalanceRow(10L, Currency.PLN, other, new BigDecimal("-80.05")),
+                new BalanceRow(20L, Currency.PLN, other, new BigDecimal("20.10")),
+                new BalanceRow(20L, Currency.PLN, me, new BigDecimal("-20.10")),
+                new BalanceRow(20L, Currency.EUR, other, new BigDecimal("10.00")),
+                new BalanceRow(20L, Currency.EUR, me, new BigDecimal("-10.00"))));
         Expense paid = expense(a, me, other, "100.00", Currency.PLN);
         paid.setPaid(true);
         when(expenses.findRecentForDashboard(ids, PageRequest.of(0, 8))).thenReturn(List.of(paid));

@@ -1,10 +1,9 @@
 package com.janis.komornikgpt.android
 
-import androidx.core.content.edit
 import android.app.DatePickerDialog
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,18 +17,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,12 +37,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -76,23 +77,35 @@ internal fun ExpenseForm(
 ) {
     val previousMembers = expense?.splits.orEmpty().map { Member(it.userId, it.name, "", "") }
     val previousPayer = expense?.let { Member(it.payerId, it.payer, "", "") }
-    val members = (group.members + previousMembers + listOfNotNull(previousPayer)).distinctBy { it.id }
-    val currencyOptions = (group.currencies + listOfNotNull(group.currency, expense?.currency))
-        .filter { it.isNotBlank() }.distinct()
+    val members =
+        (group.members + previousMembers + listOfNotNull(previousPayer)).distinctBy { it.id }
+    val currencyOptions =
+        (group.currencies + listOfNotNull(group.currency, expense?.currency))
+            .filter { it.isNotBlank() }
+            .distinct()
     var description by rememberSaveable { mutableStateOf(expense?.description.orEmpty()) }
-    var amountText by rememberSaveable { mutableStateOf(expense?.amount?.toPlainString().orEmpty()) }
+    var amountText by rememberSaveable {
+        mutableStateOf(expense?.amount?.toPlainString().orEmpty())
+    }
     var dateEpochDay by rememberSaveable {
         mutableStateOf((expense?.date?.toLocalDate() ?: LocalDate.now()).toEpochDay())
     }
     var currency by rememberSaveable {
         mutableStateOf(
-            expense?.currency ?: group.currency.ifBlank { currencyOptions.firstOrNull().orEmpty() })
+            expense?.currency ?: group.currency.ifBlank { currencyOptions.firstOrNull().orEmpty() }
+        )
     }
-    var payerId by rememberSaveable { mutableStateOf(expense?.payerId ?: members.firstOrNull()?.id) }
-    var category by rememberSaveable { mutableStateOf(expense?.category.orEmpty().ifBlank { "NO_CATEGORY_GENERAL" }) }
+    var payerId by rememberSaveable {
+        mutableStateOf(expense?.payerId ?: members.firstOrNull()?.id)
+    }
+    var category by rememberSaveable {
+        mutableStateOf(expense?.category.orEmpty().ifBlank { "NO_CATEGORY_GENERAL" })
+    }
     var splitAmounts by rememberSaveable {
         val savedAmounts = expense?.splits.orEmpty().associate { it.userId to it.amount }
-        mutableStateOf<List<String>>(ArrayList(members.map { savedAmounts[it.id]?.toPlainString() ?: "0" }))
+        mutableStateOf<List<String>>(
+            ArrayList(members.map { savedAmounts[it.id]?.toPlainString() ?: "0" })
+        )
     }
     var splitMember by rememberSaveable { mutableStateOf(members.firstOrNull()?.id) }
     var showSplitOptions by rememberSaveable { mutableStateOf(false) }
@@ -114,128 +127,199 @@ internal fun ExpenseForm(
     val sum = shares.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
     val date = LocalDate.ofEpochDay(dateEpochDay)
     val selectedPayer = members.firstOrNull { it.id == payerId }
-    val valid = description.isNotBlank() && currency.isNotBlank() &&
-            selectedPayer != null && amount != null &&
-            shares.none { it == null } && sum.compareTo(amount) == 0
+    val valid =
+        description.isNotBlank() &&
+                currency.isNotBlank() &&
+                selectedPayer != null &&
+                amount != null &&
+                shares.none { it == null } &&
+                sum.compareTo(amount) == 0
     val run = rememberOperation()
     val canSave =
-        valid && !state.busy && quick.isBlank() && (!editing || (note.body.isBlank() && note.attachment == null))
+        valid &&
+                !state.busy &&
+                quick.isBlank() &&
+                (!editing || (note.body.isBlank() && note.attachment == null))
     pending?.let { candidate ->
         AlertDialog(
-            { pending = null }, title = { Text("Podobny wydatek już istnieje") },
-            confirmButton = { TextButton({ pending = null; onSave(candidate, copy) }) { Text("Zapisz mimo to") } },
-            dismissButton = { TextButton({ pending = null }) { Text("Anuluj") } })
+            { pending = null },
+            title = { Text("Podobny wydatek już istnieje") },
+            confirmButton = {
+                TextButton({
+                    pending = null
+                    onSave(candidate, copy)
+                }) {
+                    Text("Zapisz mimo to")
+                }
+            },
+            dismissButton = { TextButton({ pending = null }) { Text("Anuluj") } },
+        )
     }
     val save = {
         if (canSave) {
             val time = expense?.date?.toLocalTime() ?: LocalTime.now().withNano(0)
-            val candidate = ExpenseDraft(
-                description.trim(), amount, currency, date.atTime(time),
-                selectedPayer.id, category, members.map { it.id }.zip(shares.filterNotNull()).toMap(),
-                note.takeIf { !editing && (it.body.isNotBlank() || it.attachment != null) })
+            val candidate =
+                ExpenseDraft(
+                    description.trim(),
+                    amount,
+                    currency,
+                    date.atTime(time),
+                    selectedPayer.id,
+                    category,
+                    members.map { it.id }.zip(shares.filterNotNull()).toMap(),
+                    note.takeIf { !editing && (it.body.isNotBlank() || it.attachment != null) },
+                )
             if (editing) onSave(candidate, false)
-            else run {
-                if (repo.similar(group.id, candidate)) pending = candidate else onSave(candidate, copy)
-            }
+            else
+                run {
+                    if (repo.similar(group.id, candidate)) pending = candidate
+                    else onSave(candidate, copy)
+                }
         }
     }
 
-    Column(modifier.padding(horizontal = 20.dp)) {
+    val flat =
+        OutlinedTextFieldDefaults.colors(
+            unfocusedBorderColor = Color.Transparent,
+            focusedBorderColor = Color.Transparent,
+        )
+    var tools by rememberSaveable { mutableStateOf(quick.isNotBlank()) }
+    var split by rememberSaveable { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.padding(horizontal = 18.dp)) {
         ScreenToolbar(
             if (!editing) "Nowy wydatek" else "Edytuj wydatek",
             onBack = onBack,
             backEnabled = !state.busy,
         ) {
-            if (expense == null) {
-                TextButton(onClick = save, enabled = canSave) { Text("Zapisz") }
-            }
+            ToolbarAction(
+                R.drawable.ic_more_vertical,
+                "Szybki wpis, szkice i opcje",
+                { tools = !tools },
+            )
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             RequestStatus(state)
-            if (editing) TextButton(
-                { copy = true; dateEpochDay = LocalDate.now().toEpochDay() },
-                enabled = note.body.isBlank() && note.attachment == null
-            ) { Text("Duplikuj wydatek") }
-            if (copy) Text("Nowy wydatek · kopia")
-            if (!editing) {
-                OutlinedTextField(quick, { quick = it }, label = { Text("Szybki wpis · Pizza 45 zł wczoraj") })
-                if (quick.isNotBlank()) {
-                    val parsed = parseGroupEntry(quick, group, state.userId ?: -1, LocalDate.now())
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(group.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton({ tools = !tools }) {
+                    Text(if (tools) "Zwiń" else if (draft != null) "Szkic" else "Szybki wpis")
+                }
+            }
+            if (tools || quick.isNotBlank()) {
+                if (editing)
                     TextButton(
                         {
-                            parsed?.let { split ->
-                                val it = split.entry
-                                payerId = split.payer
-                                description = it.name
-                                amountText = it.amount.toPlainString()
-                                currency = it.currency
-                                dateEpochDay = LocalDate.now().minusDays(it.daysAgo).toEpochDay()
-                                val parts = distribute(it.amount, split.people.size).iterator()
-                                splitAmounts = ArrayList(members.map { person ->
-                                    if (person.id in split.people) parts.next().toPlainString() else "0"
-                                })
-                                quick = ""
-                                manual = false
-                            }
+                            copy = true
+                            dateEpochDay = LocalDate.now().toEpochDay()
                         },
-                        enabled = parsed != null
-                    ) { Text(if (parsed == null) "Sprawdź nazwę, kwotę i walutę" else "Uzupełnij formularz") }
-                }
-            }
-            Row {
-                TextButton({
-                    val saved = org.json.JSONObject().put("name", description).put("amount", amountText)
-                        .put("currency", currency).put("date", dateEpochDay).put("category", category)
-                        .put("payer", payerId).put("body", note.body).put("quick", quick)
-                    members.forEachIndexed { index, member -> saved.put("user-" + member.id, splitAmounts[index]) }
-                    draft = saved.toString()
-                    prefs.edit { putString(draftKey, draft) }
-                }) { Text("Szkic bez pliku") }
-                draft?.let { raw ->
-                    TextButton({
-                        val saved = org.json.JSONObject(raw)
-                        description = saved.str("name")
-                        amountText = saved.str("amount")
-                        currency = saved.str("currency").takeIf { it in currencyOptions } ?: group.currency
-                        dateEpochDay = saved.getLong("date")
-                        category = saved.str("category")
-                        manual = true
-                        payerId = saved.optLong("payer")
-                        splitAmounts = ArrayList(members.map { saved.str("user-" + it.id) })
-                        quick = saved.str("quick")
-                        note = NoteInput(saved.str("body"))
-                    }) { Text("Wznów") }
-                    TextButton({ draft = null; prefs.edit { remove(draftKey) } }) { Text("Odrzuć") }
-                }
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Szczegóły wydatku", style = MaterialTheme.typography.titleLarge)
-                    OutlinedTextField(
-                        description,
-                        { description = it },
-                        Modifier.fillMaxWidth(),
-                        label = { Text("Nazwa wydatku") },
-                        enabled = !state.busy,
-                        singleLine = true,
-                    )
-                    Suggestions(description, !manual, { category = it; manual = true }) {
-                        category = it ?: "NO_CATEGORY_GENERAL"
+                        enabled = note.body.isBlank() && note.attachment == null,
+                    ) {
+                        Text("Duplikuj wydatek")
                     }
-                    prefs.getString("recent-${state.userId}", "").orEmpty().split(",")
-                        .filter { it in expenseCategories }.forEach { recent ->
-                            TextButton({
-                                category = recent; manual = true
-                            }) { Text("Ostatnio · " + expenseCategories[recent]) }
+                if (copy) Text("Nowy wydatek · kopia")
+                if (!editing) {
+                    OutlinedTextField(
+                        quick,
+                        { quick = it },
+                        label = { Text("Szybki wpis · Pizza 45 zł wczoraj") },
+                    )
+                    if (quick.isNotBlank()) {
+                        val parsed =
+                            parseGroupEntry(quick, group, state.userId ?: -1, LocalDate.now())
+                        TextButton(
+                            {
+                                parsed?.let { split ->
+                                    val it = split.entry
+                                    payerId = split.payer
+                                    description = it.name
+                                    amountText = it.amount.toPlainString()
+                                    currency = it.currency
+                                    dateEpochDay =
+                                        LocalDate.now().minusDays(it.daysAgo).toEpochDay()
+                                    val parts = distribute(it.amount, split.people.size).iterator()
+                                    splitAmounts =
+                                        ArrayList(
+                                            members.map { person ->
+                                                if (person.id in split.people)
+                                                    parts.next().toPlainString()
+                                                else "0"
+                                            }
+                                        )
+                                    quick = ""
+                                    tools = false
+                                    manual = false
+                                }
+                            },
+                            enabled = parsed != null,
+                        ) {
+                            Text(
+                                if (parsed == null) "Sprawdź nazwę, kwotę i walutę"
+                                else "Uzupełnij formularz"
+                            )
                         }
-                    ExpenseSelector(
-                        "Kategoria", expenseCategories[category] ?: category, expenseCategories.toList(), !state.busy,
-                        grouped = true,
-                    ) { category = it; manual = true }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    }
+                }
+                Row {
+                    TextButton({
+                        val saved =
+                            org.json
+                                .JSONObject()
+                                .put("name", description)
+                                .put("amount", amountText)
+                                .put("currency", currency)
+                                .put("date", dateEpochDay)
+                                .put("category", category)
+                                .put("payer", payerId)
+                                .put("body", note.body)
+                                .put("quick", quick)
+                        members.forEachIndexed { index, member ->
+                            saved.put("user-" + member.id, splitAmounts[index])
+                        }
+                        draft = saved.toString()
+                        prefs.edit { putString(draftKey, draft) }
+                    }) {
+                        Text("Szkic bez pliku")
+                    }
+                    draft?.let { raw ->
+                        TextButton({
+                            val saved = org.json.JSONObject(raw)
+                            description = saved.str("name")
+                            amountText = saved.str("amount")
+                            currency =
+                                saved.str("currency").takeIf { it in currencyOptions }
+                                    ?: group.currency
+                            dateEpochDay = saved.getLong("date")
+                            category = saved.str("category")
+                            manual = true
+                            payerId = saved.optLong("payer")
+                            splitAmounts = ArrayList(members.map { saved.str("user-" + it.id) })
+                            quick = saved.str("quick")
+                            note = NoteInput(saved.str("body"))
+                        }) {
+                            Text("Wznów")
+                        }
+                        TextButton({
+                            draft = null
+                            prefs.edit { remove(draftKey) }
+                        }) {
+                            Text("Odrzuć")
+                        }
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         OutlinedTextField(
                             amountText,
                             { value ->
@@ -245,14 +329,36 @@ internal fun ExpenseForm(
                                 val enteredAmount = filtered.expenseAmount()
                                 if (filtered.isEmpty()) {
                                     splitAmounts = ArrayList(List(members.size) { "0" })
-                                } else if (enteredAmount != null && enteredAmount.signum() >= 0 && members.isNotEmpty()) {
+                                } else if (
+                                    enteredAmount != null &&
+                                    enteredAmount.signum() >= 0 &&
+                                    members.isNotEmpty()
+                                ) {
                                     splitAmounts =
-                                        ArrayList(distribute(enteredAmount, members.size).map(BigDecimal::toPlainString))
+                                        ArrayList(
+                                            distribute(enteredAmount, members.size)
+                                                .map(BigDecimal::toPlainString)
+                                        )
                                 }
                             },
-                            Modifier.weight(1.4f),
-                            label = { Text("Kwota") },
-                            placeholder = { Text("100+10") },
+                            Modifier.weight(2.2f),
+                            colors = flat,
+                            textStyle =
+                                MaterialTheme.typography.headlineLarge.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            label = if (amountText.isEmpty()) null else ({ Text("Kwota") }),
+                            placeholder = {
+                                Text(
+                                    "0,00",
+                                    Modifier.fillMaxWidth(),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                )
+                            },
                             isError = amountText.isNotEmpty() && amount == null,
                             enabled = !state.busy,
                             singleLine = true,
@@ -262,10 +368,58 @@ internal fun ExpenseForm(
                             currency,
                             currencyOptions.map { it to it },
                             !state.busy,
-                            Modifier.weight(1f)
+                            Modifier.weight(1f),
                         ) {
                             currency = it
                         }
+                    }
+
+                    androidx.compose.material3.HorizontalDivider()
+                    OutlinedTextField(
+                        description,
+                        { description = it },
+                        Modifier.fillMaxWidth(),
+                        colors = flat,
+                        textStyle = MaterialTheme.typography.titleLarge,
+                        placeholder = { Text("Nazwa wydatku") },
+                        leadingIcon = { ExpenseSymbol(description, category) },
+                        enabled = !state.busy,
+                        singleLine = true,
+                    )
+                    Suggestions(
+                        description,
+                        !manual,
+                        {
+                            category = it
+                            manual = true
+                        },
+                    ) {
+                        category = it ?: "NO_CATEGORY_GENERAL"
+                    }
+                    if (tools)
+                        prefs
+                            .getString("recent-${state.userId}", "")
+                            .orEmpty()
+                            .split(",")
+                            .filter { it in expenseCategories }
+                            .forEach { recent ->
+                                TextButton({
+                                    category = recent
+                                    manual = true
+                                }) {
+                                    Text("Ostatnio · " + expenseCategories[recent])
+                                }
+                            }
+                    androidx.compose.material3.HorizontalDivider()
+                    ExpenseSelector(
+                        "Kategoria",
+                        expenseCategories[category] ?: category,
+                        expenseCategories.toList(),
+                        !state.busy,
+                        grouped = true,
+                    ) {
+                        category = it
+                        manual = true
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,94 +427,195 @@ internal fun ExpenseForm(
                     ) {
                         ExpenseSelector(
                             "Płatnik",
-                            selectedPayer?.name.orEmpty(),
+                            if (selectedPayer?.id == state.userId) "Ty"
+                            else selectedPayer?.name.orEmpty(),
                             members.map { it.id to it.name },
                             !state.busy,
                             Modifier.weight(1.4f),
-                        ) { payerId = it }
+                        ) {
+                            payerId = it
+                        }
                         OutlinedButton(
                             onClick = {
-                                DatePickerDialog(context, { _, year, month, day ->
-                                    dateEpochDay = LocalDate.of(year, month + 1, day).toEpochDay()
-                                }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, day ->
+                                        dateEpochDay =
+                                            LocalDate.of(year, month + 1, day).toEpochDay()
+                                    },
+                                    date.year,
+                                    date.monthValue - 1,
+                                    date.dayOfMonth,
+                                )
+                                    .show()
                             },
                             enabled = !state.busy,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp),
                         ) {
-                            Icon(painterResource(R.drawable.ic_calendar), "Data wydatku", Modifier.size(18.dp))
+                            Icon(
+                                painterResource(R.drawable.ic_calendar),
+                                "Data wydatku",
+                                Modifier.size(18.dp),
+                            )
                             Spacer(Modifier.width(6.dp))
-                            Text(expenseDateFormat.format(date), maxLines = 1)
+                            Text(
+                                if (date == LocalDate.now()) "Dzisiaj"
+                                else expenseDateFormat.format(date),
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
             }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Podział wydatku", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                People(members)
+                Spacer(Modifier.weight(1f))
+                TextButton({ split = !split }) {
+                    val even =
+                        amount != null &&
+                                members.isNotEmpty() &&
+                                distribute(amount, members.size).zip(shares).all { (a, b) ->
+                                    b != null && a.compareTo(b) == 0
+                                }
+                    Text(
+                        when {
+                            split -> "Zwiń podział"
+                            even && shares.distinct().size == 1 ->
+                                "Po " + cash(shares.first() ?: BigDecimal.ZERO, currency) + "  ›"
+
+                            even -> "Po równo  ›"
+                            else -> "Podział wydatku  ›"
+                        }
+                    )
+                }
+            }
+            if (split || amount != null && sum.compareTo(amount) != 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            if (amount != null) splitAmounts =
-                                ArrayList(distribute(amount, members.size).map(BigDecimal::toPlainString))
-                        }, enabled = !state.busy && members.isNotEmpty() && amount != null) { Text("Podziel po równo") }
-                        TextButton(onClick = { showSplitOptions = !showSplitOptions }, enabled = members.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                if (amount != null)
+                                    splitAmounts =
+                                        ArrayList(
+                                            distribute(amount, members.size)
+                                                .map(BigDecimal::toPlainString)
+                                        )
+                            },
+                            enabled = !state.busy && members.isNotEmpty() && amount != null,
+                        ) {
+                            Text("Podziel po równo")
+                        }
+                        TextButton(
+                            onClick = { showSplitOptions = !showSplitOptions },
+                            enabled = members.isNotEmpty(),
+                        ) {
                             Text(if (showSplitOptions) "Ukryj opcje" else "Opcje podziału")
                         }
                     }
                     if (showSplitOptions) {
                         ExpenseSelector(
-                            "Osoba do podziału", members.firstOrNull { it.id == splitMember }?.name.orEmpty(),
-                            members.map { it.id to it.name }, !state.busy,
-                        ) { splitMember = it }
+                            "Osoba do podziału",
+                            members.firstOrNull { it.id == splitMember }?.name.orEmpty(),
+                            members.map { it.id to it.name },
+                            !state.busy,
+                        ) {
+                            splitMember = it
+                        }
                         TextButton(
                             onClick = {
-                                splitAmounts = ArrayList(members.map {
-                                    if (it.id == splitMember) amount?.toPlainString() ?: "0" else "0"
-                                })
+                                splitAmounts =
+                                    ArrayList(
+                                        members.map {
+                                            if (it.id == splitMember) amount?.toPlainString() ?: "0"
+                                            else "0"
+                                        }
+                                    )
                             },
-                            enabled = !state.busy && amount != null && splitMember != null
-                        ) { Text("Przypisz całość tej osobie") }
+                            enabled = !state.busy && amount != null && splitMember != null,
+                        ) {
+                            Text("Przypisz całość tej osobie")
+                        }
                         val selectedIndex = members.indexOfFirst { it.id == splitMember }
                         val selectedShare = shares.getOrNull(selectedIndex)
                         TextButton(
                             onClick = {
                                 if (amount != null && selectedShare != null) {
-                                    val remaining = distribute(amount.subtract(selectedShare), members.size - 1).iterator()
-                                    splitAmounts = ArrayList(members.indices.map { index ->
-                                        if (index == selectedIndex) selectedShare.toPlainString() else remaining.next()
-                                            .toPlainString()
-                                    })
+                                    val remaining =
+                                        distribute(amount.subtract(selectedShare), members.size - 1)
+                                            .iterator()
+                                    splitAmounts =
+                                        ArrayList(
+                                            members.indices.map { index ->
+                                                if (index == selectedIndex)
+                                                    selectedShare.toPlainString()
+                                                else remaining.next().toPlainString()
+                                            }
+                                        )
                                 }
-                            }, enabled = !state.busy && members.size > 1 && amount != null &&
-                                    selectedShare != null && selectedShare <= amount
-                        ) { Text("Zachowaj jej udział i rozdziel resztę") }
+                            },
+                            enabled =
+                                !state.busy &&
+                                        members.size > 1 &&
+                                        amount != null &&
+                                        selectedShare != null &&
+                                        selectedShare <= amount,
+                        ) {
+                            Text("Zachowaj jej udział i rozdziel resztę")
+                        }
                     }
                     members.forEachIndexed { index, member ->
                         OutlinedTextField(
                             splitAmounts[index],
                             { value ->
                                 val filtered = value.filter { it in '0'..'9' || it in ".," }
-                                splitAmounts = ArrayList(splitAmounts).apply { set(index, filtered) }
+                                splitAmounts =
+                                    ArrayList(splitAmounts).apply { set(index, filtered) }
                             },
-                            Modifier.fillMaxWidth(), label = { Text(member.name) },
+                            Modifier.fillMaxWidth(),
+                            label = { Text(member.name) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            isError = shares[index] == null, enabled = !state.busy, singleLine = true,
+                            isError = shares[index] == null,
+                            enabled = !state.busy,
+                            singleLine = true,
                         )
                     }
-                    Text("Suma udziałów: ${formatAmount(sum)} $currency", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Suma udziałów: ${formatAmount(sum)} $currency",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     if (amount != null && sum.compareTo(amount) != 0) {
-                        Text("Suma udziałów musi odpowiadać kwocie wydatku.", color = MaterialTheme.colorScheme.error)
+                        Text(
+                            "Suma udziałów musi odpowiadać kwocie wydatku.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
-            Notes(if (editing) expense.id else null, note) { note = it }
-            Button(modifier = Modifier.fillMaxWidth(), enabled = canSave, onClick = save) { Text("Zapisz wydatek") }
+            androidx.compose.material3.HorizontalDivider()
+            TextButton({ notes = !notes }) {
+                Text(if (notes) "Zwiń komentarze" else "Dodaj paragon  ·  Komentarze  ›")
+            }
+            if (notes || note.attachment != null || note.body.isNotEmpty())
+                Notes(if (editing) expense.id else null, note) { note = it }
             if (editing) {
                 TextButton(
-                    onClick = { confirmDelete = true }, enabled = !state.busy,
+                    onClick = { confirmDelete = true },
+                    enabled = !state.busy,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) { Text("Usuń wydatek", color = MaterialTheme.colorScheme.error) }
+                ) {
+                    Text("Usuń wydatek", color = MaterialTheme.colorScheme.error)
+                }
             }
+        }
+        Button(
+            save,
+            Modifier.padding(vertical = 10.dp).fillMaxWidth().heightIn(min = 56.dp),
+            enabled = canSave,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        ) {
+            Text("Zapisz wydatek")
         }
     }
     if (confirmDelete) {
@@ -368,14 +623,23 @@ internal fun ExpenseForm(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Usunąć wydatek?") },
             text = { Text(expense?.description.orEmpty()) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Usuń") } },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Usuń")
+                }
+            },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } },
         )
     }
 }
 
-private val expenseDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
-    .withLocale(Locale.forLanguageTag("pl-PL"))
+private val expenseDateFormat =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.forLanguageTag("pl-PL"))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -390,9 +654,11 @@ private fun <T> ExpenseSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var activeGroup by remember { mutableStateOf<String?>(null) }
-    val groups = remember(options, grouped) {
-        if (grouped) options.groupBy { (_, name) -> name.substringBefore(" · ") } else emptyMap()
-    }
+    val groups =
+        remember(options, grouped) {
+            if (grouped) options.groupBy { (_, name) -> name.substringBefore(" · ") }
+            else emptyMap()
+        }
     val canOpen = enabled && options.isNotEmpty()
     ExposedDropdownMenuBox(
         expanded = expanded && canOpen,
@@ -404,35 +670,57 @@ private fun <T> ExpenseSelector(
     ) {
         OutlinedTextField(
             value = selection,
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent,
+                ),
+            textStyle = MaterialTheme.typography.titleMedium,
             onValueChange = {},
-            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, canOpen).fillMaxWidth(),
+            modifier =
+                Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, canOpen)
+                    .fillMaxWidth(),
             readOnly = true,
             singleLine = true,
             enabled = canOpen,
             label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen)
+            },
         )
-        ExposedDropdownMenu(expanded = expanded && canOpen, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(
+            expanded = expanded && canOpen,
+            onDismissRequest = { expanded = false },
+        ) {
             if (grouped && activeGroup == null) {
                 groups.forEach { (group, entries) ->
-                    DropdownMenuItem(text = { Text(group) }, onClick = {
-                        if (entries.size == 1) {
-                            onSelect(entries.single().first)
-                            expanded = false
-                        } else {
-                            activeGroup = group
-                        }
-                    })
+                    DropdownMenuItem(
+                        text = { Text(group) },
+                        onClick = {
+                            if (entries.size == 1) {
+                                onSelect(entries.single().first)
+                                expanded = false
+                            } else {
+                                activeGroup = group
+                            }
+                        },
+                    )
                 }
             } else {
                 if (grouped) {
-                    DropdownMenuItem(text = { Text("Wróć do kategorii") }, onClick = { activeGroup = null })
+                    DropdownMenuItem(
+                        text = { Text("Wróć do kategorii") },
+                        onClick = { activeGroup = null },
+                    )
                 }
                 val entries = if (grouped) groups[activeGroup].orEmpty() else options
                 entries.forEach { (value, name) ->
                     DropdownMenuItem(
                         text = { Text(if (grouped) name.substringAfter(" · ") else name) },
-                        onClick = { onSelect(value); expanded = false },
+                        onClick = {
+                            onSelect(value)
+                            expanded = false
+                        },
                     )
                 }
             }
@@ -455,7 +743,13 @@ internal fun <T> ChoiceMenu(
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (value, text) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; onSelect(value) })
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    },
+                )
             }
         }
     }
@@ -471,9 +765,10 @@ private fun String.money(): BigDecimal? =
 
 internal fun String.expenseAmount(): BigDecimal? {
     if (!expenseAmountPattern.matches(this)) return null
-    val total = signedMoneyTerm.findAll(this).fold(BigDecimal.ZERO) { sum, term ->
-        sum + term.value.replace(',', '.').toBigDecimal()
-    }
+    val total =
+        signedMoneyTerm.findAll(this).fold(BigDecimal.ZERO) { sum, term ->
+            sum + term.value.replace(',', '.').toBigDecimal()
+        }
     return total.takeIf { it.precision() - it.scale() <= 17 }
 }
 

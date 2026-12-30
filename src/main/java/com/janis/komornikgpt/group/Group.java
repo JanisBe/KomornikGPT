@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.proxy.HibernateProxy;
 
 import java.time.LocalDateTime;
@@ -36,6 +37,7 @@ public class Group {
     @Column(nullable = false)
     private Currency defaultCurrency = Currency.PLN;
 
+    @BatchSize(size = 32)
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "group_currencies", joinColumns = @JoinColumn(name = "group_id"))
     @Enumerated(EnumType.STRING)
@@ -45,6 +47,7 @@ public class Group {
     @Column(length = 1000)
     private String description;
 
+    @BatchSize(size = 32)
     @ManyToMany
     @JoinTable(
             name = "group_users",

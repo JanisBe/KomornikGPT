@@ -2,7 +2,10 @@ package com.janis.komornikgpt.expense;
 
 import com.janis.komornikgpt.exception.ExchangeRateUnavailableException;
 import com.janis.komornikgpt.exception.UserNotFoundException;
-import com.janis.komornikgpt.expense.DashboardDto.*;
+import com.janis.komornikgpt.expense.DashboardDto.Balance;
+import com.janis.komornikgpt.expense.DashboardDto.GroupBalance;
+import com.janis.komornikgpt.expense.DashboardDto.Total;
+import com.janis.komornikgpt.expense.DashboardDto.Transfer;
 import com.janis.komornikgpt.group.Group;
 import com.janis.komornikgpt.group.GroupRepository;
 import com.janis.komornikgpt.user.User;
@@ -25,6 +28,7 @@ import static java.math.BigDecimal.ZERO;
 public class DashboardService {
     private final UserRepository users;
     private final GroupRepository groups;
+    private final ExpenseReadRepository reads;
     private final ExpenseRepository expenses;
     private final ExpenseSettlementService settlements;
     private final NBPExchangeService rates;
@@ -37,8 +41,8 @@ public class DashboardService {
             return new DashboardDto(viewer.getName(), List.of(), List.of(), List.of(), List.of(), null);
         }
 
-        var open = expenses.findOpenForDashboard(ids).stream()
-                .collect(Collectors.groupingBy(e -> e.getGroup().getId()));
+        var open = reads.openBalances(ids).stream()
+                .collect(Collectors.groupingBy(BalanceRow::groupId));
         var activity = expenses.findRecentForDashboard(ids, PageRequest.of(0, 8)).stream()
                 .map(this::activity).toList();
         var transfers = new ArrayList<Transfer>();

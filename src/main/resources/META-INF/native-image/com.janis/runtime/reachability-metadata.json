@@ -15,6 +15,11 @@
   ],
   "reflection": [
     {
+      "type": "com.janis.komornikgpt.auth.GitHubEmailFetcher$GitHubEmailVm",
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    },
+    {
       "type": "com.janis.komornikgpt.config.JdbcTimingListener",
       "allPublicConstructors": true
     },

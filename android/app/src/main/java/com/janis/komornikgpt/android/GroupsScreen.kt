@@ -7,13 +7,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
-import org.json.JSONArray
 import org.json.JSONObject
-import java.math.BigDecimal
-
-import androidx.compose.ui.Alignment
 
 @Composable
 internal fun GroupsScreen(
@@ -21,7 +16,6 @@ internal fun GroupsScreen(
     listState: LazyListState,
     onOpen: (Group) -> Unit,
     onCreate: () -> Unit,
-    onAccountPage: (AccountPage) -> Unit,
     onReload: () -> Unit,
     onAddExpense: (Group) -> Unit,
     onSettlement: (Group) -> Unit,
@@ -30,83 +24,145 @@ internal fun GroupsScreen(
     onStyle: (org.json.JSONObject) -> Unit,
     modifier: Modifier,
 ) {
-    Column(modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenToolbar("Moje grupy") {
-            ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
+    val repo = LocalWorkspace.current
+    var search by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var revision by remember { mutableIntStateOf(0) }
+    var balances by remember { mutableStateOf(emptyMap<Long, List<JSONObject>>()) }
+    LaunchedEffect(revision, state.groups) {
+        try {
+            balances =
+                repo.dashboard(false).list("groups").associate {
+                    it.getLong("id") to it.list("balances")
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            balances = emptyMap()
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onCreate, enabled = !state.busy) { Text("Nowa grupa") }
-            FilledTonalButton(
-                onClick = { onAccountPage(AccountPage.EXPENSES) },
-                enabled = !state.busy
-            ) { Text("Moje wydatki") }
+    }
+    Column(
+        modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ScreenToolbar("Grupy") {
+            ToolbarAction(
+                R.drawable.ic_refresh,
+                "Odśwież",
+                {
+                    revision++
+                    onReload()
+                },
+                !state.busy,
+            )
+            FilledIconButton(onCreate, enabled = !state.busy) {
+                Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_add), "Nowa grupa")
+            }
         }
         RequestStatus(state)
-
-        val styles = state.styles
-        var archive by rememberSaveable { mutableStateOf(false) }
-        FilterChip(archive, { archive = !archive }, { Text(if (archive) "Wróć do aktywnych" else "Archiwum") })
-        val groups = state.groups.orEmpty().filter { (styles[it.id]?.optBoolean("archived") == true) == archive }
-            .sortedByDescending { styles[it.id]?.optBoolean("pinned") == true }
-        if (archive && groups.isEmpty()) Text("Archiwum jest puste.")
-        else if (state.groups?.isEmpty() == true) {
-            Text("Utwórz grupę, żeby dodać pierwszy wydatek.")
-        }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(groups, key = { it.id }) { group ->
-                var menuOpen by remember { mutableStateOf(false) }
-                var confirmDelete by rememberSaveable { mutableStateOf(false) }
-                val canManage = state.userId != null && state.userId == group.ownerId
-                Card(onClick = { onOpen(group) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    GroupStyle(group, styles[group.id]) { change ->
-                        onStyle(change)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
+        OutlinedTextField(
+            search,
+            { search = it },
+            Modifier.fillMaxWidth(),
+            placeholder = { Text("Szukaj grupy") },
+            singleLine = true,
+        )
+        SwitchRow(listOf("Aktywne", "Archiwum"), mode) { mode = it }
+        val visible =
+            state.groups.orEmpty().filter {
+                (state.styles[it.id]?.optBoolean("archived") == true) == (mode == 1) &&
+                        it.name.contains(search, true)
+            }
+        LazyColumn(state = listState) {
+            if (visible.isEmpty())
+                item { Text("Brak grup do wyświetlenia", Modifier.padding(vertical = 20.dp)) }
+            val (pinned, others) = visible.partition { state.styles[it.id]?.optBoolean("pinned") == true }
+            for ((title, section) in listOf("★  Przypięte" to pinned, "Pozostałe grupy" to others)) {
+                if (section.isNotEmpty() && pinned.isNotEmpty())
+                    item {
                         Text(
-                            group.name, Modifier.weight(1f).padding(vertical = 10.dp),
+                            title,
+                            Modifier.padding(vertical = 10.dp),
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        ToolbarAction(R.drawable.ic_add, "Dodaj wydatek", { onAddExpense(group) }, !state.busy)
-                        ToolbarAction(R.drawable.ic_settlement, "Rozliczenia", { onSettlement(group) }, !state.busy)
+                    }
+                items(section, key = { it.id }) { group ->
+                    var menu by remember { mutableStateOf(false) }
+                    var delete by remember { mutableStateOf(false) }
+                    var style by remember { mutableStateOf(false) }
+                    GroupLine(
+                        group,
+                        state.styles[group.id],
+                        balances[group.id],
+                        { if (!state.busy) onOpen(group) },
+                    ) {
                         Box {
-                            ToolbarAction(R.drawable.ic_more_vertical, "Opcje grupy", { menuOpen = true }, !state.busy)
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            ToolbarAction(
+                                R.drawable.ic_more_vertical,
+                                "Opcje grupy",
+                                { menu = true },
+                                !state.busy,
+                            )
+                            DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Edytuj grupę") },
-                                    enabled = canManage && !state.busy,
-                                    onClick = {
-                                        menuOpen = false
-                                        onEdit(group)
-                                    })
-                                DropdownMenuItem(
-                                    text = { Text("Usuń grupę") },
-                                    enabled = canManage && !state.busy,
-                                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
-                                    onClick = {
-                                        menuOpen = false
-                                        confirmDelete = true
+                                    { Text("Dodaj wydatek") },
+                                    {
+                                        menu = false
+                                        onAddExpense(group)
                                     },
                                 )
+                                DropdownMenuItem(
+                                    { Text("Rozliczenia") },
+                                    {
+                                        menu = false
+                                        onSettlement(group)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    { Text("Dostosuj grupę") },
+                                    {
+                                        menu = false
+                                        style = true
+                                    },
+                                )
+                                if (state.userId != null && state.userId == group.ownerId) {
+                                    DropdownMenuItem(
+                                        { Text("Edytuj grupę") },
+                                        {
+                                            menu = false
+                                            onEdit(group)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        {
+                                            Text(
+                                                "Usuń grupę",
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        {
+                                            menu = false
+                                            delete = true
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
-                    Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (group.description.isNotBlank()) Text(group.description)
-                        Text(
-                            listOf("Liczba członków: ${group.members.size}", group.currency)
-                                .filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
+                    if (style)
+                        GroupStyle(group, state.styles[group.id], { style = false }) {
+                            style = false
+                            onStyle(it)
+                        }
+                    if (delete)
+                        GroupDeleteDialog(
+                            group.name,
+                            { delete = false },
+                            {
+                                delete = false
+                                onDelete(group)
+                            },
                         )
-                    }
-                }
-                if (confirmDelete && canManage) {
-                    GroupDeleteDialog(group.name, { confirmDelete = false }, { onDelete(group) })
                 }
             }
         }

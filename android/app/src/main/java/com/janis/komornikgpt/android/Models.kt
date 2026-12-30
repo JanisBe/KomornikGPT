@@ -26,8 +26,14 @@ internal data class Profile(
 )
 
 internal data class Passkey(val id: Long, val label: String)
+
 internal data class GoogleChallenge(val clientId: String, val nonce: String)
-internal data class GroupExpenses(val name: String, val expenses: List<Expense>, val groupId: Long? = null)
+
+internal data class GroupExpenses(
+    val name: String,
+    val expenses: List<Expense>,
+    val groupId: Long? = null,
+)
 
 internal data class Expense(
     val id: Long,
@@ -44,4 +50,20 @@ internal data class Expense(
 
 internal data class ExpenseShare(val userId: Long, val name: String, val amount: BigDecimal)
 
-internal data class Settlement(val from: String, val to: String, val amount: BigDecimal, val currency: String)
+internal data class Settlement(
+    val from: String,
+    val to: String,
+    val amount: BigDecimal,
+    val currency: String,
+)
+
+internal fun memberBalances(expenses: List<Expense>, user: Long?): Map<String, BigDecimal> =
+    expenses
+        .filterNot { it.paid }
+        .groupBy { it.currency }
+        .mapValues { (_, rows) ->
+            rows.sumOf { row ->
+                val paid = if (row.payerId == user) row.amount else BigDecimal.ZERO
+                paid - row.splits.filter { it.userId == user }.sumOf { it.amount }
+            }
+        }

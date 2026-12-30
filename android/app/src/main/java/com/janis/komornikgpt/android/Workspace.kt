@@ -7,11 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
-import org.json.JSONArray
-import org.json.JSONObject
-import java.math.BigDecimal
 
 internal enum class Page(val label: String, val icon: Int) {
     HOME("Pulpit", R.drawable.ic_home),
@@ -20,25 +16,51 @@ internal enum class Page(val label: String, val icon: Int) {
     ANALYSIS("Analizy", R.drawable.ic_analytics),
     PROFILE("Profil", R.drawable.ic_profile),
     HISTORY("Historia", R.drawable.ic_calendar),
-    RULES("Kategorie", R.drawable.ic_star)
+    RULES("Kategorie", R.drawable.ic_star),
 }
 
 internal val LocalWorkspace = staticCompositionLocalOf<WorkspaceRepository> { error("Brak sesji") }
 
 @Composable
 internal fun Navigation(page: Page, enabled: Boolean, select: (Page) -> Unit) {
-    NavigationBar {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         listOf(Page.HOME, Page.GROUPS, Page.ADD, Page.ANALYSIS, Page.PROFILE).forEach {
             NavigationBarItem(
-                page == it, { select(it) }, enabled = enabled,
-                icon = { Icon(androidx.compose.ui.res.painterResource(it.icon), null) },
-                label = { Text(it.label, maxLines = 1) })
+                page == it,
+                { select(it) },
+                enabled = enabled,
+                colors =
+                    NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.surface,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                    ),
+                icon = {
+                    if (it == Page.ADD)
+                        Surface(
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                        ) {
+                            Icon(
+                                androidx.compose.ui.res.painterResource(it.icon),
+                                null,
+                                Modifier.padding(8.dp),
+                            )
+                        }
+                    else Icon(androidx.compose.ui.res.painterResource(it.icon), null)
+                },
+                label = { Text(it.label, maxLines = 1) },
+            )
         }
     }
 }
 
 @Composable
-internal fun <T> Resource(key: Any?, load: suspend () -> T, content: @Composable (T, () -> Unit) -> Unit) {
+internal fun <T> Resource(
+    key: Any?,
+    load: suspend () -> T,
+    content: @Composable (T, () -> Unit) -> Unit,
+) {
     var revision by remember { mutableIntStateOf(0) }
     var data by remember(key) { mutableStateOf<T?>(null) }
     var failed by remember(key) { mutableStateOf(false) }
@@ -63,10 +85,11 @@ internal fun rememberOperation(): (suspend () -> Unit) -> Unit {
     var running by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (failed) Text(
-        "Operacja nie powiodła się. Sprawdź połączenie i spróbuj ponownie.",
-        color = MaterialTheme.colorScheme.error
-    )
+    if (failed)
+        Text(
+            "Operacja nie powiodła się. Sprawdź połączenie i spróbuj ponownie.",
+            color = MaterialTheme.colorScheme.error,
+        )
     return { action ->
         if (!running) {
             running = true
@@ -93,84 +116,30 @@ internal fun WorkspaceScreen(
     modifier: Modifier,
     model: MainViewModel,
     history: HistoryViewModel,
-    navigate: (Page) -> Unit
+    navigate: (Page) -> Unit,
 ) {
     val repo = LocalWorkspace.current
     val groups = state.groups.orEmpty().associateBy { it.id }
     Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ScreenToolbar(page.label, onBack = if (page == Page.HOME) null else ({ navigate(Page.HOME) }))
+        if (page != Page.HOME)
+            ScreenToolbar(
+                page.label,
+                onBack = if (page == Page.HOME) null else ({ navigate(Page.HOME) }),
+            )
         RequestStatus(state)
         when (page) {
-            Page.HOME -> {
-                var pln by rememberSaveable { mutableStateOf(false) }
-                Row {
-                    TextButton({ navigate(Page.HISTORY) }) { Text("Historia zmian") }
-                    FilterChip(pln, { pln = !pln }, { Text("Przelicz na PLN") })
-                }
-                Resource(pln, { repo.dashboard(pln) }) { data, refresh ->
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        item { TextButton({ model.reload(); refresh() }) { Text("Odśwież saldo") } }
-                        if (data.list("totals").isEmpty()) item { Text("Brak otwartych sald") }
-                        items(data.list("totals")) { total ->
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(
-                                        "Saldo " + total.str("net") + " " + total.str("currency"),
-                                        style = MaterialTheme.typography.headlineSmall
-                                    )
-                                    Text("Otrzymasz " + total.str("incoming") + "   ·   Oddasz " + total.str("outgoing"))
-                                }
-                            }
-                        }
-                        if (pln) item { Text("Szacunkowo w PLN  " + data.str("estimatedPln").ifBlank { "brak kursu" }) }
-                        item { Text("Przelewy", style = MaterialTheme.typography.titleLarge) }
-                        items(data.list("transfers")) { row ->
-                            val amount = row.money("amount")
-                            groups[row.getLong("groupId")]?.let { group ->
-                                TextButton({ model.settlement.openSettlementFromList(group) }) {
-                                    Text(
-                                        group.name + " · " + (if (amount.signum() < 0) "Oddasz " else "Otrzymasz od ") +
-                                                row.str("name") + "  " + amount.abs() + " " + row.str("currency")
-                                    )
-                                }
-                            }
-                        }
-                        item { Text("Grupy", style = MaterialTheme.typography.titleLarge) }
-                        items(
-                            data.list("groups")
-                                .sortedByDescending { state.styles[it.getLong("id")]?.optBoolean("pinned") == true }) { row ->
-                            groups[row.getLong("id")]?.let { group ->
-                                TextButton({ model.group.openGroup(group) }) {
-                                    Text(
-                                        (if (state.styles[group.id]?.optBoolean("pinned") == true) "★ " else "") + group.name + "  " + row.list(
-                                            "balances"
-                                        ).joinToString { it.str("amount") + " " + it.str("currency") })
-                                }
-                            }
-                        }
-                        item { Text("Ostatnie wydatki", style = MaterialTheme.typography.titleLarge) }
-                        items(data.list("activity")) { row ->
-                            groups[row.getLong("groupId")]?.let { group ->
-                                TextButton({ model.expense.openRecent(group, row.getLong("id")) }) {
-                                    Text(
-                                        group.name + " · " + row.str("description") + "  " + row.str("amount") + " " + row.str(
-                                            "currency"
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
+            Page.HOME -> Dashboard(state, model, navigate)
             Page.RULES -> CategoryRules(repo)
             else -> {
                 var group by rememberSaveable(page) { mutableStateOf(0L) }
                 ChoiceMenu(
-                    "Grupa", groups[group]?.name ?: "Wszystkie", listOf(0L to "Wszystkie") +
-                            groups.values.map { it.id to it.name }, true
-                ) { group = it }
+                    "Grupa",
+                    groups[group]?.name ?: "Wszystkie",
+                    listOf(0L to "Wszystkie") + groups.values.map { it.id to it.name },
+                    true,
+                ) {
+                    group = it
+                }
                 if (page == Page.HISTORY) History(repo, group, groups, history)
                 else Analytics(repo, group, state.userId)
             }

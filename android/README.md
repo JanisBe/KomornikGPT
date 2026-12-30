@@ -2,7 +2,8 @@
 
 Projekt Kotlin i Jetpack Compose. APK obsługuje grupy i zaproszenia, wydatki z podziałem kwot, rozliczenia
 wielowalutowe, własne wydatki, eksport XLSX oraz profil. Logowanie hasłem i odzyskiwanie konta korzystają z API Spring
-Boot. Google korzysta z Android Credential Manager. GitHub, Facebook i klucze dostępu korzystają z przeglądarki
+Boot. Google i logowanie kluczem dostępu korzystają z Android Credential Manager. GitHub i Facebook korzystają z
+przeglądarki
 systemowej. Zobacz [plan migracji](PLAN.md).
 
 ## Budowanie
@@ -30,6 +31,19 @@ Domyślny adres to `https://komornik.uno`. Aby połączyć standardowy emulator 
 Adres jest ustawiany podczas budowania. Wariant release korzysta z produkcyjnego HTTPS. Dla HTTPS token odświeżania
 sesji jest szyfrowany kluczem z Android Keystore. W wariancie z lokalnym serwerem HTTP sesja pozostaje w pamięci
 procesu.
+
+## Logowanie kluczem dostępu
+
+Na Androidzie 9 i nowszym przycisk klucza otwiera systemowy wybór poświadczeń. Weryfikacja użytkownika
+może użyć biometrii lub blokady ekranu. Rejestracja klucza z profilu i opcja zapasowa logowania otwierają
+przeglądarkę. Przy lokalnym HTTP dostępne jest logowanie e-mailem.
+
+Przed testem natywnym wdroż backend na domenie HTTPS odpowiadającej WEBAUTHN_RP_ID.
+ANDROID_APP_LINKS_RELEASE_SHA256 określa zaufane certyfikaty podpisujące wydanie. Backend publikuje dla nich
+relację delegate_permission/common.get_login_creds i dodaje odpowiadające im originy Androida do WebAuthn.
+Dla osobnej domeny testowej ustaw ANDROID_APP_LINKS_DEBUG_SHA256 i ANDROID_PASSKEYS_ENABLE_DEBUG=true.
+Nie włączaj certyfikatów debug w produkcji. Sprawdź logowanie istniejącym kluczem, anulowanie okna systemowego
+i powrót do logowania w przeglądarce przy braku klucza.
 
 ## Logowanie przez Google
 

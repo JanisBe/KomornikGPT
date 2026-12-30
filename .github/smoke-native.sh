@@ -30,6 +30,7 @@ done
 docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
 
 app=$(docker create --network "container:$db" --memory=945m \
+  -e KOMORNIK_METRICS_REPORT_INTERVAL=1s -e KOMORNIK_METRICS_IMAGE=smoke \
   -e SPRING_PROFILES_ACTIVE=prod -e SPRING_MAIL_HOST=127.0.0.1 -e SPRING_MAIL_USERNAME=test@example.invalid -e SPRING_MAIL_PORT=1025 \
   -e SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=false -e SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED=false \
   -e SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=false \
@@ -73,6 +74,14 @@ SQL
     fi
     node .github/smoke-passkey.cjs "$app"
     node .github/smoke-domain.cjs "$app"
+    latency='endpoint_latency image=smoke method=GET uri=/api/v1/dashboard status=200 .*p50_ms=[0-9.]+ p95_ms=[0-9.]+ p99_ms=[0-9.]+'
+    for _ in {1..10}; do
+      if docker logs "$app" 2>&1 | grep -E "$latency" >/dev/null; then
+        break
+      fi
+      sleep 1
+    done
+    docker logs "$app" 2>&1 | grep -E "$latency" | tail -1
     docker logs "$app" 2>&1 | grep 'Started KomornikApp in'
     docker exec "$app" grep -E 'VmRSS|VmHWM|VmSwap' /proc/1/status
     exit 0

@@ -19,6 +19,7 @@ services:
 
       # Spring
       - SPRING_PROFILES_ACTIVE=prod
+      - KOMORNIK_METRICS_IMAGE=${APP_IMAGE:-local}
       - ANDROID_APP_LINKS_RELEASE_SHA256=${ANDROID_APP_LINKS_RELEASE_SHA256:?required}
 
       # SSL

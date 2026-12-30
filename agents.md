@@ -368,6 +368,11 @@ docker compose up -d
   Run `bash .github/smoke-native.sh --benchmark IMAGE` with Docker and Node for an isolated 10,000-expense
   test. Compare images sequentially on an idle host. Each endpoint gets two warmups and five measured
   requests. SQL counts average all seven. VmHWM is cumulative for the process.
+  Production Micrometer timers publish P50/P95/P99 for http.server.requests. Every minute,
+  active /api/ and /login/ routes emit endpoint_latency in logs/app.log with image, method,
+  URI template, status and durations in milliseconds. Percentiles use three rotating five-minute
+  buckets. new_requests counts calls since the previous report and total_requests since startup.
+  Compare matching routes and statuses under similar load. Do not average percentiles across reports.
   Deployment logs include PID 1
   memory at health check time. Compare memory again at similar uptime and traffic.
 

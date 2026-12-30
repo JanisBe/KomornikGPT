@@ -33,6 +33,8 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Install Android SDK
         run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Set Android version for all build variants
+        run: echo "KOMORNIK_ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 2))" >> "$GITHUB_ENV"
       - name: Build and verify
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
       - name: Build signed release APK
@@ -53,7 +55,6 @@ jobs:
           trap 'rm -f -- "$KOMORNIK_ANDROID_KEYSTORE"' EXIT
           printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > "$KOMORNIK_ANDROID_KEYSTORE"
           unset APK_KEYSTORE_BASE64
-          export KOMORNIK_ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 2))
           bash ./gradlew --no-daemon :app:assembleRelease
           apk=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"

@@ -12,7 +12,9 @@ val releaseStore = providers.environmentVariable("KOMORNIK_ANDROID_KEYSTORE")
 val releaseStorePassword = providers.environmentVariable("KOMORNIK_ANDROID_STORE_PASSWORD")
 val releaseKeyAlias = providers.environmentVariable("KOMORNIK_ANDROID_KEY_ALIAS")
 val releaseKeyPassword = providers.environmentVariable("KOMORNIK_ANDROID_KEY_PASSWORD")
-val androidVersionCode = providers.environmentVariable("KOMORNIK_ANDROID_VERSION_CODE").orElse("2")
+val androidVersionCode = providers.environmentVariable("KOMORNIK_ANDROID_VERSION_CODE").orElse("2").get().toInt()
+val releaseNumber = androidVersionCode - 2
+require(releaseNumber >= 0) { "KOMORNIK_ANDROID_VERSION_CODE musi wynosić co najmniej 2." }
 require(
     debugUri.scheme in listOf("https", "http") && debugUri.host != null &&
             debugUri.rawPath in listOf("", "/") && debugUri.rawQuery == null &&
@@ -28,8 +30,8 @@ android {
         testInstrumentationRunner = "com.janis.komornikgpt.android.BackendIntegration"
         minSdk = 26
         targetSdk = 36
-        versionCode = androidVersionCode.get().toInt()
-        versionName = "0.2.0"
+        versionCode = androidVersionCode
+        versionName = "0.3.$releaseNumber"
         buildConfigField("String", "BACKEND_URL", "\"$productionUrl\"")
         manifestPlaceholders["allowCleartext"] = false
     }

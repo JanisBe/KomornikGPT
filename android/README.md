@@ -8,6 +8,9 @@ systemowej. Zobacz [plan migracji](PLAN.md).
 
 ## Budowanie
 
+GitHub Actions używa numeru uruchomienia workflow Android jako numeru PATCH. Wydanie `android-N`
+ma wersję `0.3.N` i kod `N + 2`. Lokalnie bez `KOMORNIK_ANDROID_VERSION_CODE` powstaje wersja `0.3.0` z kodem 2.
+
 Otwórz katalog `android/` w Android Studio lub użyj Gradle Wrappera. Potrzebujesz JDK 21 lub nowszego, Android SDK 37 i
 urządzenia lub emulatora z API 26 lub nowszym.
 

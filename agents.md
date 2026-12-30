@@ -297,7 +297,9 @@ pnpm start           # → ng serve (uses environment.ts & proxy.conf.json)
 ./mvnw clean package -Pdocker-build,native
 cp target/Komornik-*.jar target/app.jar
 docker build -f Dockerfile.native -t komornik-native:test .
-bash .github/smoke-native.sh
+# Requires Chrome for the virtual WebAuthn authenticator.
+npm install --prefix target/passkey --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+NODE_PATH="$PWD/target/passkey/node_modules" bash .github/smoke-native.sh
 
 # JVM alternative
 ./mvnw clean package -Pdocker-build
@@ -356,7 +358,10 @@ docker compose up -d
 - Dockerfile.native compiles the unpacked Spring Boot JAR on the CI runner for compatible Linux AMD64 CPUs.
   Custom resource, reflection and serialization metadata lives under src/main/resources/META-INF/native-image.
   The native smoke test uses isolated PostgreSQL, MailDev and a disposable TLS certificate to check startup,
-  Flyway, the Angular shell, login and dashboard access before publication. Deployment logs include PID 1
+  Flyway, the Angular shell, password login and dashboard access before publication. smoke-passkey.cjs
+  registers a virtual Chrome credential and signs in with a fresh cookie jar. WebAuthnCredential fetches
+  its owner eagerly because the native image cannot create Hibernate proxies during login.
+  Deployment logs include PID 1
   memory at health check time. Compare memory again at similar uptime and traffic.
 
 - Slow OAuth callbacks and expense creation emit stage timings with a server-generated request ID. Hibernate JDBC
@@ -386,6 +391,9 @@ docker compose up -d
   Android's share sheet.
 - Browser authentication for Android uses the Angular `/mobile-auth` route and a one-time Spring Boot code bound to an
   app-generated verifier.
+- Android passkey login uses Credential Manager on API 28+ over HTTPS and the existing Spring WebAuthn endpoints.
+  AndroidCredentials derives Digital Asset Links and WebAuthn origins from signing fingerprints. Debug passkey
+  trust requires explicit opt-in on a test domain. Enrollment and fallback login use the browser.
 - Android Google sign-in uses Credential Manager. Spring Boot verifies the Google ID token and a single-use nonce before
   issuing the usual Komornik session. See the Android README for OAuth client setup.
 - The release APK checks GitHub Releases on startup and opens the Android package installer on request. The Android workflow

@@ -262,7 +262,9 @@ jobs:
 
       - name: Verify native startup with PostgreSQL and HTTPS
         if: env.RUNTIME == 'native'
-        run: bash .github/smoke-native.sh
+        run: |
+          npm install --prefix "$RUNNER_TEMP/passkey" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          NODE_PATH="$RUNNER_TEMP/passkey/node_modules" bash .github/smoke-native.sh
 
       - name: Publish production image
         id: docker-build

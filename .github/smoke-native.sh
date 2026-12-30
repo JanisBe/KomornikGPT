@@ -24,12 +24,12 @@ done
 docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
 
 app=$(docker create --network "container:$db" --memory=945m \
-  -e SPRING_PROFILES_ACTIVE=prod -e SPRING_MAIL_HOST=127.0.0.1 -e SPRING_MAIL_PORT=1025 \
+  -e SPRING_PROFILES_ACTIVE=prod -e SPRING_MAIL_HOST=127.0.0.1 -e SPRING_MAIL_USERNAME=test@example.invalid -e SPRING_MAIL_PORT=1025 \
   -e SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=false -e SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED=false \
   -e SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=false \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1/postgres \
   -e SPRING_DATASOURCE_USERNAME=postgres -e SPRING_JPA_HIBERNATE_DDL_AUTO=update \
-  -e JWT_COOKIE_DOMAIN=localhost \
+  -e JWT_COOKIE_DOMAIN=localhost -e WEBAUTHN_RP_ID=localhost -e FRONTEND_URL=https://localhost \
   -e SERVER_SSL_KEY_STORE=/app/test.p12 -e SERVER_SSL_KEY_STORE_TYPE=PKCS12 \
   -e SERVER_SSL_KEY_ALIAS=tomcat -e SERVER_SSL_KEY_STORE_PASSWORD=changeit \
   komornik-native:test)
@@ -39,26 +39,6 @@ docker run --rm --network none --entrypoint sh eclipse-temurin:25-jre -ec '
   tar -C /tmp -cf - test.p12
 ' | docker cp - "$app:/app"
 docker start "$app"
-check_passkey_options() {
-  local operation=$1 token
-  token=$(docker exec "$app" awk '$6=="XSRF-TOKEN" {print $7}' /tmp/cookies)
-  test -n "$token"
-  docker exec "$app" curl -kfsS -b /tmp/cookies -c /tmp/cookies -H "X-XSRF-TOKEN: $token" \
-    --json '{}' "https://localhost/webauthn/$operation/options" | python3 -c '
-import json, re, sys
-data = json.load(sys.stdin)
-def encoded(value):
-    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]+", value)
-if not encoded(data.get("challenge")):
-    sys.exit("Missing WebAuthn challenge for " + sys.argv[1])
-if sys.argv[1] == "register":
-    if not (encoded(data["user"]["id"]) and data["rp"]["id"] and data["pubKeyCredParams"]):
-        sys.exit("Incomplete WebAuthn registration options")
-elif not data.get("rpId"):
-    sys.exit("Missing WebAuthn rpId")
-print("WebAuthn options OK:", sys.argv[1])
-' "$operation"
-}
 for _ in {1..90}; do
   if ! docker exec "$app" true; then exit 1; fi
   if docker exec "$app" curl -kfs --max-time 3 https://localhost/actuator/health/readiness >/dev/null; then
@@ -76,11 +56,10 @@ VALUES ('smoke','smoke@example.invalid',crypt('test-only',gen_salt('bf')),'Smoke
 SQL
     token=$(docker exec "$app" awk '$6=="XSRF-TOKEN" {print $7}' /tmp/cookies)
     test -n "$token"
-    check_passkey_options authenticate
     docker exec "$app" curl -kfsS -b /tmp/cookies -c /tmp/cookies -H "X-XSRF-TOKEN: $token" \
       --json '{"email":"smoke@example.invalid","password":"test-only"}' https://localhost/api/auth/login >/dev/null
     docker exec "$app" curl -kfsS -b /tmp/cookies -c /tmp/cookies https://localhost/api/v1/dashboard | grep '"totals"' >/dev/null
-    check_passkey_options register
+    node .github/smoke-passkey.cjs "$app"
     docker logs "$app" 2>&1 | grep 'Started KomornikApp in'
     docker exec "$app" grep -E 'VmRSS|VmHWM|VmSwap' /proc/1/status
     exit 0

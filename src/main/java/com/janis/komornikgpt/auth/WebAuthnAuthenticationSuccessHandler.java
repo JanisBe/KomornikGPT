@@ -5,7 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -17,10 +17,10 @@ import java.io.IOException;
 @Slf4j
 public class WebAuthnAuthenticationSuccessHandler implements AuthenticationSuccessHandler {
 
-    private final AuthService authService;
+    private final ObjectProvider<AuthService> authService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public WebAuthnAuthenticationSuccessHandler(@Lazy AuthService authService) {
+    public WebAuthnAuthenticationSuccessHandler(ObjectProvider<AuthService> authService) {
         this.authService = authService;
     }
 
@@ -28,7 +28,7 @@ public class WebAuthnAuthenticationSuccessHandler implements AuthenticationSucce
     public void onAuthenticationSuccess(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                                         Authentication authentication) throws IOException {
         log.info("WebAuthn authentication successful for user: {}", authentication.getName());
-        CurrentUserResponse authResponse = authService.loginWithAuthentication(authentication, response);
+        CurrentUserResponse authResponse = authService.getObject().loginWithAuthentication(authentication, response);
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getOutputStream(), authResponse);

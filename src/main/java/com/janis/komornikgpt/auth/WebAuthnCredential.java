@@ -19,7 +19,9 @@ public class WebAuthnCredential {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    // WebAuthn needs the owner before authentication, when no User is in the
+    // persistence context. The native image cannot create a lazy Hibernate proxy.
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 

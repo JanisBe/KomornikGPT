@@ -105,6 +105,7 @@ public class SecurityConfig {
     private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
     private final OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
     private final WebAuthnAuthenticationSuccessHandler webAuthnAuthenticationSuccessHandler;
+    private final AndroidCredentials androidCredentials;
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final HttpCookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository;
     private final CustomOAuth2UserService customOAuth2UserService;
@@ -144,6 +145,7 @@ public class SecurityConfig {
         var tokenClient = new RestClientAuthorizationCodeTokenResponseClient();
         var oidcUserService = new OidcUserService();
         Set<String> origins = new HashSet<>(Arrays.asList(ALLOWED_ORIGINS));
+        origins.addAll(androidCredentials.origins());
         if (StringUtils.hasText(frontendUrl)) {
             origins.add(frontendUrl);
         }

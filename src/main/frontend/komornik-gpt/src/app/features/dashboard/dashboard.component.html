@@ -81,7 +81,7 @@
     <div class="columns">
       <div class="stack">
         <mat-card>
-          <header><h2>Twoje grupy</h2><a mat-button routerLink="/groups">Zarządzaj</a></header>
+          <header><h2>Saldo w grupach</h2><a mat-button routerLink="/groups">Zarządzaj</a></header>
           @for (group of recentGroups(); track group.id) {
             <a [routerLink]="['/groups', group.id]" class="row">
               <app-group-icon [color]="styles.get(group.id).color" [icon]="styles.get(group.id).icon"/>

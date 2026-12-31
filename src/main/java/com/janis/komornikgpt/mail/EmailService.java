@@ -5,6 +5,7 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -19,13 +20,11 @@ public class EmailService {
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
 
-    private final String url;
     private final String frontendUrl;
 
     public EmailService(JavaMailSender mailSender, @Autowired Environment env, TemplateEngine templateEngine) {
         this.mailSender = mailSender;
         this.templateEngine = templateEngine;
-        this.url = env.getProperty("url") + "/api/pwd";
         this.frontendUrl = env.getProperty("frontend.url");
     }
 
@@ -54,132 +53,79 @@ public class EmailService {
 
     @Async
     public void sendVerificationEmail(String email, String token, String username) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true);
-            String verificationUrl = String.format("%s/confirm-email?token=%s", frontendUrl, token);
-
-            Context context = new Context();
-            context.setVariable("verificationUrl", verificationUrl);
-            context.setVariable("username", username);
-
-            String htmlContent = templateEngine.process("verification-email", context);
-
-            helper.setTo(email);
-            helper.setSubject("Witaj w Komorniku!");
-            helper.setText(htmlContent, true);
-
-            sendWithTlsRetry(message);
-        } catch (MessagingException ex) {
-            log.error(ex.getMessage());
-        }
+        sendNotification(email, "Potwierdź adres e-mail", "Witaj w Komorniku!",
+                "Potwierdź adres e-mail, aby aktywować konto „" + username + "”.",
+                "Aktywuj konto", "/confirm-email?token=" + token,
+                "Link jest ważny przez 24 godziny. Jeśli nie zakładasz konta, zignoruj tę wiadomość.");
     }
 
     @Async
     public void sendPasswordResetEmail(String email, String token) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true);
-
-            String resetUrl = String.format("%s/reset-password?token=%s", frontendUrl, token);
-            Context context = new Context();
-            context.setVariable("resetUrl", resetUrl);
-
-            String htmlContent = templateEngine.process("password-reset-email", context);
-
-            helper.setTo(email);
-            helper.setSubject("Reset hasła");
-            helper.setText(htmlContent, true);
-
-            sendWithTlsRetry(message);
-        } catch (MessagingException ex) {
-            log.error(ex.getMessage());
-        }
+        sendNotification(email, "Zmiana hasła", "Ustaw nowe hasło",
+                "Otrzymaliśmy prośbę o zmianę hasła do Twojego konta w Komorniku.",
+                "Zmień hasło", "/reset-password?token=" + token,
+                "Link jest ważny przez 24 godziny. Jeśli to nie Twoja prośba, zignoruj tę wiadomość. Hasło pozostanie bez zmian.");
     }
 
     @Async
     public void sendSetPasswordEmail(String email, String token) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true);
-
-            String setUrl = String.format("%s/set-password?token=%s", url, token);
-            Context context = new Context();
-            context.setVariable("setUrl", setUrl);
-
-            String htmlContent = templateEngine.process("set-password-email", context);
-
-            helper.setTo(email);
-            helper.setSubject("Ustaw swoje hasło");
-            helper.setText(htmlContent, true);
-
-            sendWithTlsRetry(message);
-        } catch (MessagingException ex) {
-            log.error(ex.getMessage());
-        }
+        sendNotification(email, "Ustaw hasło", "Ustaw hasło do konta",
+                "Wybierz hasło, aby dokończyć konfigurację konta w Komorniku.",
+                "Ustaw hasło", "/set-password?token=" + token,
+                "Jeśli nie zakładasz konta, zignoruj tę wiadomość.");
     }
 
     @Async
     public void sendGroupInvitationEmail(String toEmail, String groupName, String creatorName, Long groupId) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true);
-
-            Context context = new Context();
-            context.setVariable("groupName", groupName);
-            context.setVariable("creatorName", creatorName);
-            context.setVariable("groupLink", String.format("%s/groups/%d", frontendUrl, groupId));
-
-            String htmlContent = templateEngine.process("group-invitation-existing-user-email", context);
-
-            helper.setTo(toEmail);
-            helper.setSubject("Zaproszenie do grupy");
-            helper.setText(htmlContent, true);
-
-            sendWithTlsRetry(message);
-        } catch (MessagingException ex) {
-            log.error("Failed to send group invitation email: {}", ex.getMessage());
-        }
+        sendNotification(toEmail, "Zaproszenie do grupy", groupName,
+                creatorName + " zaprasza Cię do grupy. Możesz już przeglądać wspólne wydatki i rozliczenia.",
+                "Otwórz grupę", "/groups/" + groupId,
+                "Zaloguj się na konto powiązane z tym adresem e-mail.");
     }
 
     @Async
     public void sendGroupInvitationAndSetPasswordEmail(String toEmail, String groupName, String creatorName, String token) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true);
+        sendNotification(toEmail, "Zaproszenie do grupy", groupName,
+                creatorName + " zaprasza Cię do grupy. Ustaw hasło, aby uzyskać dostęp do wspólnych wydatków.",
+                "Ustaw hasło", "/set-password?token=" + token,
+                "Link jest ważny przez 48 godzin. Jeśli nie rozpoznajesz zaproszenia, zignoruj tę wiadomość.");
+    }
 
-            String setPasswordUrl = String.format("%s/set-password?token=%s", frontendUrl, token);
+    private void sendNotification(String email, String subject, String heading, String body,
+                                  String action, String path, String note) {
+        String link = frontendUrl + path;
+        Context context = new Context();
+        context.setVariable("subject", subject);
+        context.setVariable("heading", heading);
+        context.setVariable("body", body);
+        context.setVariable("action", action);
+        context.setVariable("link", link);
+        context.setVariable("note", note);
 
-            Context context = new Context();
-            context.setVariable("groupName", groupName);
-            context.setVariable("creatorName", creatorName);
-            context.setVariable("setPasswordUrl", setPasswordUrl);
-
-            String htmlContent = templateEngine.process("group-invitation-email", context);
-
-            helper.setTo(toEmail);
-            helper.setSubject("Zaproszenie do grupy i ustawienie hasła");
-            helper.setText(htmlContent, true);
-
-            sendWithTlsRetry(message);
-        } catch (MessagingException ex) {
-            log.error("Failed to send group invitation and set password email: {}", ex.getMessage());
-        }
+        String plain = "%s\n%s\n\n%s\n\n%s: %s\n\n%s".formatted(subject, heading, body, action, link, note);
+        sendBrandedEmail(email, "Komornik · " + subject, plain, context);
     }
 
     @Async
     public void sendSimpleEmail(String to, String subject, String content) {
+        Context context = new Context();
+        context.setVariable("subject", subject);
+        context.setVariable("heading", subject);
+        context.setVariable("body", subject.equals(content) ? null : content);
+        sendBrandedEmail(to, subject, content, context);
+    }
+
+    private void sendBrandedEmail(String to, String subject, String plain, Context context) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false);
-
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, "UTF-8");
             helper.setTo(to);
             helper.setSubject(subject);
-            helper.setText(content, false);
-
+            helper.setText(plain, templateEngine.process("notification", context));
+            helper.addInline("komornik@komornik.uno", new ClassPathResource("templates/komornik.png"), "image/png");
             sendWithTlsRetry(message);
         } catch (MessagingException ex) {
-            log.error("Failed to send simple email: {}", ex.getMessage());
+            log.error("Failed to prepare notification: {}", ex.getMessage());
         }
     }
 }

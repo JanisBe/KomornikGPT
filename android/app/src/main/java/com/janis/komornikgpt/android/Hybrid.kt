@@ -178,7 +178,11 @@ internal fun MemberTooltip(member: Member, compact: Boolean = false) {
     val scope = rememberCoroutineScope()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(label) } },
+        tooltip = {
+            PlainTooltip {
+                Text("$label\n${member.email.trim().ifBlank { "Brak adresu e-mail" }}")
+            }
+        },
         state = tooltip,
         focusable = false,
     ) {

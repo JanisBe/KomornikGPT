@@ -331,7 +331,7 @@ docker compose up -d
 | `src/main/resources/application-local.properties`  | Local profile overrides (PostgreSQL localhost, MailDev, debug)      |
 | `src/main/resources/application-prod.properties`   | Prod profile overrides (HTTPS, secure cookies, SMTP, metrics)       |
 | `src/main/frontend/komornik-gpt/src/environments/` | Angular environment files (`environment.ts`, `environment.prod.ts`) |
-| `docker-compose.yml`                               | Local PostgreSQL 15 (5432) and MailDev (SMTP 1025, UI 1080)         |
+| `docker-compose.yml`                               | Local PostgreSQL 15 (55434) and MailDev (SMTP 1025, UI 1080)        |
 | `docker-compose-prod.yml`                          | Production app, TLS, health check and log rotation                  |
 | `prometheus.yml`                                   | Prometheus scrape config                                            |
 

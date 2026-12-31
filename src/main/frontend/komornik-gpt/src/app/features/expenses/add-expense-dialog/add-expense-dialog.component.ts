@@ -3,6 +3,7 @@ import {Router} from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   input,
@@ -50,7 +51,8 @@ import {DATE_PROVIDERS} from '../../../core/config/date.config';
 import {AuthService} from '../../../core/services/auth.service';
 import {ExpenseService} from '../../../core/services/expense.service';
 import {NotificationService} from '../../../core/services/notification.service';
-import {parseQuickExpense} from './quick-expense';
+import {GroupStyleService} from '../../../core/services/group-style.service';
+import {parseQuickExpense, previewQuickGroup} from './quick-expense';
 import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
 
 @Component({
@@ -129,7 +131,15 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             } @else if (quickSummary()) {
               <p id="quick-feedback" class="quick-hint" role="status">{{ quickSummary() }}</p>
             } @else {
-              <p id="quick-feedback" class="quick-hint">Np. „{{ quickExample }}”. Enter uzupełni formularz.</p>
+              <p id="quick-feedback" class="quick-hint">
+                @if (quickTarget(); as target) {
+                  Wydatek trafi do grupy „{{ target.name }}”.
+                  @if (!quickText()) { Np. „Biedronka 100”. }
+                } @else {
+                  Wpisz nazwę grupy przed wydatkiem lub wybierz grupę poniżej.
+                }
+                Enter uzupełni formularz.
+              </p>
             }
           }
           @if (copied()) {
@@ -138,8 +148,9 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
           @if (!dialogRef) {
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Grupa</mat-label>
-              <mat-select [value]="group" (selectionChange)="changeGroup($event.value)" [disabled]="busy()">
-                @for (option of groups(); track option.id) {
+              <mat-select [value]="quickText().trim() ? quickTarget() : group"
+                          (selectionChange)="selectGroup($event.value)" [disabled]="busy()">
+                @for (option of quickText().trim() ? activeGroups() : groups(); track option.id) {
                   <mat-option [value]="option">{{ option.name }}</mat-option>
                 }
               </mat-select>
@@ -763,20 +774,32 @@ export class AddExpenseDialogComponent implements OnInit {
     void this.router.navigate(['/add-expense']);
   }
 
-  get quickExample() {
-    return this.dialogRef ? 'Wczoraj pizza 120 na wszystkich' : this.group.name + ' 150 Biedronka';
+  private readonly styles = inject(GroupStyleService);
+  readonly activeGroups = computed(() => this.styles.ordered(this.groups()));
+  private readonly selectedGroup = signal<Group | null>(null);
+  private readonly quickDefault = computed(() => {
+    if (this.dialogRef) return this.group;
+    return this.activeGroups().find(g => g.id === this.selectedGroup()?.id) ?? this.styles.quickDefault(this.groups());
+  });
+  readonly quickTarget = computed(() => this.dialogRef ? this.group :
+    previewQuickGroup(this.quickText(), this.activeGroups(), this.quickDefault()));
+
+  selectGroup(group: Group) {
+    this.selectedGroup.set(group);
+    this.quickError.set('');
+    if (group.id !== this.group.id) this.changeGroup(group);
   }
 
   applyQuickEntry(event?: Event) {
     event?.preventDefault();
     if (this.busy() || !this.quickText().trim()) return;
-    const groups = this.dialogRef ? [this.group] : this.groups();
+    const groups = this.dialogRef ? [this.group] : this.activeGroups();
     const user = this.authService.getLoggedUser();
     if (!user) {
       this.quickError.set('Zaloguj się ponownie, aby dodać wydatek.');
       return;
     }
-    const result = parseQuickExpense(this.quickText(), groups, this.group, user.id);
+    const result = parseQuickExpense(this.quickText(), groups, this.quickDefault(), user.id);
     if ('error' in result) {
       this.quickError.set(result.error);
       return;
@@ -788,6 +811,7 @@ export class AddExpenseDialogComponent implements OnInit {
     }
     if (group.id !== this.group.id) this.changeGroup(group);
     this.switching = true;
+    this.selectedGroup.set(group);
     this.lastEditedField = null;
     const splits = Object.fromEntries(group.members.map(m => [m.id, '0']));
     this.expenseForm.patchValue({description, amount: String(cents / 100), currency, date, payerId, splits});

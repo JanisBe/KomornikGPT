@@ -24,7 +24,7 @@ function clean(value: string) {
   return value.trim().replace(/\s+/g, ' ');
 }
 
-function groupPrefix(text: string, groups: Group[], current: Group) {
+function groupPrefix(text: string, groups: Group[], current: Group | null) {
   const explicit = /^(?:grupa\s*:\s*|w grupie\s+|#)/i.test(text);
   const rest = text.replace(/^(?:grupa\s*:\s*|w grupie\s+|#)/i, '');
   const key = fold(rest);
@@ -130,19 +130,34 @@ function money(text: string, group: Group) {
   return {cents, currency: code, before: clean(before), after: clean(after.replace(/^[,;]/, ''))};
 }
 
-export function parseQuickExpense(input: string, groups: Group[], current: Group, self: number, now = new Date()):
+function resolveEntry(input: string, groups: Group[], current: Group | null, now: Date) {
+  const text = clean(input.normalize('NFC')).replace(/[.!?]$/, '');
+  const first = groupPrefix(text, groups, current);
+  const dated = extractDate(first.rest, now);
+  const target = first.rest === text ? groupPrefix(dated.rest, groups, current) : {
+    group: first.group,
+    rest: dated.rest
+  };
+  return {...target, date: dated.date, named: first.rest !== text || target.rest !== dated.rest};
+}
+
+export function previewQuickGroup(input: string, groups: Group[], current: Group | null) {
+  try {
+    return resolveEntry(input, groups, current, new Date()).group;
+  } catch (error) {
+    if (error instanceof ParseError) return null;
+    throw error;
+  }
+}
+
+export function parseQuickExpense(input: string, groups: Group[], current: Group | null, self: number, now = new Date()):
   QuickExpense | { error: string } {
   try {
-    const text = clean(input.normalize('NFC')).replace(/[.!?]$/, '');
-    const first = groupPrefix(text, groups, current);
-    const dated = extractDate(first.rest, now);
-    const {group, rest} = first.rest === text ? groupPrefix(dated.rest, groups, current) : {
-      group: first.group,
-      rest: dated.rest
-    };
+    const {group, rest, date, named} = resolveEntry(input, groups, current, now);
+    if (!group) return {error: 'Wpisz nazwę grupy na początku lub wybierz grupę poniżej.'};
     const amount = money(rest, group);
     const paid = /^(?:(.+?) )?(zaplacilem|zaplacilam|zaplacil|zaplacila|placilem|placilam)(?: (.*))?$/.exec(fold(amount.before));
-    if (!paid && amount.before && amount.after && first.rest === text && rest === dated.rest &&
+    if (!paid && amount.before && amount.after && !named &&
       !/^(?:na|dla|za|po|w|we)\s/i.test(amount.after)) {
       return {error: 'Nie rozpoznano grupy przed kwotą. Wybierz ją poniżej albo wpisz sam opis i kwotę.'};
     }
@@ -178,7 +193,7 @@ export function parseQuickExpense(input: string, groups: Group[], current: Group
       description,
       cents: amount.cents,
       currency: amount.currency,
-      date: dated.date,
+      date,
       payerId,
       participants
     };

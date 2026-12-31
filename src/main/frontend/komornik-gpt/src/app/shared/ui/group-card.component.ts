@@ -26,18 +26,17 @@ import {MemberAvatarComponent} from './member-avatar.component';
           </small>
           <mat-icon [attr.data-group-color]="prefs.color">{{ prefs.icon }}</mat-icon>
           {{ item.name }}
-          @if (prefs.pinned) {
-            <mat-icon aria-label="Przypięta" aria-hidden="false">push_pin</mat-icon>
-          }
         </a>
+        <button mat-icon-button class="pin" (click)="toggle('pinned')"
+                [attr.data-pin-group]="item.id"
+                [attr.aria-pressed]="prefs.pinned" [attr.aria-label]="'Przypnij grupę ' + item.name"
+                [title]="prefs.pinned ? 'Odepnij' : 'Przypnij'">
+          <mat-icon>push_pin</mat-icon>
+        </button>
         <button mat-icon-button [matMenuTriggerFor]="menu" [attr.aria-label]="'Opcje grupy ' + item.name">
           <mat-icon>more_vert</mat-icon>
         </button>
         <mat-menu #menu="matMenu">
-          <button mat-menu-item (click)="toggle('pinned')">
-            <mat-icon>push_pin</mat-icon>
-            {{ prefs.pinned ? 'Odepnij' : 'Przypnij' }}
-          </button>
           <button mat-menu-item (click)="customize.emit()">
             <mat-icon>palette</mat-icon>
             Kolor i ikona
@@ -98,6 +97,16 @@ import {MemberAvatarComponent} from './member-avatar.component';
 
     header {
       align-items: flex-start;
+      gap: 0;
+    }
+
+    .pin[aria-pressed=false] mat-icon {
+      transform: rotate(35deg);
+    }
+
+    .pin[aria-pressed=true] {
+      color: var(--mat-sys-on-primary-container);
+      background: var(--mat-sys-primary-container);
     }
 
     a {

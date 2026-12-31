@@ -1,3 +1,4 @@
+import {distinctUntilChanged, filter, map, startWith, Subscription} from 'rxjs';
 import {ExpenseFiltersComponent} from '../../shared/ui/expense-filters.component';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {EmptyStateComponent} from '../../shared/ui/empty-state.component';
@@ -5,8 +6,8 @@ import {MemberAvatarComponent} from '../../shared/ui/member-avatar.component';
 import {responsiveDialog} from '../../shared/ui/responsive-dialog';
 import {BalanceSummaryComponent} from '../../shared/ui/balance-summary.component';
 import {ExpenseCardComponent} from '../../shared/ui/expense-card.component';
-import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
-import {ActivatedRoute, Router, RouterModule} from '@angular/router';
+import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@angular/core';
+import {ActivatedRoute, NavigationEnd, Router, RouterModule} from '@angular/router';
 import {GroupService} from '../../core/services/group.service';
 import {Group} from '../../core/models/group.model';
 import {MatCardModule} from '@angular/material/card';
@@ -400,7 +401,7 @@ import {NotificationService} from '../../core/services/notification.service';
     }
   `]
 })
-export class GroupDetailsComponent implements OnInit {
+export class GroupDetailsComponent {
   group: Group | null = null;
   loading = signal(true);
   error: string | null = null;
@@ -429,32 +430,44 @@ export class GroupDetailsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly excelExportService = inject(ExcelExportService);
 
-  ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    this.viewToken = this.route.snapshot.queryParamMap.get('token');
+  private readonly destroyRef = inject(DestroyRef);
+  private groupRequest?: Subscription;
+  private expensesRequest?: Subscription;
 
-    if (!id) {
-      this.error = 'Nieprawidłowy identyfikator grupy';
-      this.loading.set(false);
-      return;
-    }
+  constructor() {
+    this.authService.getCurrentUserOrNull().pipe(takeUntilDestroyed()).subscribe(user => {
+      this.viewer.set(user?.authenticated ? user : null);
+    });
 
-    this.authService.getCurrentUserOrNull().subscribe(
-      (user) => {
-        this.viewer.set(user?.authenticated ? user : null);
-      }
-    );
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => ({
+        id: this.route.snapshot.paramMap.get('id'),
+        token: this.route.snapshot.queryParamMap.get('token')
+      })),
+      distinctUntilChanged((a, b) => a.id === b.id && a.token === b.token),
+      takeUntilDestroyed()
+    ).subscribe(({id, token}) => this.loadGroup(id, token));
+  }
 
-    this.groupService.getGroup(+id, this.viewToken).subscribe({
-      next: (group) => {
-        this.group = group;
-        this.loading.set(false);
-        // Load expenses automatically
-        this.loadExpenses();
+  loadExpenses(): void {
+    if (!this.group) return;
+
+    this.expensesLoading.set(true);
+    this.expensesFailed.set(false);
+    this.expensesRequest?.unsubscribe();
+    this.expensesRequest = this.expenseService.getExpensesByGroup(this.group.id, this.viewToken)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (expenses) => {
+        this.expenses = this.expenseService.normalizeExpenseCategories(expenses);
+        this.expensesLoading.set(false);
       },
-      error: () => {
-        this.error = 'Nie znaleziono grupy lub nie masz dostępu do niej';
-        this.loading.set(false);
+      error: (error) => {
+        this.expensesFailed.set(true);
+        console.error(error);
+        this.notificationService.showError('Błąd podczas ładowania wydatków');
+        this.expensesLoading.set(false);
       }
     });
   }
@@ -465,21 +478,31 @@ export class GroupDetailsComponent implements OnInit {
   private readonly restoreSubscription = this.expenseService.restored$.pipe(takeUntilDestroyed())
     .subscribe(() => this.loadExpenses());
 
-  loadExpenses(): void {
-    if (!this.group) return;
+  editGroup(group: Group): void {
+    if (!this.canEditGroup(group)) {
+      this.notificationService.showError('Możesz tylko edytować swoje grupy');
+      return;
+    }
 
-    this.expensesLoading.set(true);
-    this.expensesFailed.set(false);
-    this.expenseService.getExpensesByGroup(this.group.id, this.viewToken).subscribe({
-      next: (expenses) => {
-        this.expenses = this.expenseService.normalizeExpenseCategories(expenses);
-        this.expensesLoading.set(false);
-      },
-      error: (error) => {
-        this.expensesFailed.set(true);
-        console.error(error);
-        this.notificationService.showError('Błąd podczas ładowania wydatków');
-        this.expensesLoading.set(false);
+    const dialogConfig = {
+      data: {group, currentUser: this.currentUser},
+      ...responsiveDialog
+    };
+
+    const dialogRef = this.dialog.open(EditGroupDialogComponent, dialogConfig);
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.groupService.updateGroup(group.id, result).subscribe({
+          next: (updatedGroup) => {
+            if (this.group?.id === updatedGroup.id) this.group = updatedGroup;
+            this.notificationService.showSuccess('Grupa została zaktualizowana');
+          },
+          error: (error) => {
+            console.error(error);
+            this.notificationService.showError('Błąd podczas aktualizacji grupy');
+          }
+        });
       }
     });
   }
@@ -568,31 +591,34 @@ export class GroupDetailsComponent implements OnInit {
     });
   }
 
-  editGroup(group: Group): void {
-    if (!this.canEditGroup(group)) {
-      this.notificationService.showError('Możesz tylko edytować swoje grupy');
+  private loadGroup(id: string | null, token: string | null): void {
+    this.groupRequest?.unsubscribe();
+    this.expensesRequest?.unsubscribe();
+    this.group = null;
+    this.viewToken = token;
+    this.selectedTabIndex = 0;
+    this.expenses = [];
+    this.expensesLoading.set(false);
+    this.expensesFailed.set(false);
+    this.error = null;
+    this.loading.set(true);
+
+    if (!id) {
+      this.error = 'Nieprawidłowy identyfikator grupy';
+      this.loading.set(false);
       return;
     }
 
-    const dialogConfig = {
-      data: {group, currentUser: this.currentUser},
-      ...responsiveDialog
-    };
-
-    const dialogRef = this.dialog.open(EditGroupDialogComponent, dialogConfig);
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.groupService.updateGroup(group.id, result).subscribe({
-          next: (updatedGroup) => {
-            this.group = updatedGroup;
-            this.notificationService.showSuccess('Grupa została zaktualizowana');
-          },
-          error: (error) => {
-            console.error(error);
-            this.notificationService.showError('Błąd podczas aktualizacji grupy');
-          }
-        });
+    this.groupRequest = this.groupService.getGroup(+id, token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (group) => {
+        this.group = group;
+        this.loading.set(false);
+        // Load expenses automatically
+        this.loadExpenses();
+      },
+      error: () => {
+        this.error = 'Nie znaleziono grupy lub nie masz dostępu do niej';
+        this.loading.set(false);
       }
     });
   }

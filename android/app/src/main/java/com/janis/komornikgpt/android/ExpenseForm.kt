@@ -229,6 +229,7 @@ internal fun ExpenseForm(
                         quick,
                         { quick = it },
                         label = { Text("Szybki wpis · Pizza 45 zł wczoraj") },
+                        supportingText = { Text("Wydatek trafi do grupy „${group.name}”.") },
                     )
                     if (quick.isNotBlank()) {
                         val parsed =

@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {Currency} from '../../../core/models/currency.model';
 import {Group} from '../../../core/models/group.model';
 import {User} from '../../../core/models/user.model';
-import {parseQuickExpense} from './quick-expense';
+import {GroupStyleService} from '../../../core/services/group-style.service';
+import {parseQuickExpense, previewQuickGroup} from './quick-expense';
 
 const members = ['Jan', 'Ania', 'Marek'].map((name, i) => ({id: i + 1, name, username: name + 'x'} as User));
 const home: Group = {id: 1, name: 'Dom', members, currencies: [Currency.PLN], defaultCurrency: Currency.PLN};
@@ -14,6 +15,27 @@ const trip: Group = {
   defaultCurrency: Currency.EUR
 };
 const now = new Date(2026, 0, 1, 13);
+it('uses only an unambiguous active default and respects an explicit group', () => {
+  const styles = new GroupStyleService();
+  const groups = [home, trip];
+  const read = (text = 'biedronka 100') =>
+    parseQuickExpense(text, styles.ordered(groups), styles.quickDefault(groups), 1, now);
+  expect(read()).toHaveProperty('error');
+  styles.update({...styles.get(2), pinned: true});
+  expect(previewQuickGroup('Dom biedronka 100', groups, trip)).toBe(home);
+  expect(previewQuickGroup('#Inna biedronka 100', groups, trip)).toBeNull();
+  expect(read()).toMatchObject({group: trip, cents: 10000, currency: Currency.EUR});
+  expect(read('Dom biedronka 100')).toMatchObject({group: home, currency: Currency.PLN});
+  styles.update({...styles.get(1), pinned: true});
+  expect(read()).toHaveProperty('error');
+  styles.update({...styles.get(2), archived: true});
+  expect(read()).toMatchObject({group: home});
+  styles.update({...styles.get(1), pinned: false});
+  expect(read()).toMatchObject({group: home});
+  styles.update({...styles.get(1), archived: true});
+  expect(read()).toHaveProperty('error');
+});
+
 const parse = (input: string) => parseQuickExpense(input, [home, trip], home, 1, now);
 
 describe('Polish quick entry', () => {

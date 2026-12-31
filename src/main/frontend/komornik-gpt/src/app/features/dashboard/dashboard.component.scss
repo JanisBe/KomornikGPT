@@ -132,6 +132,14 @@ mat-card p {
   flex: none;
 }
 
+.row .pin {
+  color: var(--mat-sys-primary);
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
 .symbol {
   color: var(--mat-sys-primary);
 }

@@ -1,4 +1,15 @@
-import {computed, ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  inject,
+  Injector,
+  OnInit,
+  signal
+} from '@angular/core';
 import {GroupStyle, GroupStyleService} from '../../core/services/group-style.service';
 import {GroupStyleDialogComponent} from './group-style-dialog.component';
 import {GroupCardComponent} from '../../shared/ui/group-card.component';
@@ -78,6 +89,11 @@ import {NotificationService} from '../../core/services/notification.service';
           </div>
         } @else {
           @for (group of visible(); track group.id) {
+            @if ($first && pinnedCount()) {
+              <h2><mat-icon>push_pin</mat-icon>Przypięte</h2>
+            } @else if (!$first && $index === pinnedCount()) {
+              <h2>Pozostałe grupy</h2>
+            }
             <app-group-card [group]="group" [styleSettings]="styles.get(group.id)"
                             (preference)="saveStyle($event)" (customize)="customize(group.id)"
                             [canManage]="canEditGroup(group)"
@@ -121,6 +137,19 @@ import {NotificationService} from '../../core/services/notification.service';
       gap: var(--app-gutter);
     }
 
+    .groups-grid h2 {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+    }
+
+    .groups-grid h2:first-child {
+      color: var(--mat-sys-primary);
+    }
+
     .loading-state, .empty-state, app-empty-state {
       text-align: center;
       grid-column: 1 / -1;
@@ -136,6 +165,9 @@ export class GroupsComponent implements OnInit {
   readonly styles = inject(GroupStyleService);
   readonly archive = signal(false);
   readonly visible = computed(() => this.styles.ordered(this.groups(), this.archive()));
+  readonly pinnedCount = computed(() => this.visible().filter(group => this.styles.get(group.id).pinned).length);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   customize(id: number) {
     this.dialog.open(GroupStyleDialogComponent, {data: this.styles.get(id), width: '420px'})
@@ -147,6 +179,13 @@ export class GroupsComponent implements OnInit {
   saveStyle(value: GroupStyle) {
     this.groupService.savePreference(value).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
+        const focused = this.document.activeElement;
+        // Moving a card in the DOM can drop keyboard focus.
+        if (focused instanceof HTMLButtonElement && focused.dataset['pinGroup'] === String(saved.groupId)) {
+          afterNextRender(() => {
+            if (focused.isConnected && this.document.activeElement === this.document.body) focused.focus();
+          }, {injector: this.injector});
+        }
         this.styles.update(saved);
         this.notificationService.showSuccess('Zapisano ustawienia grupy');
       },

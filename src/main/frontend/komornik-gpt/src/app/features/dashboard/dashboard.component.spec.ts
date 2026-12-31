@@ -5,6 +5,7 @@ import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
 import {MatButtonHarness} from '@angular/material/button/testing';
 import {of, throwError} from 'rxjs';
 import {expect, it, vi} from 'vitest';
+import {GroupStyleService} from '../../core/services/group-style.service';
 import {DashboardService} from '../../core/services/dashboard.service';
 import {Dashboard} from '../../core/models/dashboard.model';
 import {DashboardComponent} from './dashboard.component';
@@ -17,6 +18,17 @@ function setup(load: ReturnType<typeof vi.fn>) {
   fixture.detectChanges();
   return {element: fixture.nativeElement as HTMLElement, loader: TestbedHarnessEnvironment.loader(fixture)};
 }
+
+it('marks pinned groups and lists them first', () => {
+  const groups = [{id: 1, name: 'Dom', balances: []}, {id: 2, name: 'Urlop', balances: []}];
+  const load = vi.fn().mockReturnValue(of({...empty, groups}));
+  const {element} = setup(load);
+  const styles = TestBed.inject(GroupStyleService);
+  styles.update({...styles.get(2), pinned: true});
+  TestBed.tick();
+  expect(element.querySelector('.row')?.getAttribute('href')).toBe('/groups/2');
+  expect(element.querySelectorAll('[aria-label="Przypięta grupa"]')).toHaveLength(1);
+});
 
 it('does not present a failed request as an empty account', async () => {
   const load = vi.fn().mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValue(of(empty));

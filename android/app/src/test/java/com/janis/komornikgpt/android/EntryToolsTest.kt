@@ -49,6 +49,20 @@ class EntryToolsTest {
     }
 
     @Test
+    fun quickEntryDefaults() {
+        val home = Group(1, "Dom", "", "PLN", emptyList(), listOf("PLN"), 1, false, "")
+        val trip = home.copy(id = 2, name = "Wyjazd")
+        val groups = listOf(home, trip)
+        val text = "biedronka 100"
+        assertEquals(home, quickGroup(text, listOf(home)))
+        assertEquals(trip, quickGroup(text, groups, setOf(2L)))
+        assertEquals(home, quickGroup("Dom $text", groups, setOf(2L)))
+        assertNull(quickGroup(text, groups))
+        assertNull(quickGroup(text, groups, setOf(1L, 2L)))
+        assertNull(quickGroup("#Inna $text", groups, setOf(2L)))
+    }
+
+    @Test
     fun quickSplitAndDate() {
         val group = Group(
             1, "Weekend", "", "PLN", listOf(Member(1, "Ala", "", ""), Member(2, "Jan", "", "")),

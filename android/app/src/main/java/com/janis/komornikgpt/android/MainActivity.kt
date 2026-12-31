@@ -86,16 +86,17 @@ class MainActivity : ComponentActivity() {
             val selectedGroup = state.selectedGroup
             var chooseExpenseGroup by rememberSaveable { mutableStateOf(false) }
             val groups = state.groups.orEmpty()
+            val activeGroups = groups.filterNot { state.styles[it.id]?.optBoolean("archived") == true }
             var page by rememberSaveable(state.userId) { mutableStateOf(Page.HOME) }
             val navigate: (Page) -> Unit = { target ->
                 if (!state.busy)
                     when (target) {
                         Page.ADD ->
-                            if (groups.isEmpty()) {
+                            if (activeGroups.isEmpty()) {
                                 model.group.showGroups()
                                 page = Page.GROUPS
-                            } else if (groups.size == 1)
-                                model.expense.startExpenseInGroup(groups.single())
+                            } else if (activeGroups.size == 1)
+                                model.expense.startExpenseInGroup(activeGroups.single())
                             else chooseExpenseGroup = true
 
                         Page.PROFILE -> model.account.openAccountPage(AccountPage.PROFILE)
@@ -295,7 +296,8 @@ class MainActivity : ComponentActivity() {
                 }
                 if (showHeader && chooseExpenseGroup) {
                     ExpenseGroupPicker(
-                        groups,
+                        activeGroups,
+                        state.styles.filterValues { it.optBoolean("pinned") }.keys,
                         onDismiss = { chooseExpenseGroup = false },
                         onSelect = { group, input ->
                             chooseExpenseGroup = false
@@ -424,11 +426,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ExpenseGroupPicker(
     groups: List<Group>,
+    pinned: Set<Long>,
     onDismiss: () -> Unit,
     onSelect: (Group, String) -> Unit,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
-    val match = quickGroup(input, groups)
+    val match = quickGroup(input, groups, pinned)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Wybierz grupę") },
@@ -438,10 +441,16 @@ private fun ExpenseGroupPicker(
                     OutlinedTextField(
                         input,
                         { input = it },
-                        label = { Text("Grupa i wydatek (opcjonalnie)") },
+                        label = { Text("Szybki wpis (opcjonalnie)") },
+                        placeholder = { Text("Biedronka 100") },
                     )
-                    if (match != null)
-                        TextButton({ onSelect(match, input) }) { Text("Uzupełnij · " + match.name) }
+                    if (match != null) {
+                        Text("Wydatek trafi do grupy „${match.name}”.")
+                        if (input.isNotBlank())
+                            TextButton({ onSelect(match, input) }) { Text("Uzupełnij formularz") }
+                    } else {
+                        Text("Wpisz nazwę grupy na początku lub wybierz grupę poniżej.")
+                    }
                 }
                 items(groups, key = { it.id }) { group ->
                     ListItem(modifier = Modifier.clickable { onSelect(group, input) }) {

@@ -218,9 +218,15 @@ internal fun parseGroupEntry(input: String, group: Group, self: Long, today: jav
     return QuickSplit(raw.copy(name = description, daysAgo = days ?: raw.daysAgo), payer, people)
 }
 
-internal fun quickGroup(input: String, groups: List<Group>): Group? {
-    val text = normalized(input.removePrefix("#").replace(Regex("^(w grupie |grupa: *)", RegexOption.IGNORE_CASE), ""))
+internal fun quickGroup(input: String, groups: List<Group>, pinned: Set<Long> = emptySet()): Group? {
+    val value = input.trim()
+    val prefix = Regex("^(#|w grupie +|grupa: *)", RegexOption.IGNORE_CASE)
+    val text = normalized(value.replaceFirst(prefix, ""))
     val matches = groups.filter { text.startsWith(normalized(it.name) + " ") }
-    val longest = matches.maxOfOrNull { normalized(it.name).length } ?: return null
+    if (matches.isEmpty()) {
+        if (prefix.containsMatchIn(value) || ':' in value) return null
+        return groups.singleOrNull() ?: groups.singleOrNull { it.id in pinned }
+    }
+    val longest = matches.maxOf { normalized(it.name).length }
     return matches.singleOrNull { normalized(it.name).length == longest }
 }

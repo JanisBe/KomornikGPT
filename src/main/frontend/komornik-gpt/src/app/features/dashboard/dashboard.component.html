@@ -87,7 +87,12 @@
               <mat-icon [attr.data-group-color]="styles.get(group.id).color"
                         class="symbol">{{ styles.get(group.id).icon }}
               </mat-icon>
-              <strong>{{ group.name }}</strong>
+              <strong>
+                {{ group.name }}
+                @if (styles.get(group.id).pinned) {
+                  <mat-icon aria-hidden="false" aria-label="Przypięta grupa" class="pin">push_pin</mat-icon>
+                }
+              </strong>
               <span class="money">
                 @for (balance of group.balances; track balance.currency) {
                   <app-amount-display [class.credit]="balance.amount > 0" [class.debit]="balance.amount < 0"

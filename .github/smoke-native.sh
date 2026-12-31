@@ -74,14 +74,22 @@ SQL
     fi
     node .github/smoke-passkey.cjs "$app"
     node .github/smoke-domain.cjs "$app"
-    latency='endpoint_latency image=smoke method=GET uri=/api/v1/dashboard status=200 .*p50_ms=[0-9.]+ p95_ms=[0-9.]+ p99_ms=[0-9.]+'
+    # Check another observation after the first scheduled snapshot.
+    sleep 2
+    latency='endpoint_latency image=smoke method=GET uri=/api/v1/dashboard status=200 .*window_requests=([2-9]|[1-9][0-9]+) p50_ms=[0-9.]+ p95_ms=[0-9.]+ p99_ms=[0-9.]+'
+    previous=$(docker logs "$app" 2>&1 | grep -cE "$latency" || true)
+    docker exec "$app" curl -kfsS -b /tmp/refreshed https://localhost/api/v1/dashboard >/dev/null
     for _ in {1..10}; do
-      if docker logs "$app" 2>&1 | grep -E "$latency" >/dev/null; then
+      sleep 1
+      if [[ $(docker logs "$app" 2>&1 | grep -cE "$latency" || true) -gt "$previous" ]]; then
         break
       fi
-      sleep 1
     done
-    docker logs "$app" 2>&1 | grep -E "$latency" | tail -1
+    [[ $(docker logs "$app" 2>&1 | grep -cE "$latency" || true) -gt "$previous" ]]
+    docker logs "$app" 2>&1 | grep -E "$latency" | tail -1 | awk '
+      { split($(NF-2),a,"="); split($(NF-1),b,"="); split($NF,c,"="); print
+        if (!(a[2]+0 > 0 && b[2]+0 >= a[2]+0 && c[2]+0 >= b[2]+0)) exit 1 }'
+    docker logs "$app" 2>&1 | grep 'process_counters image=smoke' | tail -1
     docker logs "$app" 2>&1 | grep 'Started KomornikApp in'
     docker exec "$app" grep -E 'VmRSS|VmHWM|VmSwap' /proc/1/status
     exit 0

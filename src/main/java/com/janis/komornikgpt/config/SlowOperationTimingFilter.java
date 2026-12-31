@@ -63,6 +63,7 @@ public class SlowOperationTimingFilter extends OncePerRequestFilter {
             return;
         }
 
+        ProcessCounters before = ProcessCounters.read();
         Map<String, Long> stages = new LinkedHashMap<>();
         long started = System.nanoTime();
         STAGES.set(stages);
@@ -75,8 +76,9 @@ public class SlowOperationTimingFilter extends OncePerRequestFilter {
                 String requestId = UUID.randomUUID().toString();
                 request.setAttribute("slowOperationRequestId", requestId);
                 stages.replaceAll((stage, nanos) -> TimeUnit.NANOSECONDS.toMillis(nanos));
-                log.warn("Slow operation={} requestId={} elapsedMs={} stagesMs={}",
-                        oauth ? "oauth_callback" : "create_expense", requestId, elapsed, stages);
+                log.warn("Slow operation={} requestId={} elapsedMs={} stagesMs={} processDelta={}",
+                        oauth ? "oauth_callback" : "create_expense", requestId, elapsed, stages,
+                        ProcessCounters.read().since(before));
             }
         }
     }

@@ -147,7 +147,7 @@ import {NotificationService} from '../../core/services/notification.service';
                 <div class="members-grid">
                   @for (member of g.members; track member.id) {
                     <div class="member-card">
-                      <app-member-avatar [name]="member.name"/>
+                      <app-member-avatar [member]="member"/>
                       <div class="member-info">
                         <div class="member-name">{{ member.name }}</div>
                         <div class="member-email">{{ member.email }}</div>

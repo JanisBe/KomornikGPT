@@ -1,11 +1,24 @@
 package com.janis.komornikgpt.android
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.math.BigDecimal
@@ -56,40 +69,9 @@ internal fun History(
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { TextButton({ model.load(repo, group) }) { Text("Odśwież") } }
-        items(events) { event ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        groups[event.getLong("groupId")]?.name.orEmpty() +
-                                " · " +
-                                event.str("actor")
-                    )
-                    Text(
-                        actions[event.str("kind")].orEmpty() +
-                                " · " +
-                                event.str("time").take(16).replace('T', ' ') +
-                                " UTC"
-                    )
-                    listOf("before", "after").forEach { key ->
-                        event.optJSONObject(key)?.let { row ->
-                            Text(
-                                (if (key == "before") "Przed  " else "Po  ") +
-                                        row.str("title") +
-                                        " " +
-                                        row.str("amount") +
-                                        " " +
-                                        row.str("currency")
-                            )
-                            Text(
-                                row.list("people").joinToString {
-                                    it.str("name") + " " + it.str("share")
-                                }
-                            )
-                        }
-                    }
-                    if (event.optBoolean("undoable"))
-                        TextButton({ undo = event.getLong("id") }) { Text("Cofnij") }
-                }
+        items(events, key = { it.getLong("id") }) { event ->
+            HistoryEvent(event, groups[event.getLong("groupId")]?.name.orEmpty()) {
+                undo = event.getLong("id")
             }
         }
         item {
@@ -97,6 +79,157 @@ internal fun History(
                 TextButton({ model.load(repo, group, older = true) }) { Text("Starsze zmiany") }
             else if (state.end) Text("Brak dalszych zmian")
         }
+    }
+}
+
+@Composable
+internal fun HistoryEvent(event: JSONObject, groupName: String, onUndo: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val before = event.optJSONObject("before")
+    val after = event.optJSONObject("after")
+    val title = after?.str("title").orEmpty().ifBlank { before?.str("title").orEmpty() }
+    val action = actions[event.str("kind")].orEmpty()
+    val hasDetails = before != null || after != null
+    var expanded by rememberSaveable(event.optLong("id")) { mutableStateOf(false) }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f)
+                    .clickable(
+                        enabled = hasDetails,
+                        role = Role.Button,
+                        onClickLabel = if (expanded) "Zwiń szczegóły" else "Rozwiń szczegóły",
+                    ) { expanded = !expanded }
+                    .semantics { stateDescription = if (expanded) "Rozwinięte" else "Zwinięte" }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (hasDetails) {
+                    Icon(
+                        painterResource(R.drawable.tabler_chevron_down), null,
+                        Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = colors.primary
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        listOf(groupName, event.str("actor")).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = type.bodySmall, color = colors.onSurfaceVariant
+                    )
+                    Text(
+                        if (title.isBlank() || title == groupName) action else "$action — $title",
+                        style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        event.str("time").take(16).replace('T', ' ') + " UTC",
+                        style = type.bodySmall, color = colors.onSurfaceVariant
+                    )
+                }
+            }
+            if (event.optBoolean("undoable")) TextButton(onClick = onUndo) { Text("Cofnij") }
+        }
+        AnimatedVisibility(visible = expanded && hasDetails) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                if (before != null && after != null && maxWidth >= 640.dp * LocalDensity.current.fontScale) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HistorySnapshot("Przed zmianą", before, Modifier.weight(1f))
+                        HistorySnapshot("Po zmianie", after, Modifier.weight(1f))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        before?.let { HistorySnapshot("Przed zmianą", it) }
+                        after?.let { HistorySnapshot("Po zmianie", it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val historyDate = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+@Composable
+private fun HistorySnapshot(label: String, row: JSONObject, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val currency = row.str("currency")
+    val expense = !row.isNull("amount")
+    val people = row.list("people")
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = colors.surface) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(label, style = type.labelMedium, color = colors.primary)
+                val status = when {
+                    !expense -> if (row.optBoolean("visible")) "Grupa publiczna" else "Grupa prywatna"
+                    row.optBoolean("paid") -> "Rozliczono"
+                    else -> "Nierozliczone"
+                }
+                Text(status, style = type.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(row.str("title"), Modifier.weight(1f), style = type.titleMedium)
+                if (expense) Text(
+                    cash(row.money("amount"), currency), Modifier.weight(1f),
+                    style = type.titleMedium, textAlign = TextAlign.End
+                )
+            }
+            if (expense) {
+                val category = row.str("category")
+                val date = row.str("date").take(10)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    HistoryDetail(R.drawable.tabler_users, "Płatnik: " + row.str("payer"))
+                    if (date.isNotEmpty()) HistoryDetail(
+                        R.drawable.tabler_calendar,
+                        runCatching { LocalDate.parse(date).format(historyDate) }.getOrDefault(date)
+                    )
+                    HistoryDetail(
+                        categoryIcons[category] ?: R.drawable.tabler_category,
+                        expenseCategories[category]?.substringAfter(" · ") ?: "Ogólne"
+                    )
+                }
+            } else {
+                row.str("description").takeIf { it.isNotBlank() }?.let { Text(it, style = type.bodyMedium) }
+                val currencies = row.optJSONArray("currencies")
+                Text("Waluta domyślna: $currency", style = type.bodySmall)
+                if (currencies != null) Text(
+                    "Dostępne waluty: " +
+                            List(currencies.length()) { currencies.getString(it) }.joinToString(),
+                    style = type.bodySmall
+                )
+            }
+            if (people.isNotEmpty()) {
+                HorizontalDivider(color = colors.outlineVariant)
+                Text(if (expense) "Podział wydatku" else "Członkowie", style = type.labelMedium, color = colors.primary)
+                if (expense) {
+                    people.forEach { person ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(person.str("name"), Modifier.weight(1f), style = type.bodyMedium)
+                            if (!person.isNull("share")) Text(
+                                cash(person.money("share"), currency),
+                                Modifier.weight(1f), style = type.titleSmall, textAlign = TextAlign.End
+                            )
+                        }
+                    }
+                } else {
+                    Text(people.joinToString { it.str("name") }, style = type.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryDetail(icon: Int, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(painterResource(icon), null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -29,26 +29,44 @@
         <div class="snapshots">
           @for (state of [event.before, event.after]; track $index) {
             @if (state) {
-              <div>
-                <h3>{{ $index === 0 ? 'Przed zmianą' : 'Po zmianie' }}</h3>
-                <strong>{{ state.title }}</strong>
-                @if (state.amount !== null) {
-                  <p>
-                    <app-amount-display [currency]="state.currency" [value]="state.amount"/>
-                    ({{ state.paid ? 'rozliczono' : 'nierozliczone' }})
-                  </p>
-                  <p>Płatnik: {{ state.payer }}</p>
-                  <p>{{ state.date | date:'dd.MM.yyyy' }} / {{ category(state.category || '').subCategory }}</p>
-                } @else {
-                  <p>{{ state.visible ? 'Grupa publiczna' : 'Grupa prywatna' }}</p>
-                  <p>{{ state.description }}</p>
-                  <p>Waluta domyślna: {{ state.currency }}</p>
-                  <p>Dostępne waluty: {{ state.currencies?.join(', ') }}</p>
-                }
-                @for (person of state.people; track $index) {
-                  <div class="line">{{ person.name }}
-                    @if (person.share !== null) {
-                      <app-amount-display [currency]="state.currency" [value]="person.share"/>
+              <div class="snapshot">
+                <div class="snapshot-info">
+                  <div>
+                    <h3>{{ $index === 0 ? 'Przed zmianą' : 'Po zmianie' }}</h3>
+                    <strong>{{ state.title }}</strong>
+                    @if (state.amount !== null) {
+                      <div class="total">
+                        <app-amount-display [currency]="state.currency" [value]="state.amount"/>
+                        <span>{{ state.paid ? 'Rozliczono' : 'Nierozliczone' }}</span>
+                      </div>
+                    } @else {
+                      <p>{{ state.visible ? 'Grupa publiczna' : 'Grupa prywatna' }}</p>
+                      <p>{{ state.description }}</p>
+                    }
+                  </div>
+                  <div class="metadata">
+                    @if (state.amount !== null) {
+                      <span><mat-icon>person_outline</mat-icon>Płatnik: {{ state.payer }}</span>
+                      <span><mat-icon>calendar_today</mat-icon>
+                        {{ state.date | date:'dd.MM.yyyy' }}</span>
+                      <span><mat-icon>category</mat-icon>
+                        {{ category(state.category || '').subCategory }}</span>
+                    } @else {
+                      <span>Waluta domyślna: {{ state.currency }}</span>
+                      <span>Dostępne waluty: {{ state.currencies?.join(', ') }}</span>
+                    }
+                  </div>
+                </div>
+                @if (state.people.length) {
+                  <div class="people">
+                    <h3>{{ state.amount !== null ? 'Podział wydatku' : 'Członkowie' }}</h3>
+                    @for (person of state.people; track $index) {
+                      <div class="line">
+                        <span>{{ person.name }}</span>
+                        @if (person.share !== null) {
+                          <app-amount-display [currency]="state.currency" [value]="person.share"/>
+                        }
+                      </div>
                     }
                   </div>
                 }

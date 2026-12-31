@@ -26,13 +26,11 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
     private static final String SURNAME_ATTRIBUTE = "surname";
     private static final String EMAIL_KEY = "email";
     private final UserRepository userRepository;
-    private final GitHubEmailFetcher emailFetcher;
     private final PasswordEncoder passwordEncoder;
     private final OAuth2UserService<OAuth2UserRequest, OAuth2User> delegate = new DefaultOAuth2UserService();
 
-    public CustomOAuth2UserService(UserRepository userRepository, GitHubEmailFetcher emailFetcher, PasswordEncoder passwordEncoder) {
+    public CustomOAuth2UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
-        this.emailFetcher = emailFetcher;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -41,11 +39,8 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         String registrationId = userRequest.getClientRegistration().getRegistrationId();
         OAuth2User oauth2User = measure("provider_profile", () -> delegate.loadUser(userRequest));
 
-        String primaryEmailAddress = measure("provider_email_resolution", () -> extractPrimaryEmailAddress(
-                oauth2User,
-                userRequest.getAccessToken().getTokenValue()));
-
-        if (primaryEmailAddress == null) {
+        String primaryEmailAddress = oauth2User.getAttribute(EMAIL_KEY);
+        if (primaryEmailAddress == null || primaryEmailAddress.isBlank()) {
             log.error("Email not found from OAuth2 provider");
             throw new OAuth2AuthenticationException(new OAuth2Error("email_not_found"), "Email not found from OAuth2 provider");
         }
@@ -68,21 +63,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
                     lastName = "";
                 }
             }
-            case "github" -> {
-                String fullName = (String) attributes.get("name");
-                if (fullName != null && fullName.contains(" ")) {
-                    String[] parts = fullName.split(" ", 2);
-                    firstName = parts[0];
-                    lastName = parts[1];
-                } else {
-                    firstName = fullName;
-                    lastName = "";
-                }
-            }
-            default -> {
-                firstName = "Unknown";
-                lastName = "User";
-            }
+            default -> throw new OAuth2AuthenticationException(new OAuth2Error("unsupported_provider"));
         }
         attributes.put(EMAIL_KEY, primaryEmailAddress);
         attributes.put(NAME_ATTRIBUTE, firstName);
@@ -93,18 +74,6 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
                 NAME_ATTRIBUTE);
         measure("local_account", () -> findOrCreateUser(primaryEmailAddress, firstName, lastName));
         return oAuth2User;
-    }
-
-    private String extractPrimaryEmailAddress(
-            OAuth2User oauth2User,
-            String token) {
-        String primaryEmailAddress = oauth2User.getAttribute(EMAIL_KEY);
-
-        if (!(primaryEmailAddress == null || primaryEmailAddress.isBlank())) {
-            return primaryEmailAddress;
-        }
-
-        return emailFetcher.fetchPrimaryEmailAddress(token);
     }
 
     User findOrCreateUser(String email, String firstName, String lastName) {

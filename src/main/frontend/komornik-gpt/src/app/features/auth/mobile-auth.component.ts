@@ -64,7 +64,7 @@ export class MobileAuthComponent implements OnInit {
       packageName: params.get('package') ?? '',
       expiresAt: Date.now() + 5 * 60_000,
     };
-    if (!validMobileFlow(flow) || !['resume', 'google', 'github', 'facebook', 'passkey', 'enroll'].includes(this.mode)) {
+    if (!validMobileFlow(flow) || !['resume', 'google', 'facebook', 'passkey', 'enroll'].includes(this.mode)) {
       this.error.set('Wróć do APK i rozpocznij logowanie ponownie.');
       return;
     }
@@ -85,7 +85,7 @@ export class MobileAuthComponent implements OnInit {
     this.busy.set(true);
     this.error.set('');
     try {
-      if (['google', 'github', 'facebook'].includes(this.mode)) {
+      if (['google', 'facebook'].includes(this.mode)) {
         saveMobileFlow(flow);
         window.location.assign(`${environment.oAuth}/${this.mode}`);
         return;

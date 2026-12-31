@@ -11,11 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 @Component
@@ -51,16 +47,16 @@ class EndpointLatencyReporter implements ObservationHandler<ServerRequestObserva
         var request = context.getCarrier();
         if (request == null) return;
         String path = request.getServletPath();
-        if ("/login/oauth2/code/google".equals(path) || "/login/oauth2/code/github".equals(path)
+        if ("/login/oauth2/code/google".equals(path) || "/login/oauth2/code/facebook".equals(path)
                 || "/login/webauthn".equals(path)) {
             uri = path;
         } else if (uri == null || !uri.startsWith("/api/")) {
             return;
         }
-        record(new Route(request.getMethod(), uri, context.getResponse().getStatus()), System.nanoTime() - start);
+        store(new Route(request.getMethod(), uri, context.getResponse().getStatus()), System.nanoTime() - start);
     }
 
-    synchronized void record(Route route, long nanos) {
+    synchronized void store(Route route, long nanos) {
         if (routes.size() >= MAX_SERIES && !routes.containsKey(route)) return;
         routes.computeIfAbsent(route, ignored -> new Window()).add(System.nanoTime(), nanos);
     }

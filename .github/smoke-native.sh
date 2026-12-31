@@ -51,6 +51,10 @@ for _ in {1..90}; do
   if ! docker exec "$app" true; then exit 1; fi
   if docker exec "$app" curl -kfs --max-time 3 https://localhost/actuator/health/readiness >/dev/null; then
     docker exec "$app" curl -kfsS -c /tmp/cookies https://localhost/index.html | grep -i '<app-root' >/dev/null
+    for resource in index.html ngsw.json ngsw-worker.js; do
+      docker exec "$app" curl -kfsS -D - -o /dev/null "https://localhost/$resource" \
+        | grep -i '^cache-control:.*no-transform' >/dev/null
+    done
     docker exec "$app" curl -kfsS https://localhost/actuator/health
     # Check cookie serialization without following the redirect to Google.
     docker exec "$app" curl -kfsS -D - -o /dev/null https://localhost/oauth2/authorization/google \

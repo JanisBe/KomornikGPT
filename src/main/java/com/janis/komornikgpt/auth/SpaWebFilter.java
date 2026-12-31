@@ -16,6 +16,12 @@ public class SpaWebFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
         String path = request.getRequestURI();
 
+        // Angular validates these files byte-for-byte. In particular, Cloudflare must not
+        // inject its per-request JavaScript into the index fetched by the service worker.
+        if (path.equals("/index.html") || path.equals("/ngsw.json") || path.equals("/ngsw-worker.js")) {
+            response.setHeader("Cache-Control", "private, no-cache, no-transform");
+        }
+
         // Don't forward API, WebAuthn, OAuth2, Actuator, or requests for files (containing a dot)
         if (!path.startsWith("/api") &&
                 !path.startsWith("/webauthn") &&

@@ -180,11 +180,14 @@ internal fun MemberTooltip(member: Member, compact: Boolean = false) {
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = tooltip,
+        focusable = false,
     ) {
         Box(
             Modifier.size(if (compact) 32.dp else 48.dp)
                 .clip(CircleShape)
-                .clickable { scope.launch { tooltip.show() } },
+                .clickable(onClickLabel = "Pokaż dane uczestnika") {
+                    if (tooltip.isVisible) tooltip.dismiss() else scope.launch { tooltip.show() }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.clearAndSetSemantics { contentDescription = label }) {
@@ -219,7 +222,7 @@ private fun GroupParticipants(members: List<Member>) {
 }
 
 @Composable
-internal fun MemberAvatar(member: Member, diameter: Dp) {
+private fun MemberAvatar(member: Member, diameter: Dp) {
     val words = member.name.split(' ').filter { it.isNotBlank() }
     val initials = when (words.size) {
         0 -> member.username.take(1).ifBlank { "?" }
@@ -244,10 +247,10 @@ internal fun MemberAvatar(member: Member, diameter: Dp) {
 internal fun People(members: List<Member>) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((-5).dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         members.take(4).forEach { member ->
-            MemberAvatar(member, 28.dp)
+            key(member.id) { MemberTooltip(member, compact = true) }
         }
         Text(
             "  ·  " + members.size + " os.",

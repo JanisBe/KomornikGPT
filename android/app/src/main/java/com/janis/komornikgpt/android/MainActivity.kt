@@ -554,7 +554,6 @@ private fun LoginScreen(
                     listOf(
                         Triple("google", "Google", R.drawable.ic_oauth_google),
                         Triple("facebook", "Facebook", R.drawable.ic_oauth_facebook),
-                        Triple("github", "GitHub", R.drawable.ic_oauth_github),
                     )) {
                         OutlinedButton(
                             onClick = {
@@ -577,7 +576,7 @@ private fun LoginScreen(
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
                                     tint =
-                                        if (mode == "github" || !secure || state.busy)
+                                        if (!secure || state.busy)
                                             LocalContentColor.current
                                         else Color.Unspecified,
                                 )

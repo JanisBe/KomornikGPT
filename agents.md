@@ -13,7 +13,7 @@ multi-currency exchange rates (NBP API).
 
 Key features:
 
-- Email/password registration + Google & GitHub OAuth2 login
+- Email/password registration + Google & Facebook OAuth2 login
 - JWT-based session management (access + refresh tokens in HTTP-only cookies)
 - Multi-currency expenses with automatic exchange rate fetching
 - Expense settlement calculations
@@ -146,7 +146,7 @@ src/main/java/com/janis/komornikgpt/
   Tokens are stored as HTTP-only cookies, not in `Authorization` header.  
   Spring Security `csrf.spa()` uses the XSRF-TOKEN cookie and X-XSRF-TOKEN header. Legacy Android session bootstrap
   exceptions are scoped in `SecurityConfig`.
-- **OAuth2:** Google and GitHub providers. Success handler stores JWT in a short-lived redirect cookie.
+- **OAuth2:** Google and Facebook providers. Success handler stores JWT in a short-lived redirect cookie.
 - **SPA routing:** `SpaWebFilter` forwards non-API, non-asset requests to `index.html` so Angular routing works on
   refresh.
 - **Lombok:** Used for `@Data`, `@Builder`, `@Slf4j`, `@RequiredArgsConstructor` etc. Do **not** add custom `equals`/
@@ -388,7 +388,10 @@ docker compose up -d
 - GitHub Actions workflow in `.github/workflows/`
 - Pipeline: build Maven (with frontend) → build Docker image → push to registry → deploy
 - Production runs as a single Docker container serving both backend API and Angular SPA as static resources.
-- PWA is enabled and should work offline.
+- PWA uses Angular's generated worker. PwaUpdateService checks on resume, reconnect and hourly while
+  visible. Reload only on user confirmation. SpaWebFilter sets no-transform on direct index.html,
+  ngsw.json and ngsw-worker.js requests to preserve integrity through Cloudflare. After deployment,
+  compare the public index.html SHA-1 against hashTable["/index.html"] in the public ngsw.json.
 - On deploy, build.yml sends docker-compose-prod.yml and the image digest to .github/deploy.sh on mojaVM.
   Edit the versioned Compose here. The script validates it and pulls the image before replacing
   /home/opc/docker-compose.yml. If startup fails it restores the prior Compose and local image.

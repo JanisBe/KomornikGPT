@@ -31,10 +31,6 @@ export class SocialAuthService {
     window.location.href = `${this.oauth2ApiUrl}/facebook`;
   }
 
-  loginWithGithub(): void {
-    window.location.href = `${this.oauth2ApiUrl}/github`;
-  }
-
   private handleAuthCallback(): void {
     console.log("social auth callback");
     // Get user info from backend which will use the HTTP-only cookie

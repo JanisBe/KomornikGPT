@@ -1,5 +1,6 @@
 import {MatDialog, MatDialogModule} from '@angular/material/dialog';
 import {GroupStyleService} from '../core/services/group-style.service';
+import {PwaUpdateService} from '../core/services/pwa-update.service';
 import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {catchError, of, switchMap} from 'rxjs';
 import {MobileNavComponent} from '../shared/ui/mobile-nav.component';
@@ -99,9 +100,9 @@ import {MatExpansionModule} from "@angular/material/expansion";
           <mat-icon>download</mat-icon>
         </button>
         <mat-menu #downloadMenu="matMenu">
-          <a mat-menu-item [href]="androidDownloadUrl">Pobierz APK</a>
+          <a mat-menu-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK</a>
           @if (showInstallButton()) {
-            <button mat-menu-item (click)="installPWA()">Zainstaluj jako PWA</button>
+            <button mat-menu-item (click)="installPWA(); sidenav.close()">Zainstaluj jako PWA</button>
           }
         </mat-menu>
 
@@ -112,14 +113,16 @@ import {MatExpansionModule} from "@angular/material/expansion";
       </div>
     </mat-toolbar>
 
+    @if (updates.message(); as message) {
+      <div class="update" role="status">
+        <span>{{ message }}</span>
+        <button mat-button (click)="updates.reload()">Odśwież</button>
+      </div>
+    }
+
     <mat-sidenav-container class="sidenav-container">
       <mat-sidenav #sidenav mode="over" [fixedInViewport]="true" [fixedTopGap]="64">
         <mat-nav-list>
-          <a mat-list-item [href]="androidDownloadUrl" (click)="sidenav.close()">Pobierz APK</a>
-          @if (showInstallButton()) {
-            <button mat-list-item class="menu-action" (click)="installPWA(); sidenav.close()">Zainstaluj jako PWA
-            </button>
-          }
           @if (currentUser()) {
             <a mat-list-item routerLink="/dashboard" routerLinkActive="active" (click)="sidenav.close()">Pulpit</a>
             <a mat-list-item routerLink="/analytics" routerLinkActive="active" (click)="sidenav.close()">Statystyki</a>
@@ -152,6 +155,10 @@ import {MatExpansionModule} from "@angular/material/expansion";
           <button mat-list-item class="menu-action" type="button" (click)="toggleTheme(); sidenav.close()"
                   aria-label="Ciemny motyw" [attr.aria-pressed]="themeService.isDarkMode()">
             {{ themeService.isDarkMode() ? 'Tryb jasny' : 'Tryb ciemny' }}
+          </button>
+          <button mat-list-item class="menu-action" type="button" [matMenuTriggerFor]="downloadMenu">
+            <mat-icon matListItemIcon>download</mat-icon>
+            Pobierz aplikację
           </button>
         </mat-nav-list>
       </mat-sidenav>
@@ -187,6 +194,17 @@ import {MatExpansionModule} from "@angular/material/expansion";
       flex: 1;
       min-height: 0;
       background: var(--app-background);
+    }
+
+    .update {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 4px var(--app-gutter);
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+      font: var(--mat-sys-body-medium);
     }
 
     .mat-toolbar {
@@ -269,6 +287,7 @@ import {MatExpansionModule} from "@angular/material/expansion";
   `]
 })
 export class LayoutComponent {
+  protected readonly updates = inject(PwaUpdateService);
   protected readonly androidDownloadUrl = 'https://github.com/JanisBe/KomornikGPT/releases/latest/download/komornikgpt.apk';
   deferredPrompt: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
   protected readonly showInstallButton = signal(

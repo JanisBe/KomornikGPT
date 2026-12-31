@@ -36,6 +36,18 @@ class EntryToolsTest {
     }
 
     @Test
+    fun filterPanelCountsOnlyChangesFromTheCurrentScreenDefaults() {
+        val mine = Filters(by = "Grupa")
+        assertEquals(0, mine.copy(query = "ser").activeCount(mine))
+        val draft = mine.copy(person = "Ala", currency = "EUR", by = "Dzień", order = "Kwota ↑")
+        assertEquals(4, draft.activeCount(mine))
+        assertEquals(1, mine.activeCount(Filters()))
+        assertFalse(draft.copy(from = "2026-01-03").invalidDates)
+        assertFalse(draft.copy(from = "2026-01-03", until = "2026-01-03").invalidDates)
+        assertTrue(draft.copy(from = "2026-01-04", until = "2026-01-03").invalidDates)
+    }
+
+    @Test
     fun filtersAndSorting() {
         val item = Expense(
             1, "Żółty ser", "10.25".toBigDecimal(), "PLN", LocalDateTime.parse("2026-01-03T15:00"),
@@ -46,6 +58,9 @@ class EntryToolsTest {
         assertEquals(2L, Filters(order = "Kwota ↑").apply(rows).first().id)
         assertEquals(2, Filters().sections(rows).size)
         assertTrue(Filters(currency = "EUR").apply(rows).isEmpty())
+        val draft = Filters(query = "zolty", category = "FOOD_OTHER", person = "Ala", from = "2026-02-01")
+        assertEquals(listOf(rows.last()), draft.matching(rows))
+        assertEquals(draft.apply(rows).size, draft.matching(rows).size)
     }
 
     @Test

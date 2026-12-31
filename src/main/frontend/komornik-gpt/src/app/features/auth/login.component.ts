@@ -122,13 +122,6 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
                 <img src="assets/facebook-logo.svg" alt="" class="social-icon">
                 Zaloguj Facebookiem
               </button>
-              <button mat-stroked-button
-                      class="github-btn"
-                      (click)="loginWithGithub()"
-                      [disabled]="isLoading()">
-                <img src="assets/github-logo.svg" alt="" class="social-icon">
-                Zaloguj GitHubem
-              </button>
             </div>
           </div>
         </mat-card-content>
@@ -267,10 +260,6 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
       vertical-align: middle;
     }
 
-    :host-context([data-theme="dark-theme"]) .github-btn img {
-      filter: brightness(0) invert(1);
-    }
-
     .divider {
       display: flex;
       align-items: center;
@@ -402,17 +391,6 @@ export class LoginComponent implements OnInit {
     } catch (error) {
       this.isLoading.set(false);
       this.errorMessage = authErrorMessage(error, 'Facebook login failed');
-    }
-  }
-
-  loginWithGithub(): void {
-    try {
-      this.isLoading.set(true);
-      this.errorMessage = '';
-      this.socialAuthService.loginWithGithub();
-    } catch (error) {
-      this.isLoading.set(false);
-      this.errorMessage = authErrorMessage(error, 'GitHub login failed');
     }
   }
 

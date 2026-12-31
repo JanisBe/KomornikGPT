@@ -61,11 +61,10 @@ import {MemberAvatarComponent} from './member-avatar.component';
         </mat-menu>
       </header>
       <div class="members">
-        <div class="avatars">
-          @for (member of item.members.slice(0, 3); track member.id) {
-            <app-member-avatar [name]="member.name" [title]="member.name"/>
+        <div class="avatars" role="group" aria-label="Członkowie grupy">
+          @for (member of item.members; track member.id) {
+            <app-member-avatar [member]="member"/>
           }
-          <span>Członkowie ({{ item.members.length }})</span>
         </div>
         <app-copy-url-button [groupId]="item.id" [viewToken]="item.viewToken" [groupName]="item.name"/>
       </div>
@@ -124,12 +123,9 @@ import {MemberAvatarComponent} from './member-avatar.component';
       color: var(--mat-sys-primary);
     }
 
-    small, .avatars {
+    small {
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
-    }
-
-    small {
       margin-bottom: 8px;
     }
 
@@ -139,13 +135,10 @@ import {MemberAvatarComponent} from './member-avatar.component';
       font-size: 16px;
     }
 
-    .avatars app-member-avatar + app-member-avatar {
-      margin-left: -18px;
-    }
-
-    .avatars app-member-avatar {
-      border-radius: 50%;
-      border: 2px solid var(--mat-sys-surface-container-lowest);
+    .avatars {
+      flex: 1 1 100px;
+      flex-wrap: wrap;
+      gap: 4px;
     }
 
     .members, footer {

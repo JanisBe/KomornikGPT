@@ -2,9 +2,8 @@
 
 Projekt Kotlin i Jetpack Compose. APK obsługuje grupy i zaproszenia, wydatki z podziałem kwot, rozliczenia
 wielowalutowe, własne wydatki, eksport XLSX oraz profil. Logowanie hasłem i odzyskiwanie konta korzystają z API Spring
-Boot. Google i logowanie kluczem dostępu korzystają z Android Credential Manager. GitHub i Facebook korzystają z
-przeglądarki
-systemowej. Zobacz [plan migracji](PLAN.md).
+Boot. Google i logowanie kluczem dostępu korzystają z Android Credential Manager. Facebook korzysta z
+przeglądarki systemowej. Zobacz [plan migracji](PLAN.md).
 
 ## Budowanie
 
@@ -73,7 +72,7 @@ zweryfikowane adresy Gmail i Google Workspace, które można bezpiecznie dopasow
    wariantu można podać kilka odcisków oddzielonych przecinkiem.
 3. Sprawdź `https://komornik.uno/.well-known/assetlinks.json`, a na urządzeniu otwieranie linków do grup, linków e-mail
    i powrót z logowania.
-4. Kończąc testy logowania, sprawdź GitHub, Facebook oraz rejestrację i logowanie kluczem w przeglądarce
+4. Kończąc testy logowania, sprawdź Facebook oraz rejestrację i logowanie kluczem w przeglądarce
    Androida. Przy dodawaniu klucza przeglądarka potrzebuje aktywnej sesji tego samego konta co APK.
 
 ## Podpis pakietu release

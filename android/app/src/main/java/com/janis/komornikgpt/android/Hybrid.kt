@@ -270,9 +270,13 @@ internal fun GroupLine(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = colors[style?.str("color")]
-        if (tint != null) {
-            Spacer(Modifier.size(4.dp, 40.dp).background(tint, CircleShape))
+        val tint = colors[style?.str("color")] ?: colors.getValue("teal")
+        val icon = groupIcons[style?.str("icon")] ?: groupIcons.getValue("groups")
+        Box(
+            Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(painterResource(icon.drawable), null, Modifier.size(22.dp), tint = tint)
         }
         Column(
             Modifier.weight(1f).padding(horizontal = 10.dp),
@@ -284,11 +288,7 @@ internal fun GroupLine(
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (style != null && style.str("icon") != "groups")
-                    Text(icons[style.str("icon")].orEmpty() + " ", style = fonts.bodySmall)
-                GroupParticipants(group.members)
-            }
+            GroupParticipants(group.members)
         }
         Column(Modifier.widthIn(max = 116.dp), horizontalAlignment = Alignment.End) {
             val active = balances?.filter { it.money("amount").signum() != 0 }
@@ -435,26 +435,20 @@ internal fun MonthBars(rows: List<Pair<String, BigDecimal>>, currency: String) {
 }
 
 @Composable
-internal fun ExpenseSymbol(title: String, category: String? = null) {
-    val kind =
-        category?.takeUnless { it == "NO_CATEGORY_GENERAL" } ?: guessCategory(normalized(title))
-    val icon =
-        when {
-            kind == "FOOD_GROCERIES" || title.contains("grocery", true) -> R.drawable.ic_basket
-            kind?.startsWith("FOOD") == true -> R.drawable.ic_dining
-            kind?.startsWith("HOME") == true -> R.drawable.ic_home
-            kind?.startsWith("ENTERTAINMENT") == true || title.contains("cinema", true) ->
-                R.drawable.ic_star
+internal fun CategoryIcon(code: String?, modifier: Modifier = Modifier) {
+    Icon(
+        painterResource(categoryIcons[code] ?: R.drawable.tabler_category),
+        contentDescription = null,
+        modifier = modifier.size(22.dp),
+    )
+}
 
-            else -> R.drawable.ic_receipt_monochrome
-        }
+@Composable
+internal fun ExpenseSymbol(title: String, category: String? = null) {
+    val kind = category ?: guessCategory(normalized(title))
     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                painterResource(icon),
-                null,
-                Modifier.size(if (icon == R.drawable.ic_receipt_monochrome) 40.dp else 22.dp),
-            )
+            CategoryIcon(kind)
         }
     }
 }

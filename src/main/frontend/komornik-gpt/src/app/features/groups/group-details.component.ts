@@ -20,6 +20,7 @@ import {MatTooltipModule} from '@angular/material/tooltip';
 import {MatDialog} from '@angular/material/dialog';
 import {MatMenuModule} from '@angular/material/menu';
 import {SettleExpensesDialogComponent} from '../expenses/settle-expenses-dialog';
+import {ExpenseDialogService} from '../expenses/expense-dialog.service';
 import {AddExpenseDialogComponent} from '../expenses/add-expense-dialog/add-expense-dialog.component';
 import {HttpErrorResponse} from '@angular/common/http';
 import {ExpenseService} from '../../core/services/expense.service';
@@ -124,7 +125,7 @@ import {NotificationService} from '../../core/services/notification.service';
                   <app-expense-filters #filters [items]="expenses"/>
                   <div class="expenses-content">
                     @for (expenseGroup of filters.sections(); track expenseGroup.label) {
-                      <div class="date-group">
+                      <div>
                         <div class="date-header">
                           {{ expenseGroup.label }}
                         </div>
@@ -315,12 +316,15 @@ import {NotificationService} from '../../core/services/notification.service';
       text-align: center;
     }
 
-    .expenses-content {
-      padding: 24px;
+    app-expense-filters {
+      padding-top: 8px;
     }
 
-    .date-group + .date-group {
-      margin-top: 20px;
+    .expenses-content {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 24px;
     }
 
     .menu-section {
@@ -425,6 +429,7 @@ export class GroupDetailsComponent {
   private readonly groupService = inject(GroupService);
   private readonly authService = inject(AuthService);
   private readonly dialog = inject(MatDialog);
+  private readonly expenseDialog = inject(ExpenseDialogService);
   private readonly expenseService = inject(ExpenseService);
   private readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
@@ -435,6 +440,9 @@ export class GroupDetailsComponent {
   private expensesRequest?: Subscription;
 
   constructor() {
+    this.expenseService.addedAnother.pipe(takeUntilDestroyed()).subscribe(() => this.loadExpenses());
+    this.expenseService.restored$.pipe(takeUntilDestroyed()).subscribe(() => this.loadExpenses());
+
     this.authService.getCurrentUserOrNull().pipe(takeUntilDestroyed()).subscribe(user => {
       this.viewer.set(user?.authenticated ? user : null);
     });
@@ -472,12 +480,6 @@ export class GroupDetailsComponent {
     });
   }
 
-  private readonly addSubscription = this.expenseService.addedAnother.pipe(takeUntilDestroyed())
-    .subscribe(() => this.loadExpenses());
-
-  private readonly restoreSubscription = this.expenseService.restored$.pipe(takeUntilDestroyed())
-    .subscribe(() => this.loadExpenses());
-
   editGroup(group: Group): void {
     if (!this.canEditGroup(group)) {
       this.notificationService.showError('Możesz tylko edytować swoje grupy');
@@ -509,36 +511,9 @@ export class GroupDetailsComponent {
 
   editExpense(expense: Expense): void {
     if (!this.group || !this.currentUser) return;
-    const dialogConfig = {
-      data: {
-        group: this.group,
-        expense: expense,
-        isEdit: true,
-        currentUser: this.currentUser
-      },
-      ...responsiveDialog
-    };
-
-    const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        if (result.deleted) {
-          this.loadExpenses();
-        } else {
-          this.expenseService.updateExpense(expense.id, result).subscribe({
-            next: () => {
-              this.notificationService.showSuccess('Wydatek został zaktualizowany');
-              this.loadExpenses();
-            },
-            error: (error) => {
-              console.error(error);
-              this.notificationService.showError('Błąd podczas aktualizacji wydatku');
-            }
-          });
-        }
-      }
-    });
+    this.expenseDialog.editExpense(this.group, expense)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadExpenses());
   }
 
   canEditGroup(group: Group): boolean {

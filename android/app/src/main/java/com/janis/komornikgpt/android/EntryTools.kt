@@ -104,11 +104,17 @@ internal fun Suggestions(name: String, automatic: Boolean, select: (String) -> U
             )
         }
         if (entry == null) guessCategory(key)?.let { category ->
-            TextButton({ select(category) }) { Text("Na podstawie nazwy · " + expenseCategories[category]) }
+            TextButton({ select(category) }) {
+                CategoryIcon(category, Modifier.padding(end = 8.dp))
+                Text("Na podstawie nazwy · " + expenseCategories[category])
+            }
         }
         if (score >= 30) choices.take(if (score >= 60) 1 else 3).forEach { row ->
             val category = row.str("category")
-            TextButton({ select(category) }) { Text("Sugestia · " + expenseCategories[category] + " " + row.str("percent") + "%") }
+            TextButton({ select(category) }) {
+                CategoryIcon(category, Modifier.padding(end = 8.dp))
+                Text("Sugestia · " + expenseCategories[category] + " " + row.str("percent") + "%")
+            }
         }
     }
 }

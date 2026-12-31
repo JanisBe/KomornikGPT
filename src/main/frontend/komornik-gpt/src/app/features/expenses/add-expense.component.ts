@@ -25,7 +25,7 @@ import {AddExpenseDialogComponent} from './add-expense-dialog/add-expense-dialog
       <p role="alert">Nie udało się załadować grup.</p>
       <button mat-stroked-button (click)="loadGroups()">Spróbuj ponownie</button>
     } @else if (groups().length) {
-      <app-add-expense-dialog class="page" [groups]="groups()" [saving]="saving()"
+      <app-add-expense-dialog data-page [groups]="groups()" [saving]="saving()"
                               (submitted)="save($event)" (cancelled)="cancel()"/>
     } @else {
       <app-empty-state heading="Nie masz jeszcze grup" icon="groups">

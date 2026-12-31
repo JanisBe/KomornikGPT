@@ -1,3 +1,4 @@
+import {CategoryIconComponent} from '../../../shared/ui/category-icon.component';
 import {CdkTextareaAutosize} from '@angular/cdk/text-field';
 import {Router} from '@angular/router';
 import {
@@ -59,7 +60,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
   selector: 'app-add-expense-dialog',
   standalone: true,
   imports: [
-    ExpenseNotesComponent, CommonModule, CdkTextareaAutosize,
+    CategoryIconComponent, ExpenseNotesComponent, CommonModule, CdkTextareaAutosize,
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
@@ -159,7 +160,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
           }
           <div class="form-row category-name-row">
             <button type="button" class="category-selector" (click)="pickCategory()" aria-haspopup="dialog">
-              <mat-icon>{{ selectedCategory().icon }}</mat-icon>
+              <app-category-icon [category]="selectedCategory()"/>
               <span>Kategoria: {{ selectedCategory().subCategory }}</span>
               <mat-icon>expand_more</mat-icon>
             </button>
@@ -184,7 +185,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               } @else {
                 @for (option of hint.categories; track option) {
                   <button mat-stroked-button type="button" (click)="choose(option)">
-                    <mat-icon>{{ option.icon }}</mat-icon>
+                    <app-category-icon class="inline" [category]="option"/>
                     {{ option.subCategory === 'Inne' ? option.mainCategory + ' · Inne' : option.subCategory }}
                   </button>
                 }
@@ -414,13 +415,13 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    :host(.page) {
+    :host([data-page]) {
       height: auto;
       max-height: none;
       padding: 0;
     }
 
-    :host(.page) .dialog-container {
+    :host([data-page]) .dialog-container {
       height: auto;
       padding: 0;
     }

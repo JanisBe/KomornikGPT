@@ -253,7 +253,11 @@ src/main/frontend/komornik-gpt/
   `TestBed` combined with
   Component Harnesses (e.g. for Angular Material) where possible.
 - **Group preferences:** GET/PUT /api/v1/groups/preferences stores the signed-in member’s pins, archive,
-  icon and color. Archiving keeps balances intact. Share links use qrcode-generator locally.
+  icon and color. Keep the 30 group icon IDs in GroupPreferenceDto, shared/ui/group-icons.ts and
+  Android GroupIcons.kt aligned. Deploy API validation before releasing new icon IDs. Group and
+  category icons use local Tabler Icons Outline 3.65.0 paths and Android vector drawables with
+  Tabler-Icons-LICENSE.txt in web public and Android assets.
+  Archiving keeps balances intact. Share links use qrcode-generator locally.
 - **Category preferences:** V6 stores per-user auto-selection and rules with history cutoffs. GET/PUT
   `/api/v1/category-preferences` ranks current expenses by the latest categorization actor in group_activity.
   Legacy payer-only votes have reduced weight and do not count toward three verified choices. Recent votes

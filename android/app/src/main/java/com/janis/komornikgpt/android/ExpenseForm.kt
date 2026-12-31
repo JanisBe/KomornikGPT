@@ -408,6 +408,7 @@ internal fun ExpenseForm(
                                     category = recent
                                     manual = true
                                 }) {
+                                    CategoryIcon(recent, Modifier.padding(end = 8.dp))
                                     Text("Ostatnio · " + expenseCategories[recent])
                                 }
                             }
@@ -417,7 +418,7 @@ internal fun ExpenseForm(
                         expenseCategories[category] ?: category,
                         expenseCategories.toList(),
                         !state.busy,
-                        grouped = true,
+                        categoryCode = category,
                     ) {
                         category = it
                         manual = true
@@ -650,10 +651,11 @@ private fun <T> ExpenseSelector(
     options: List<Pair<T, String>>,
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    grouped: Boolean = false,
+    categoryCode: String? = null,
     onSelect: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val grouped = categoryCode != null
     var activeGroup by remember { mutableStateOf<String?>(null) }
     val groups =
         remember(options, grouped) {
@@ -671,6 +673,7 @@ private fun <T> ExpenseSelector(
     ) {
         OutlinedTextField(
             value = selection,
+            leadingIcon = categoryCode?.let { { CategoryIcon(it) } },
             colors =
                 OutlinedTextFieldDefaults.colors(
                     unfocusedBorderColor = Color.Transparent,
@@ -697,6 +700,7 @@ private fun <T> ExpenseSelector(
                 groups.forEach { (group, entries) ->
                     DropdownMenuItem(
                         text = { Text(group) },
+                        leadingIcon = { CategoryIcon(entries.first().first.toString().substringBefore('_')) },
                         onClick = {
                             if (entries.size == 1) {
                                 onSelect(entries.single().first)
@@ -717,6 +721,9 @@ private fun <T> ExpenseSelector(
                 val entries = if (grouped) groups[activeGroup].orEmpty() else options
                 entries.forEach { (value, name) ->
                     DropdownMenuItem(
+                        leadingIcon = if (grouped) {
+                            { CategoryIcon(value.toString()) }
+                        } else null,
                         text = { Text(if (grouped) name.substringAfter(" · ") else name) },
                         onClick = {
                             onSelect(value)
@@ -735,6 +742,7 @@ internal fun <T> ChoiceMenu(
     selection: String,
     options: List<Pair<T, String>>,
     enabled: Boolean,
+    optionIcon: (@Composable (T) -> Unit)? = null,
     onSelect: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -746,6 +754,7 @@ internal fun <T> ChoiceMenu(
             options.forEach { (value, text) ->
                 DropdownMenuItem(
                     text = { Text(text) },
+                    leadingIcon = optionIcon?.let { icon -> { icon(value) } },
                     onClick = {
                         expanded = false
                         onSelect(value)

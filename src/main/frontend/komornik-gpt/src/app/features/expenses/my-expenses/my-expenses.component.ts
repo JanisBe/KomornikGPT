@@ -1,9 +1,9 @@
+import {CategoryIconComponent} from '../../../shared/ui/category-icon.component';
 import {ExpenseFiltersComponent} from '../../../shared/ui/expense-filters.component';
 import {AmountDisplayComponent} from '../../../shared/ui/amount-display.component';
 import {compactLayout} from '../../../shared/ui/compact-layout';
 import {EmptyStateComponent} from '../../../shared/ui/empty-state.component';
 import {PageHeaderComponent} from '../../../shared/ui/page-header.component';
-import {responsiveDialog} from '../../../shared/ui/responsive-dialog';
 import {ExpenseCardComponent} from '../../../shared/ui/expense-card.component';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -16,7 +16,7 @@ import {Expense} from '../../../core/models/expense.model';
 import {Group, GroupExpenses} from '../../../core/models/group.model';
 import {RouterLink} from '@angular/router';
 import {ConfirmDeleteDialogComponent} from '../view-expenses-dialog/confirm-delete-dialog.component';
-import {AddExpenseDialogComponent} from '../add-expense-dialog/add-expense-dialog.component';
+import {ExpenseDialogService} from '../expense-dialog.service';
 import {MatDialog} from '@angular/material/dialog';
 import {NotificationService} from '../../../core/services/notification.service';
 import {MatIconModule} from '@angular/material/icon';
@@ -30,7 +30,8 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
   selector: 'app-my-expenses',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExpenseFiltersComponent, AmountDisplayComponent, EmptyStateComponent, PageHeaderComponent, ExpenseCardComponent, CommonModule, MatTableModule, RouterLink, MatIconModule, MatIconButton, MatTooltipModule, MatDividerModule, MatButtonModule],
+  imports: [
+    CategoryIconComponent, ExpenseFiltersComponent, AmountDisplayComponent, EmptyStateComponent, PageHeaderComponent, ExpenseCardComponent, CommonModule, MatTableModule, RouterLink, MatIconModule, MatIconButton, MatTooltipModule, MatDividerModule, MatButtonModule],
   styles: [`
     :host {
       display: block;
@@ -225,19 +226,11 @@ import {Currency, CurrencyDetails} from '../../../core/models/currency.model';
             <ng-container matColumnDef="category">
               <th mat-header-cell *matHeaderCellDef>Kategoria</th>
               <td mat-cell *matCellDef="let expense">
-                @if (expense.category) {
-                  <span class="cell category-cell">
-          <mat-icon [matTooltip]="expense.category.mainCategory + ' - ' + expense.category.subCategory">
-            {{ expense.category.icon }}
-          </mat-icon>
-          <span class="category-name">{{ expense.category.subCategory }}</span>
-        </span>
-                } @else {
-                  <span class="cell category-cell">
-          <mat-icon matTooltip="Bez kategorii">category</mat-icon>
-          <span class="category-name">Ogólne</span>
-        </span>
-                }
+                <span class="cell category-cell">
+                  <app-category-icon [category]="expense.category"
+                                     [matTooltip]="expense.category ? expense.category.mainCategory + ' - ' + expense.category.subCategory : 'Bez kategorii'"/>
+                  <span class="category-name">{{ expense.category?.subCategory || 'Ogólne' }}</span>
+                </span>
               </td>
             </ng-container>
             <ng-container matColumnDef="amount">
@@ -300,6 +293,7 @@ export class MyExpensesComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
+  private readonly expenseDialog = inject(ExpenseDialogService);
 
 
   ngOnInit(): void {
@@ -328,33 +322,9 @@ export class MyExpensesComponent implements OnInit {
   }
 
   editExpense(expense: Expense, group: Group) {
-    const dialogConfig = {
-      data: {
-        group: group,
-        expense,
-        isEdit: true
-      },
-      ...responsiveDialog
-    };
-
-    const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result?.deleted) {
-        this.loadExpenses();
-      } else if (result) {
-        this.expenseService.updateExpense(expense.id, result).subscribe({
-          next: () => {
-            this.notificationService.showSuccess('Zaktualizowano wydatek');
-            this.loadExpenses();
-          },
-          error: (error) => {
-            console.error(error);
-            this.notificationService.showError('Nie udało się zaktualizować wydatku');
-          }
-        });
-      }
-    });
+    this.expenseDialog.editExpense(group, expense)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadExpenses());
   }
 
   getCurrencySymbol(code: Currency | undefined): string {

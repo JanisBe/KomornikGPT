@@ -1,10 +1,20 @@
 package com.janis.komornikgpt.android
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.net.toUri
@@ -13,21 +23,6 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
-internal val icons =
-    listOf(
-        "groups",
-        "home",
-        "flight",
-        "restaurant",
-        "directions_car",
-        "pets",
-        "sports_soccer",
-        "celebration",
-        "work",
-        "favorite",
-    )
-        .zip(listOf("👥", "🏠", "✈️", "🍴", "🚗", "🐾", "⚽", "🎉", "💼", "❤️"))
-        .toMap()
 internal val colors =
     mapOf(
         "teal" to Color(0xff008579),
@@ -47,8 +42,8 @@ internal fun GroupStyle(
 ) {
     val pinned = value?.optBoolean("pinned") == true
     val archived = value?.optBoolean("archived") == true
-    val icon = value?.str("icon") ?: "groups"
-    val color = value?.str("color") ?: "teal"
+    val icon = value?.str("icon")?.takeIf { it in groupIcons } ?: "groups"
+    val color = value?.str("color")?.takeIf { it in colors } ?: "teal"
     key(group.id) {
         var pin by remember { mutableStateOf(pinned) }
         var hide by remember { mutableStateOf(archived) }
@@ -58,17 +53,38 @@ internal fun GroupStyle(
             { close() },
             title = { Text(group.name) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     FilterChip(pin, { pin = !pin }, { Text("Przypięta") })
                     FilterChip(hide, { hide = !hide }, { Text("Archiwum") })
-                    ChoiceMenu("Ikona", icons.getValue(symbol), icons.toList(), true) {
-                        symbol = it
+                    Text("Ikona · " + groupIcons.getValue(symbol).label, style = MaterialTheme.typography.titleSmall)
+                    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = 6) {
+                        groupIcons.forEach { (id, icon) ->
+                            IconToggleButton(
+                                checked = symbol == id,
+                                onCheckedChange = { symbol = id },
+                                modifier = if (symbol == id) Modifier.border(
+                                    2.dp,
+                                    MaterialTheme.colorScheme.primary,
+                                    CircleShape
+                                ) else Modifier,
+                            ) {
+                                Icon(painterResource(icon.drawable), icon.label, tint = colors.getValue(tint))
+                            }
+                        }
                     }
-                    val options =
-                        colors.keys.zip(
-                            listOf("Turkus", "Niebieski", "Pomarańcz", "Róż", "Fiolet", "Zielony")
-                        )
-                    ChoiceMenu("Kolor", options.toMap().getValue(tint), options, true) { tint = it }
+                    val labels = listOf("Morski", "Niebieski", "Pomarańczowy", "Różowy", "Fioletowy", "Zielony")
+                    Text("Kolor", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(Modifier.fillMaxWidth()) {
+                        colors.entries.forEachIndexed { index, (id, color) ->
+                            IconToggleButton(checked = tint == id, onCheckedChange = { tint = id }) {
+                                Box(
+                                    Modifier.size(28.dp).background(color, CircleShape)
+                                        .semantics { contentDescription = labels[index] }) {
+                                    if (tint == id) Text("✓", Modifier.align(Alignment.Center), color = Color.White)
+                                }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {

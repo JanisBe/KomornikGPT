@@ -1,3 +1,4 @@
+import {CategoryIconComponent} from '../../shared/ui/category-icon.component';
 import {ChangeDetectionStrategy, Component, computed, inject, signal, viewChild} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import {MatCheckboxModule} from '@angular/material/checkbox';
@@ -22,7 +23,8 @@ import {ConfirmDialogComponent} from '../../shared/ui/confirm-dialog.component';
 @Component({
   selector: 'app-category-preferences',
   standalone: true,
-  imports: [MatButtonModule, MatCheckboxModule, MatExpansionModule, MatFormFieldModule, MatIcon, MatInputModule, MatSelectModule],
+  imports: [
+    CategoryIconComponent, MatButtonModule, MatCheckboxModule, MatExpansionModule, MatFormFieldModule, MatIcon, MatInputModule, MatSelectModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mat-expansion-panel (opened)="load()">
@@ -46,7 +48,10 @@ import {ConfirmDialogComponent} from '../../shared/ui/confirm-dialog.component';
             <mat-label>Kategoria</mat-label>
             <mat-select [value]="category()" [disabled]="busy()" (selectionChange)="category.set($event.value)">
               @for (item of categories; track item) {
-                <mat-option [value]="code(item)">{{ item.mainCategory }} · {{ item.subCategory }}</mat-option>
+                <mat-option [value]="code(item)">
+                  <app-category-icon class="inline" [category]="item"/>
+                  {{ item.mainCategory }} · {{ item.subCategory }}
+                </mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -68,7 +73,7 @@ import {ConfirmDialogComponent} from '../../shared/ui/confirm-dialog.component';
         @for (entry of visible(); track entry.name) {
           @let top = label(entry.choices[0].category);
           <div class="entry">
-            <mat-icon>{{ top.icon }}</mat-icon>
+            <app-category-icon [category]="top"/>
             <div class="description">
               <strong>{{ entry.name }}</strong>
               <span>{{ top.mainCategory }} · {{ top.subCategory }}</span>
@@ -103,9 +108,9 @@ import {ConfirmDialogComponent} from '../../shared/ui/confirm-dialog.component';
     .actions { justify-content: flex-end; flex-wrap: wrap; }
     .entry + .entry { border-top: 1px solid var(--mat-sys-outline-variant); }
     .description { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .entry > mat-icon { margin-right: 8px; color: var(--mat-sys-primary); }
+    .entry > app-category-icon { margin-right: 8px; color: var(--mat-sys-primary); }
     strong::first-letter { text-transform: uppercase; }
-    @media (max-width: 480px) { .entry > mat-icon { display: none; } }
+    @media (max-width: 480px) { .entry > app-category-icon { display: none; } }
   `]
 })
 export class CategoryPreferencesComponent {

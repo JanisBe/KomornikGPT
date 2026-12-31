@@ -1,3 +1,4 @@
+import {GroupIconComponent} from './group-icon.component';
 import {GroupStyle} from '../../core/services/group-style.service';
 import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
 import {RouterLink} from '@angular/router';
@@ -12,7 +13,7 @@ import {MemberAvatarComponent} from './member-avatar.component';
 @Component({
   selector: 'app-group-card',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatCard, MatIcon, MatMenuModule, CopyUrlButtonComponent, MemberAvatarComponent],
+  imports: [GroupIconComponent, RouterLink, MatButtonModule, MatCard, MatIcon, MatMenuModule, CopyUrlButtonComponent, MemberAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = group();
@@ -24,10 +25,10 @@ import {MemberAvatarComponent} from './member-avatar.component';
             <mat-icon>{{ item.isPublic ? 'public' : 'lock' }}</mat-icon>
             {{ item.isPublic ? 'Grupa publiczna' : 'Grupa prywatna' }}
           </small>
-          <mat-icon [attr.data-group-color]="prefs.color">{{ prefs.icon }}</mat-icon>
+          <app-group-icon [color]="prefs.color" [icon]="prefs.icon"/>
           {{ item.name }}
         </a>
-        <button mat-icon-button class="pin" (click)="toggle('pinned')"
+        <button mat-icon-button (click)="toggle('pinned')"
                 [attr.data-pin-group]="item.id"
                 [attr.aria-pressed]="prefs.pinned" [attr.aria-label]="'Przypnij grupę ' + item.name"
                 [title]="prefs.pinned ? 'Odepnij' : 'Przypnij'">
@@ -100,11 +101,11 @@ import {MemberAvatarComponent} from './member-avatar.component';
       gap: 0;
     }
 
-    .pin[aria-pressed=false] mat-icon {
+    [data-pin-group][aria-pressed="false"] mat-icon {
       transform: rotate(35deg);
     }
 
-    .pin[aria-pressed=true] {
+    [data-pin-group][aria-pressed="true"] {
       color: var(--mat-sys-on-primary-container);
       background: var(--mat-sys-primary-container);
     }
@@ -118,7 +119,6 @@ import {MemberAvatarComponent} from './member-avatar.component';
       flex: 1;
     }
 
-    a > mat-icon { vertical-align: middle; }
 
     a:hover {
       color: var(--mat-sys-primary);

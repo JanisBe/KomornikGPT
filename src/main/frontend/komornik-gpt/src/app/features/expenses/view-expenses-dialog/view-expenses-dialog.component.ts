@@ -1,9 +1,9 @@
+import {CategoryIconComponent} from '../../../shared/ui/category-icon.component';
 import {ExpenseFiltersComponent} from '../../../shared/ui/expense-filters.component';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {compactLayout} from '../../../shared/ui/compact-layout';
-import {responsiveDialog} from '../../../shared/ui/responsive-dialog';
 import {ExpenseCardComponent} from '../../../shared/ui/expense-card.component';
-import {Component, inject, OnInit} from '@angular/core';
+import {Component, DestroyRef, inject, OnInit} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogModule} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
@@ -12,7 +12,7 @@ import {MatTooltipModule} from '@angular/material/tooltip';
 import {Group} from '../../../core/models/group.model';
 import {Expense} from '../../../core/models/expense.model';
 import {ExpenseService} from '../../../core/services/expense.service';
-import {AddExpenseDialogComponent} from '../add-expense-dialog/add-expense-dialog.component';
+import {ExpenseDialogService} from '../expense-dialog.service';
 import {ConfirmDeleteDialogComponent} from './confirm-delete-dialog.component';
 import {SettleExpensesDialogComponent} from '../settle-expenses-dialog';
 import {CopyUrlButtonComponent} from '../copy-url-button';
@@ -22,7 +22,8 @@ import {NotificationService} from '../../../core/services/notification.service';
 @Component({
   selector: 'app-view-expenses-dialog',
   standalone: true,
-  imports: [ExpenseFiltersComponent, ExpenseCardComponent,
+  imports: [
+    CategoryIconComponent, ExpenseFiltersComponent, ExpenseCardComponent,
     CommonModule,
     MatDialogModule,
     MatButtonModule,
@@ -86,10 +87,8 @@ import {NotificationService} from '../../../core/services/notification.service';
                         </td>
                         <td>
                           <div class="category-cell">
-                            <mat-icon
-                              [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')">
-                              {{ expense.category?.icon || 'category' }}
-                            </mat-icon>
+                            <app-category-icon [category]="expense.category"
+                                               [matTooltip]="(expense.category?.mainCategory || 'Bez Kategorii') + ' - ' + (expense.category?.subCategory || 'Ogólne')"/>
                             <span class="category-name">{{ expense.category?.subCategory || 'Ogólne' }}</span>
                           </div>
                         </td>
@@ -296,6 +295,8 @@ export class ViewExpensesDialogComponent implements OnInit {
   private readonly expenseService = inject(ExpenseService);
   private readonly notificationService = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
+  private readonly expenseDialog = inject(ExpenseDialogService);
+  private readonly destroyRef = inject(DestroyRef);
 
 
   ngOnInit() {
@@ -339,33 +340,9 @@ export class ViewExpensesDialogComponent implements OnInit {
   }
 
   editExpense(expense: Expense) {
-    const dialogConfig = {
-      data: {
-        group: this.data.group,
-        expense,
-        isEdit: true
-      },
-      ...responsiveDialog
-    };
-
-    const dialogRef = this.dialog.open(AddExpenseDialogComponent, dialogConfig);
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result?.deleted) {
-        this.loadExpenses();
-      } else if (result) {
-        this.expenseService.updateExpense(expense.id, result).subscribe({
-          next: () => {
-            this.notificationService.showSuccess('Zaktualizowano wydatek');
-            this.loadExpenses();
-          },
-          error: (error) => {
-            console.error(error);
-            this.notificationService.showError('Nie udało się zaktualizować wydatku');
-          }
-        });
-      }
-    });
+    this.expenseDialog.editExpense(this.data.group, expense)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadExpenses());
   }
 
   settleExpenses(group: Group): void {

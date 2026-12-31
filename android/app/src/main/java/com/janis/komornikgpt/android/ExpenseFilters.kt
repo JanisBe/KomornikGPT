@@ -106,6 +106,7 @@ internal fun ExpenseFilters(
                 listOf("" to "Wszystkie") +
                         rows.map { it.category }.distinct().map { it to (expenseCategories[it] ?: it) },
                 true,
+                optionIcon = { CategoryIcon(it) },
             ) {
                 change(value.copy(category = it))
             }

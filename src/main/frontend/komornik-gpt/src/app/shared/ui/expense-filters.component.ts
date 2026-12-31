@@ -1,3 +1,4 @@
+import {CategoryIconComponent} from './category-icon.component';
 import {ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import {MatCheckboxModule} from '@angular/material/checkbox';
@@ -52,7 +53,8 @@ export function filterExpenses(expenses: Expense[], f: typeof initialFilters) {
 @Component({
   selector: 'app-expense-filters',
   standalone: true,
-  imports: [MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIcon,
+  imports: [
+    CategoryIconComponent, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatIcon,
     MatDatepickerModule],
   providers: DATE_PROVIDERS,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,8 +90,11 @@ export function filterExpenses(expenses: Expense[], f: typeof initialFilters) {
             <mat-label>Kategoria</mat-label>
             <mat-select [value]="f.category" (selectionChange)="change({category: $event.value})">
               <mat-option value="">Wszystkie</mat-option>
-              @for (name of categories(); track name) {
-                <mat-option [value]="name">{{ name }}</mat-option>
+              @for (entry of categories(); track entry.label) {
+                <mat-option [value]="entry.label">
+                  <app-category-icon class="inline" [category]="entry.item"/>
+                  {{ entry.label }}
+                </mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -196,7 +201,10 @@ export class ExpenseFiltersComponent {
   readonly sections = computed(() => filterExpenses(this.items(), this.filters()));
   readonly count = computed(() => this.sections().reduce((n, s) => n + s.expenses.length, 0));
   readonly currencies = computed(() => [...new Set(this.items().map(e => e.currency))].sort((a, b) => a.localeCompare(b)));
-  readonly categories = computed(() => [...new Set(this.items().map(category))].sort((a, b) => a.localeCompare(b)));
+  readonly categories = computed(() => {
+    const items = new Map(this.items().map(expense => [category(expense), expense.category]));
+    return [...items].map(([label, item]) => ({label, item})).sort((a, b) => a.label.localeCompare(b.label));
+  });
   readonly people = computed(() => [...new Map(this.items().flatMap(e =>
     [e.payer, ...e.splits.map(s => s.user)]).map(user => [user.id, user])).values()]);
 

@@ -1,3 +1,4 @@
+import {GroupIconComponent} from '../../shared/ui/group-icon.component';
 import {GroupStyleService} from '../../core/services/group-style.service';
 import {DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal} from '@angular/core';
@@ -15,7 +16,7 @@ import {PageHeaderComponent} from '../../shared/ui/page-header.component';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [DatePipe, MatButtonModule, MatCardModule, MatIcon, RouterLink, AmountDisplayComponent,
+  imports: [GroupIconComponent, DatePipe, MatButtonModule, MatCardModule, MatIcon, RouterLink, AmountDisplayComponent,
     EmptyStateComponent, PageHeaderComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',

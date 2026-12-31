@@ -84,9 +84,7 @@
           <header><h2>Twoje grupy</h2><a mat-button routerLink="/groups">Zarządzaj</a></header>
           @for (group of recentGroups(); track group.id) {
             <a [routerLink]="['/groups', group.id]" class="row">
-              <mat-icon [attr.data-group-color]="styles.get(group.id).color"
-                        class="symbol">{{ styles.get(group.id).icon }}
-              </mat-icon>
+              <app-group-icon [color]="styles.get(group.id).color" [icon]="styles.get(group.id).icon"/>
               <strong>
                 {{ group.name }}
                 @if (styles.get(group.id).pinned) {

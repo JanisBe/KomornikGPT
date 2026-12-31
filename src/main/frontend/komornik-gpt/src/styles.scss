@@ -312,26 +312,26 @@ mat-snack-bar-container.mat-mdc-snack-bar-container {
   }
 }
 
-mat-icon[data-group-color="teal"] {
+[data-group-color="teal"] {
   color: var(--mat-sys-primary);
 }
 
-mat-icon[data-group-color="blue"] {
+[data-group-color="blue"] {
   color: var(--group-blue);
 }
 
-mat-icon[data-group-color="orange"] {
+[data-group-color="orange"] {
   color: var(--group-orange);
 }
 
-mat-icon[data-group-color="rose"] {
+[data-group-color="rose"] {
   color: var(--group-rose);
 }
 
-mat-icon[data-group-color="violet"] {
+[data-group-color="violet"] {
   color: var(--group-violet);
 }
 
-mat-icon[data-group-color="green"] {
+[data-group-color="green"] {
   color: var(--group-green);
 }

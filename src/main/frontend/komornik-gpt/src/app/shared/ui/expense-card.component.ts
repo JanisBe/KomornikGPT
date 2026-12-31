@@ -1,3 +1,4 @@
+import {CategoryIconComponent} from './category-icon.component';
 import {AmountDisplayComponent} from './amount-display.component';
 import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
 import {DatePipe, DecimalPipe} from '@angular/common';
@@ -9,13 +10,14 @@ import {Expense} from '../../core/models/expense.model';
 @Component({
   selector: 'app-expense-card',
   standalone: true,
-  imports: [AmountDisplayComponent, DatePipe, DecimalPipe, MatButtonModule, MatMenuModule, MatIcon],
+  imports: [
+    CategoryIconComponent, AmountDisplayComponent, DatePipe, DecimalPipe, MatButtonModule, MatMenuModule, MatIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = expense();
     <article>
       <button class="details" [disabled]="!editable()" (click)="edit.emit()">
-        <mat-icon class="category">{{ item.category?.icon || 'category' }}</mat-icon>
+        <app-category-icon class="category" [category]="item.category"/>
         <span class="summary">
           <strong>{{ item.description }}</strong>
           <strong class="amount"><app-amount-display [value]="item.amount" [currency]="item.currency"/></strong>

@@ -10,8 +10,13 @@ import type {User} from '../../core/models/user.model';
   template: `
     <button type="button" cdkOverlayOrigin #origin="cdkOverlayOrigin"
             [attr.aria-label]="label()" [attr.aria-expanded]="open()"
-            [style.background-color]="color()" (click)="open.set(!open())">
-      {{ initials() }}
+            [class.pill]="pill()" [style.background-color]="pill() ? null : color()" (click)="open.set(!open())">
+      @if (pill()) {
+        <span class="initials" [style.background-color]="color()">{{ initials() }}</span>
+        <span class="name">{{ member().name || label() }}</span>
+      } @else {
+        {{ initials() }}
+      }
     </button>
     <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin"
                  [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayViewportMargin]="8"
@@ -35,6 +40,32 @@ import type {User} from '../../core/models/user.model';
       border-radius: 50%;
       font: var(--mat-sys-label-large);
       font-weight: 700;
+    }
+    button.pill {
+      display: flex;
+      align-items: center;
+      width: auto;
+      max-width: 100%;
+      padding: 4px 12px 4px 4px;
+      gap: 8px;
+      border-radius: 24px;
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-on-surface);
+    }
+    .initials {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      color: #101b1b;
+      font-size: 12px;
+    }
+    .name {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     button:hover, button:focus-visible, button[aria-expanded="true"] {
       outline: 2px solid var(--mat-sys-primary);
@@ -62,6 +93,7 @@ import type {User} from '../../core/models/user.model';
   `]
 })
 export class MemberAvatarComponent {
+  readonly pill = input(false);
   readonly open = signal(false);
   readonly member = input.required<Pick<User, 'id' | 'name' | 'surname' | 'username' | 'email'>>();
   readonly color = computed(() => ['#d9eee9', '#ffdeb6', '#d8dbff', '#ffd6dc'][this.member().id % 4]);

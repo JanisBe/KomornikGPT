@@ -30,6 +30,14 @@ export class AnalyticsComponent {
   readonly data = signal<Analytics>({entries: [], movements: []});
   readonly loading = signal(false);
   readonly failed = signal(false);
+  readonly percent = new Intl.NumberFormat('pl-PL', {style: 'percent', maximumFractionDigits: 1}).format;
+  private readonly monthFormat = new Intl.DateTimeFormat('pl-PL', {month: 'long', year: 'numeric'});
+
+  monthLabel(key: string) {
+    const [year, month] = key.split('-').map(Number);
+    const label = this.monthFormat.format(new Date(year, month - 1, 1));
+    return label[0].toLocaleUpperCase('pl') + label.slice(1);
+  }
   readonly month = signal('');
   readonly currency = signal('PLN');
   readonly records = computed(() => this.data().entries.filter(e => !this.group() || e.groupId === this.group()));

@@ -24,13 +24,14 @@ import {MatToolbarModule} from "@angular/material/toolbar";
 import {MatSidenav, MatSidenavModule} from "@angular/material/sidenav";
 import {MatListModule} from "@angular/material/list";
 import {GroupService} from "../core/services/group.service";
-import {Group} from "../core/models/group.model";
+import {Group, GROUP_MEMBERSHIPS} from "../core/models/group.model";
 
 import {MatMenuModule} from "@angular/material/menu";
 import {MatExpansionModule} from "@angular/material/expansion";
 
 @Component({
   selector: 'app-layout',
+  providers: [{provide: GROUP_MEMBERSHIPS, useFactory: () => inject(LayoutComponent).myGroups}],
   standalone: true,
   imports: [MatDialogModule, MobileNavComponent, RouterModule, MatButtonModule, MatIconModule, MatToolbarModule, MatSidenavModule, MatListModule, MatMenuModule, MatExpansionModule],
   template: `
@@ -49,9 +50,15 @@ import {MatExpansionModule} from "@angular/material/expansion";
     </ng-template>
 
     <mat-toolbar color="primary">
+      @if (!currentUser()) {
+        <button mat-icon-button class="menu-button" aria-label="Pobierz aplikację" [matMenuTriggerFor]="downloadMenu">
+          <mat-icon>download</mat-icon>
+        </button>
+      } @else {
       <button mat-icon-button class="menu-button" aria-label="Menu" (click)="sidenav.toggle()">
         <mat-icon>menu</mat-icon>
       </button>
+      }
       <a class="app-name" routerLink="/">
         <mat-icon>account_balance_wallet</mat-icon>
         Komornik</a>
@@ -66,15 +73,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
       <div class="desktop-nav">
         @if (currentUser()) {
           <a mat-button routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Pulpit</a>
-          <button mat-button [matMenuTriggerFor]="insights">Raporty</button>
-          <mat-menu #insights="matMenu">
-            <a mat-menu-item routerLink="/analytics">
-              <mat-icon>bar_chart</mat-icon>
-              Statystyki</a>
-            <a mat-menu-item routerLink="/activity">
-              <mat-icon>history</mat-icon>
-              Historia zmian</a>
-          </mat-menu>
+          <a mat-button routerLink="/analytics" routerLinkActive="active">Analizy</a>
+          <a mat-button routerLink="/activity" routerLinkActive="active">Historia</a>
           <button mat-button [matMenuTriggerFor]="groupsMenu">Grupy</button>
           <mat-menu #groupsMenu="matMenu">
             <a mat-menu-item routerLink="/groups">Wszystkie grupy</a>
@@ -130,11 +130,11 @@ import {MatExpansionModule} from "@angular/material/expansion";
             </a>
             <a mat-list-item routerLink="/analytics" routerLinkActive="active" (click)="sidenav.close()">
               <mat-icon matListItemIcon>bar_chart</mat-icon>
-              Statystyki
+              Analizy
             </a>
             <a mat-list-item routerLink="/activity" routerLinkActive="active" (click)="sidenav.close()">
               <mat-icon matListItemIcon>history</mat-icon>
-              Historia zmian
+              Historia
             </a>
             <mat-accordion>
               <mat-expansion-panel class="mat-elevation-z0">

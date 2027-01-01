@@ -1,3 +1,4 @@
+import {GROUP_MEMBERSHIPS} from '../../core/models/group.model';
 import {GroupIconComponent} from '../../shared/ui/group-icon.component';
 import {GroupStyleService} from '../../core/services/group-style.service';
 import {DatePipe} from '@angular/common';
@@ -23,7 +24,18 @@ import {PageHeaderComponent} from '../../shared/ui/page-header.component';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DashboardComponent {
+  readonly currency = signal('PLN');
+  readonly showTransfers = signal(false);
   readonly data = signal<Dashboard | null>(null);
+  readonly selectedCurrency = computed(() => {
+    const totals = this.data()?.totals ?? [];
+    return totals.find(t => t.currency === this.currency())?.currency ?? totals[0]?.currency;
+  });
+  private readonly memberships = inject(GROUP_MEMBERSHIPS, {optional: true});
+  readonly initials = computed(() => new Map(this.memberships?.().map(group => [
+    group.id, group.members.slice(0, 4).map(member =>
+      ((member.name?.[0] || member.username?.[0] || '') + (member.surname?.[0] || '')).toLocaleUpperCase('pl'))
+  ])));
   readonly loading = signal(false);
   readonly estimateRequested = signal(false);
   readonly failed = signal(false);

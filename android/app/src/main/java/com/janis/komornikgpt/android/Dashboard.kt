@@ -24,11 +24,19 @@ internal fun Dashboard(state: ScreenState, model: MainViewModel, navigate: (Page
     var selected by rememberSaveable { mutableStateOf("PLN") }
     val groups = state.groups.orEmpty().associateBy { it.id }
     Resource(pln, { model.workspace.dashboard(pln) }) { data, refresh ->
-        val totals = data.list("totals")
+        val totals = data.list("totals").sortedBy { it.str("currency") != "PLN" }
         val total = totals.find { it.str("currency") == selected } ?: totals.firstOrNull()
         val currency = total?.str("currency") ?: "PLN"
         val name = data.str("name").substringBefore(" ")
-        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = state.busy,
+            onRefresh = {
+                if (!state.busy) {
+                    model.reload(); refresh()
+                }
+            },
+        ) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -146,6 +154,13 @@ internal fun Dashboard(state: ScreenState, model: MainViewModel, navigate: (Page
                     }
                 }
             }
+                if (data.list("activity").isEmpty()) item {
+                    Text(
+                        if (groups.isEmpty()) "Utwórz pierwszą grupę i zaproś znajomych."
+                        else "Zaproś znajomych do grupy, dodaj wydatek i sprawdź rozliczenia.",
+                        Modifier.padding(vertical = 12.dp)
+                    )
+                }
             item { Section("Twoje grupy") { navigate(Page.GROUPS) } }
             val visible =
                 data
@@ -190,7 +205,7 @@ internal fun Dashboard(state: ScreenState, model: MainViewModel, navigate: (Page
                                             .split("-")
                                             .reversed()
                                             .joinToString("."),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -203,6 +218,7 @@ internal fun Dashboard(state: ScreenState, model: MainViewModel, navigate: (Page
                 }
             }
         }
+    }
     }
 }
 

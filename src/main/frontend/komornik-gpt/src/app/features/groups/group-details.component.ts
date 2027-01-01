@@ -13,7 +13,6 @@ import {Group} from '../../core/models/group.model';
 import {MatCardModule} from '@angular/material/card';
 import {MatIconModule} from '@angular/material/icon';
 import {MatButtonModule} from '@angular/material/button';
-import {MatListModule} from '@angular/material/list';
 import {AuthService} from '../../core/services/auth.service';
 import {MatProgressSpinner} from '@angular/material/progress-spinner';
 import {MatTooltipModule} from '@angular/material/tooltip';
@@ -28,7 +27,6 @@ import {User} from '../../core/models/user.model';
 import {EditGroupDialogComponent} from './edit-group-dialog/edit-group-dialog.component';
 import {DeleteGroupDialogComponent} from './delete-group-dialog/delete-group-dialog.component';
 import {Expense} from '../../core/models/expense.model';
-import {MatTabsModule} from '@angular/material/tabs';
 import {CommonModule} from '@angular/common';
 import {CopyUrlButtonComponent} from '../expenses/copy-url-button';
 import {ExcelExportService} from '../../core/services/excel-export.service';
@@ -37,7 +35,7 @@ import {NotificationService} from '../../core/services/notification.service';
 @Component({
   selector: 'app-group-details',
   standalone: true,
-  imports: [ExpenseFiltersComponent, EmptyStateComponent, MemberAvatarComponent, BalanceSummaryComponent, ExpenseCardComponent, RouterModule, MatCardModule, MatIconModule, MatButtonModule, MatListModule, MatProgressSpinner, MatTooltipModule, MatMenuModule, MatTabsModule, CommonModule, CopyUrlButtonComponent],
+  imports: [ExpenseFiltersComponent, EmptyStateComponent, MemberAvatarComponent, BalanceSummaryComponent, ExpenseCardComponent, RouterModule, MatCardModule, MatIconModule, MatButtonModule, MatProgressSpinner, MatTooltipModule, MatMenuModule, CommonModule, CopyUrlButtonComponent],
   template: `
     @if (group; as g) {
       <div class="container">
@@ -45,13 +43,26 @@ import {NotificationService} from '../../core/services/notification.service';
         <mat-card class="header-card">
           <div class="header-content">
             <div class="title-section">
-              <div class="title-with-copy">
-                <h1>{{ g.name }}</h1>
-                <app-copy-url-button [groupId]="g.id" [viewToken]="g.viewToken"
-                                     [groupName]="g.name"></app-copy-url-button>
-              </div>
+              <h1>{{ g.name }}</h1>
               @if (g.description) {
                 <p class="description">{{ g.description }}</p>
+              }
+              <div class="members" role="group" aria-label="Członkowie grupy">
+                @for (member of g.members.slice(0, expandedMembers() ? g.members.length : memberLimit); track member.id) {
+                  <app-member-avatar [member]="member" [pill]="true"/>
+                }
+                @if (g.members.length > memberLimit) {
+                  <button mat-button [attr.aria-expanded]="expandedMembers()"
+                          (click)="expandedMembers.set(!expandedMembers())">
+                    {{ expandedMembers() ? 'Zwiń' : '+' + (g.members.length - memberLimit) + ' więcej' }}
+                  </button>
+                }
+              </div>
+              @if (!g.isPublic && !currentUser) {
+                <div class="warning-message">
+                  <mat-icon>warning</mat-icon>
+                  <p>Ta grupa jest prywatna. Zaloguj się, aby do niej wejść</p>
+                </div>
               }
             </div>
             <div class="action-section">
@@ -73,16 +84,18 @@ import {NotificationService} from '../../core/services/notification.service';
                 </button>
               </div>
               <div class="menu-section">
-                <button mat-icon-button [matMenuTriggerFor]="cardMenu" matTooltip="Więcej opcji">
+                <app-copy-url-button [groupId]="g.id" [viewToken]="g.viewToken"
+                                     [groupName]="g.name" [copyGroupName]="true"/>
+                <button mat-icon-button [matMenuTriggerFor]="cardMenu" matTooltip="Więcej opcji" aria-label="Więcej opcji grupy">
                   <mat-icon>more_vert</mat-icon>
                 </button>
                 <mat-menu #cardMenu="matMenu" xPosition="before">
                   @if (currentUser && isMember) {
                     <a mat-menu-item routerLink="/activity" [queryParams]="{group: g.id}">
-                      <mat-icon>history</mat-icon>Historia zmian
+                      <mat-icon>history</mat-icon>Historia
                     </a>
                     <a mat-menu-item routerLink="/analytics" [queryParams]="{group: g.id}">
-                      <mat-icon>bar_chart</mat-icon>Statystyki
+                      <mat-icon>bar_chart</mat-icon>Analizy
                     </a>
                   }
                   <button mat-menu-item (click)="editGroup(group)" [disabled]="!canEditGroup(group)">
@@ -102,68 +115,39 @@ import {NotificationService} from '../../core/services/notification.service';
           }
         </mat-card>
 
-        <!-- Content Tabs -->
-        <mat-card class="content-card">
-          <mat-tab-group [(selectedIndex)]="selectedTabIndex" class="group-tabs">
-            <mat-tab label="Wydatki">
-              <div class="tab-content expenses-tab">
-                @if (expensesLoading()) {
-                  <div class="loading-container">
-                    <mat-spinner></mat-spinner>
-                    <p>Ładowanie wydatków...</p>
+        <mat-card class="content-card" role="region" aria-label="Wydatki">
+          @if (expensesLoading()) {
+            <div class="loading-container">
+              <mat-spinner></mat-spinner>
+              <p>Ładowanie wydatków...</p>
+            </div>
+          } @else if (expensesFailed()) {
+            <div class="empty-state">
+              <p role="alert">Nie udało się pobrać wydatków.</p>
+              <button mat-stroked-button (click)="loadExpenses()">Spróbuj ponownie</button>
+            </div>
+          } @else if (expenses.length === 0) {
+            <app-empty-state icon="receipt_long" heading="Brak wydatków">
+              <button mat-stroked-button (click)="addExpense(group)">Dodaj pierwszy wydatek</button>
+            </app-empty-state>
+          } @else {
+            <app-expense-filters #filters [items]="expenses"/>
+            <div class="expenses-content">
+              @for (expenseGroup of filters.sections(); track expenseGroup.label) {
+                <div>
+                  <div class="date-header">
+                    {{ expenseGroup.label }}
                   </div>
-                } @else if (expensesFailed()) {
-                  <div class="empty-state">
-                    <p role="alert">Nie udało się pobrać wydatków.</p>
-                    <button mat-stroked-button (click)="loadExpenses()">Spróbuj ponownie</button>
-                  </div>
-                } @else if (expenses.length === 0) {
-                  <app-empty-state icon="receipt_long" heading="Brak wydatków">
-                    <button mat-stroked-button (click)="addExpense(group)">Dodaj pierwszy wydatek</button>
-                  </app-empty-state>
-                } @else {
-                  <app-expense-filters #filters [items]="expenses"/>
-                  <div class="expenses-content">
-                    @for (expenseGroup of filters.sections(); track expenseGroup.label) {
-                      <div>
-                        <div class="date-header">
-                          {{ expenseGroup.label }}
-                        </div>
-                        <div class="expenses-list">
-                          @for (expense of expenseGroup.expenses; track expense.id) {
-                            <app-expense-card [expense]="expense" [editable]="!!currentUser?.authenticated"
-                                              (edit)="editExpense(expense)"/>
-                          }
-                        </div>
-                      </div>
+                  <div class="expenses-list">
+                    @for (expense of expenseGroup.expenses; track expense.id) {
+                      <app-expense-card [expense]="expense" [editable]="!!currentUser?.authenticated"
+                                        (edit)="editExpense(expense)"/>
                     }
                   </div>
-                }
-              </div>
-            </mat-tab>
-
-            <mat-tab label="Członkowie">
-              <div class="tab-content">
-                <div class="members-grid">
-                  @for (member of g.members; track member.id) {
-                    <div class="member-card">
-                      <app-member-avatar [member]="member"/>
-                      <div class="member-info">
-                        <div class="member-name">{{ member.name }}</div>
-                        <div class="member-email">{{ member.email }}</div>
-                      </div>
-                    </div>
-                  }
                 </div>
-                @if (!g.isPublic && !currentUser) {
-                  <div class="warning-message">
-                    <mat-icon>warning</mat-icon>
-                    <p>Ta grupa jest prywatna. Zaloguj się, aby do niej wejść</p>
-                  </div>
-                }
-              </div>
-            </mat-tab>
-          </mat-tab-group>
+              }
+            </div>
+          }
         </mat-card>
       </div>
     }
@@ -201,12 +185,11 @@ import {NotificationService} from '../../core/services/notification.service';
     }
 
     .header-content {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      padding: 20px 64px 20px 24px;
-      gap: 16px;
+      padding: 20px 24px;
+      gap: 20px;
     }
 
     .title-section {
@@ -214,15 +197,19 @@ import {NotificationService} from '../../core/services/notification.service';
       overflow-wrap: anywhere;
     }
 
-    .title-with-copy {
-      justify-content: space-between;
+    .action-section {
       display: flex;
+      align-self: start;
       align-items: center;
-      gap: 8px;
+      gap: 20px;
     }
 
-    .title-with-copy app-copy-url-button {
-      flex-shrink: 0;
+    @media (min-width: 961px) {
+      .title-section h1 {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+      }
     }
 
     .title-section h1 {
@@ -249,46 +236,17 @@ import {NotificationService} from '../../core/services/notification.service';
       border-color: var(--mat-sys-outline-variant);
     }
 
-    .tab-content {
-      padding: 24px;
-    }
-
-    /* Members Tab Styles */
-    .members-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-
-    .member-card {
+    .members {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      padding: 16px;
-      border: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
-      border-radius: var(--app-radius-small);
-      background: var(--mat-sys-surface-container-lowest);
-      overflow-wrap: anywhere;
+      gap: 8px;
+      margin-top: 12px;
     }
 
-    .member-card:hover {
-      background: var(--app-row-hover);
-    }
-
-    .member-info {
+    .members app-member-avatar {
       min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    .member-name {
-      font-weight: 500;
-      font-size: 16px;
-    }
-
-    .member-email {
-      color: var(--mat-sys-on-surface-variant, #666);
-      font-size: 14px;
+      max-width: 100%;
     }
 
     .warning-message {
@@ -302,11 +260,6 @@ import {NotificationService} from '../../core/services/notification.service';
       color: var(--mat-sys-on-warning-container, #856404);
     }
 
-    /* Expenses Tab Styles */
-    .tab-content.expenses-tab {
-      padding: 0;
-    }
-
     .loading-container, .empty-state, .error-container {
       display: flex;
       flex-direction: column;
@@ -317,7 +270,7 @@ import {NotificationService} from '../../core/services/notification.service';
     }
 
     app-expense-filters {
-      padding-top: 8px;
+      padding: 16px 16px 0;
     }
 
     .expenses-content {
@@ -329,9 +282,9 @@ import {NotificationService} from '../../core/services/notification.service';
 
     .menu-section {
       display: flex;
-      position: absolute;
-      top: 8px;
-      right: 8px;
+      align-items: center;
+      border-inline-start: 1px solid var(--mat-sys-outline-variant);
+      padding-inline-start: 16px;
     }
 
     .date-header {
@@ -358,22 +311,12 @@ import {NotificationService} from '../../core/services/notification.service';
         gap: 12px;
       }
 
-      .header-content, .tab-content {
+      .header-content {
         padding: 16px;
-      }
-
-      .title-section {
-        width: 100%;
-        box-sizing: border-box;
-        padding-right: 32px;
       }
 
       .title-section h1 {
         font-size: 24px;
-      }
-
-      .members-grid {
-        grid-template-columns: 1fr;
       }
 
       .expenses-content {
@@ -381,27 +324,42 @@ import {NotificationService} from '../../core/services/notification.service';
       }
     }
 
-    @media (max-width: 480px) {
-      .action-buttons button {
-        min-height: 44px;
+    @media (max-width: 960px) {
+      .header-content {
+        gap: 4px 8px;
       }
-      .container {
+
+      .title-section, .action-section {
+        display: contents;
+      }
+
+      .title-section h1 {
+        grid-area: 1 / 1;
+        overflow-wrap: anywhere;
+      }
+
+      .menu-section {
+        grid-area: 1 / 2;
+        border: 0;
         padding: 0;
       }
 
-      .action-section {
-        width: 100%;
-      }
-
-      .action-buttons {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
-      }
-
-      .action-buttons button:first-child {
+      .description, .members, .warning-message, .action-buttons {
         grid-column: 1 / -1;
       }
+
+      .members { margin-top: 6px; }
+      .action-buttons { margin-top: 12px; gap: 6px; }
+      .action-buttons button { flex: 1 0 auto; min-height: 44px; }
+    }
+
+    @media (max-width: 520px) {
+      .action-buttons button { padding-inline: 8px; }
+      .action-buttons button:not(:first-child) mat-icon { display: none; }
+    }
+
+    @media (max-width: 380px) {
+      .action-buttons button:first-child { flex-basis: 100%; }
     }
   `]
 })
@@ -422,7 +380,8 @@ export class GroupDetailsComponent {
 
   expenses: Expense[] = [];
   expensesLoading = signal(false);
-  selectedTabIndex = 0;
+  readonly expandedMembers = signal(false);
+  readonly memberLimit = 5;
   viewToken: string | null = null;
 
   private readonly route = inject(ActivatedRoute);
@@ -571,7 +530,7 @@ export class GroupDetailsComponent {
     this.expensesRequest?.unsubscribe();
     this.group = null;
     this.viewToken = token;
-    this.selectedTabIndex = 0;
+    this.expandedMembers.set(false);
     this.expenses = [];
     this.expensesLoading.set(false);
     this.expensesFailed.set(false);

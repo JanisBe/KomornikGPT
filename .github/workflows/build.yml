@@ -63,7 +63,11 @@ jobs:
 
       - name: Build frontend
         working-directory: src/main/frontend/komornik-gpt
-        run: pnpm run build
+        shell: bash
+        run: |
+          version="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} - ${GITHUB_SHA:0:8}"
+          echo "Komornik Web $version"
+          pnpm run build --define "WEB_VERSION='$version'"
 
       # ==============================
       # Backend

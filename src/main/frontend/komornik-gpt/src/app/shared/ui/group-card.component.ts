@@ -1,3 +1,4 @@
+import {AmountDisplayComponent} from './amount-display.component';
 import {GroupIconComponent} from './group-icon.component';
 import {GroupStyle} from '../../core/services/group-style.service';
 import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
@@ -13,7 +14,7 @@ import {MemberAvatarComponent} from './member-avatar.component';
 @Component({
   selector: 'app-group-card',
   standalone: true,
-  imports: [GroupIconComponent, RouterLink, MatButtonModule, MatCard, MatIcon, MatMenuModule, CopyUrlButtonComponent, MemberAvatarComponent],
+  imports: [AmountDisplayComponent, GroupIconComponent, RouterLink, MatButtonModule, MatCard, MatIcon, MatMenuModule, CopyUrlButtonComponent, MemberAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = group();
@@ -38,6 +39,8 @@ import {MemberAvatarComponent} from './member-avatar.component';
           <mat-icon>more_vert</mat-icon>
         </button>
         <mat-menu #menu="matMenu">
+          <button mat-menu-item (click)="add.emit()"><mat-icon>add</mat-icon>Dodaj wydatek</button>
+          <button mat-menu-item (click)="settle.emit()"><mat-icon>swap_horiz</mat-icon>Rozlicz</button>
           <button mat-menu-item (click)="customize.emit()">
             <mat-icon>palette</mat-icon>
             Kolor i ikona
@@ -65,6 +68,12 @@ import {MemberAvatarComponent} from './member-avatar.component';
           @for (member of item.members; track member.id) {
             <app-member-avatar [member]="member"/>
           }
+        </div>
+        <div class="balances">
+          @for (balance of item.balances; track balance.currency) {
+            <app-amount-display [currency]="balance.currency" [signed]="true" [value]="balance.amount"/>
+          }
+          @if (item.balances?.length === 0) { <small>Rozliczono</small> }
         </div>
         <app-copy-url-button [groupId]="item.id" [viewToken]="item.viewToken" [groupName]="item.name"/>
       </div>
@@ -152,6 +161,22 @@ import {MemberAvatarComponent} from './member-avatar.component';
     footer button {
       flex: auto;
       min-height: 44px;
+    }
+    .balances { display: grid; text-align: end; margin-inline-start: auto; font-weight: 700; }
+    .members { flex-wrap: wrap; }
+    @media (max-width: 768px) {
+      :host mat-card {
+        border: 0;
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
+        border-radius: 0;
+        padding: 8px 0;
+        background: transparent;
+        gap: 4px;
+        box-shadow: none;
+      }
+      :host header a { font-size: 18px; }
+      :host footer { display: none; }
+      .avatars { max-width: 40%; flex-wrap: wrap; }
     }
   `]
 })

@@ -58,8 +58,7 @@ public class AuthService {
 
     public CurrentUserResponse loginWithAuthentication(Authentication authentication, HttpServletResponse response) {
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        String username = authentication.getName();
-        User user = findUserByIdentifier(username);
+        User user = authenticatedUser(authentication);
         String jwt = jwtTokenProvider.generateToken(user);
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
 
@@ -93,8 +92,7 @@ public class AuthService {
             return CurrentUserResponse.unauthenticated();
         }
 
-        String identifier = authentication.getName();
-        User user = findUserByIdentifier(identifier);
+        User user = authenticatedUser(authentication);
 
         return new CurrentUserResponse(
                 true,
@@ -127,8 +125,7 @@ public class AuthService {
     public MessageResponse logout(HttpServletResponse response) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && !"anonymousUser".equals(authentication.getPrincipal())) {
-            String identifier = authentication.getName();
-            User user = findUserByIdentifier(identifier);
+            User user = authenticatedUser(authentication);
             if (user != null) {
                 refreshTokenService.deleteByUserId(user.getId());
             }
@@ -146,7 +143,11 @@ public class AuthService {
         return new MessageResponse("Logged out successfully");
     }
 
-    private User findUserByIdentifier(String identifier) {
+    private User authenticatedUser(Authentication authentication) {
+        if (authentication.getPrincipal() instanceof User user) {
+            return userService.getUserById(user.getId());
+        }
+        String identifier = authentication.getName();
         try {
             return userService.getUserByEmail(identifier);
         } catch (UserNotFoundException _) {

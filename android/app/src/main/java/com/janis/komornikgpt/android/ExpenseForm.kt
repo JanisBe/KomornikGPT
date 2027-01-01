@@ -2,16 +2,6 @@ package com.janis.komornikgpt.android
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,14 +21,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -52,7 +39,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
+import java.util.*
 
 internal data class ExpenseDraft(
     val description: String,
@@ -183,6 +170,10 @@ internal fun ExpenseForm(
             unfocusedBorderColor = Color.Transparent,
             focusedBorderColor = Color.Transparent,
         )
+    val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(group.id) {
+        prefs.edit { putLong("recentGroup-${state.userId}", group.id) }
+    }
     var tools by rememberSaveable { mutableStateOf(quick.isNotBlank()) }
     var split by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf(false) }
@@ -321,6 +312,10 @@ internal fun ExpenseForm(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            if (!editing && quick.isBlank() && amountText.isBlank() && draft == null)
+                                amountFocus.requestFocus()
+                        }
                         OutlinedTextField(
                             amountText,
                             { value ->
@@ -342,7 +337,7 @@ internal fun ExpenseForm(
                                         )
                                 }
                             },
-                            Modifier.weight(2.2f),
+                            Modifier.weight(2.2f).focusRequester(amountFocus),
                             colors = flat,
                             textStyle =
                                 MaterialTheme.typography.headlineLarge.copy(
@@ -415,7 +410,7 @@ internal fun ExpenseForm(
                     androidx.compose.material3.HorizontalDivider()
                     ExpenseSelector(
                         "Kategoria",
-                        expenseCategories[category] ?: category,
+                        if (category == "NO_CATEGORY_GENERAL") "Ogólne" else expenseCategories[category] ?: category,
                         expenseCategories.toList(),
                         !state.busy,
                         categoryCode = category,
@@ -487,7 +482,10 @@ internal fun ExpenseForm(
                             even && shares.distinct().size == 1 ->
                                 "Po " + cash(shares.first() ?: BigDecimal.ZERO, currency) + "  ›"
 
-                            even -> "Po równo  ›"
+                            even -> "Od " + cash(
+                                shares.filterNotNull().minOrNull() ?: BigDecimal.ZERO,
+                                currency
+                            ) + " / os."
                             else -> "Podział wydatku  ›"
                         }
                     )
@@ -597,7 +595,7 @@ internal fun ExpenseForm(
             }
             androidx.compose.material3.HorizontalDivider()
             TextButton({ notes = !notes }) {
-                Text(if (notes) "Zwiń komentarze" else "Dodaj paragon  ·  Komentarze  ›")
+                Text(if (notes) "Zwiń komentarze" else "Paragon i komentarz")
             }
             if (notes || note.attachment != null || note.body.isNotEmpty())
                 Notes(if (editing) expense.id else null, note) { note = it }

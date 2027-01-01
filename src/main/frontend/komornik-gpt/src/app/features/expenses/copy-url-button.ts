@@ -20,14 +20,22 @@ import {MatTooltipModule} from '@angular/material/tooltip';
   ],
   template: `
     <div class="copy-url-button">
-    <button matTooltip="Skopiuj link do tego rozliczenia" mat-icon-button (click)="copyUrl()" aria-label="Kopiuj link">
-      <mat-icon class="copy-icon">content_copy</mat-icon>
-    </button>
       <button matTooltip="Wyślij link do tego rozliczenia" mat-icon-button [matMenuTriggerFor]="shareMenu"
               aria-label="Udostępnij link">
         <mat-icon class="copy-icon">share</mat-icon>
       </button>
+      <button mat-icon-button [matTooltip]="copyGroupName ? 'Kopiuj nazwę grupy' : 'Kopiuj link'"
+              [attr.aria-label]="copyGroupName ? 'Kopiuj nazwę grupy' : 'Kopiuj link'"
+              (click)="copyGroupName ? copyName() : copyUrl()">
+        <mat-icon class="copy-icon">content_copy</mat-icon>
+      </button>
       <mat-menu #shareMenu="matMenu">
+        @if (copyGroupName) {
+          <button mat-menu-item (click)="copyUrl()">
+            <mat-icon>link</mat-icon>
+            Kopiuj link
+          </button>
+        }
         <button mat-menu-item (click)="qr()">
           <mat-icon>qr_code</mat-icon>
           Pokaż kod QR
@@ -57,6 +65,7 @@ export class CopyUrlButtonComponent {
   private readonly clipboard = inject(Clipboard);
   private readonly notificationService = inject(NotificationService);
 
+  @Input() copyGroupName = false;
   @Input() groupId!: number;
 
   @Input() viewToken?: string = '';
@@ -83,6 +92,14 @@ export class CopyUrlButtonComponent {
       });
     } catch {
       this.notificationService.showError('Nie udało się utworzyć kodu QR');
+    }
+  }
+
+  copyName(): void {
+    if (this.clipboard.copy(this.groupName)) {
+      this.notificationService.showInfo('Skopiowano nazwę grupy.');
+    } else {
+      this.notificationService.showError('Nie udało się skopiować nazwy grupy.');
     }
   }
 

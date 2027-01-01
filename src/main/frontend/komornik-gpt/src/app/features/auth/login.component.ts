@@ -36,6 +36,10 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
   ],
   template: `
     <div class="login-container">
+      <aside>
+        <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
+        <strong>Rozlicz wspólne wydatki ze znajomymi</strong>
+      </aside>
       <mat-card class="login-card">
         <mat-card-header>
           <mat-card-title role="heading" aria-level="1">Zaloguj się</mat-card-title>
@@ -150,13 +154,44 @@ import {BiometricPromptDialogComponent} from './biometric-prompt-dialog/biometri
       font-size: 16px;
     }
 
+    aside {
+      display: grid;
+      gap: 20px;
+      max-width: 380px;
+      font-size: 32px;
+      line-height: 1.3;
+      text-wrap: balance;
+    }
+
+    aside mat-icon {
+      color: var(--mat-sys-primary);
+      width: 40px;
+      height: 40px;
+      font-size: 40px;
+    }
+
     .login-container {
+      gap: clamp(40px, 6vw, 100px);
       display: flex;
       justify-content: center;
-      align-items: start;
+      align-items: center;
       min-height: calc(100dvh - 116px);
       box-sizing: border-box;
-      padding: 0;
+    }
+
+    @media (max-width: 900px) {
+      .login-container {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 16px;
+      }
+
+      aside {
+        font-size: 18px;
+        text-align: center;
+      }
+
+      aside mat-icon { display: none; }
     }
 
     .login-card {

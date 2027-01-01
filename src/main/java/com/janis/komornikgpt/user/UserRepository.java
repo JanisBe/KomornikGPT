@@ -18,9 +18,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
-    @Query("SELECT u FROM User u JOIN u.groups g WHERE g.id = :groupId")
+    @Query("SELECT u FROM Group g JOIN g.users u WHERE g.id = :groupId")
     List<User> findAllByGroupId(@Param("groupId") Long groupId);
 
-    @Query("SELECT DISTINCT u FROM User u JOIN u.groups g JOIN g.users u2 WHERE u2.id = :userId")
+    @Query("SELECT DISTINCT u FROM Group g JOIN g.users u JOIN g.users u2 WHERE u2.id = :userId")
     List<User> findFriendsByUserId(@Param("userId") Long userId);
 }

@@ -136,7 +136,8 @@ src/main/java/com/janis/komornikgpt/
 - **Layered architecture:** `Controller → Service → Repository`. No cross-layer skipping.
 - **DTO pattern:** Entities are never exposed directly; use `*Dto` / `*Request` / `*Response` records or classes.
 - **Database schema:** Flyway migrations live in `src/main/resources/db/migration`. Hibernate uses
-  `update` locally and `validate` in production. Group activity starts with V4. V5 adds group_preferences and
+  `update` locally and `validate` in production. Group activity starts with V4. V7 normalizes users.email to lowercase
+  and rejects collisions. V5 adds group_preferences and
   expense_notes.
 - **Flat packages per domain:** All classes for a domain live in one package (no sub-packages like `controller/`,
   `service/`). New domains should follow the same convention.

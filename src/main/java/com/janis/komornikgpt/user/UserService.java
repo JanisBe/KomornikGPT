@@ -31,7 +31,7 @@ public class UserService implements UserDetailsService {
 
     @Override
     public @NonNull UserDetails loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
-        return userRepository.findByEmail(username)
+        return userRepository.findByEmail(User.normalizeEmail(username))
                 .or(() -> userRepository.findByUsername(username))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }
@@ -45,7 +45,7 @@ public class UserService implements UserDetailsService {
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new UsernameAlreadyExistsException("Username already exists");
         }
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(User.normalizeEmail(request.getEmail()))) {
             throw new UserAlreadyExistsException("Email already exists");
         }
 
@@ -77,7 +77,7 @@ public class UserService implements UserDetailsService {
     }
 
     public User getUserByEmail(String email) {
-        return userRepository.findByEmail(email)
+        return userRepository.findByEmail(User.normalizeEmail(email))
                 .orElseThrow(() -> new UserNotFoundException("User not found with email: " + email));
     }
 
@@ -125,7 +125,7 @@ public class UserService implements UserDetailsService {
 
     @Transactional
     public UserCreationResult createUserWithoutPassword(CreateUserWithoutPasswordRequest request) {
-        String email = request.email() == null || request.email().isBlank() ? null : request.email().strip();
+        String email = request.email() == null || request.email().isBlank() ? null : User.normalizeEmail(request.email());
         if (email != null) {
             var existingUser = userRepository.findByEmail(email);
             if (existingUser.isPresent()) {
@@ -161,7 +161,7 @@ public class UserService implements UserDetailsService {
     }
 
     public User findByEmail(String email) {
-        return userRepository.findByEmail(email)
+        return userRepository.findByEmail(User.normalizeEmail(email))
                 .orElseThrow(() -> new UserNotFoundException("User not found with email: " + email));
     }
 
@@ -193,7 +193,7 @@ public class UserService implements UserDetailsService {
     }
 
     public boolean checkEmailExists(String email) {
-        return userRepository.existsByEmail(email);
+        return userRepository.existsByEmail(User.normalizeEmail(email));
     }
 
     public List<User> findFriendsByUserId(Long userId) {

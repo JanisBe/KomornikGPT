@@ -76,7 +76,8 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
         return oAuth2User;
     }
 
-    User findOrCreateUser(String email, String firstName, String lastName) {
+    User findOrCreateUser(String rawEmail, String firstName, String lastName) {
+        String email = User.normalizeEmail(rawEmail);
         Optional<User> userOptional = measure("account_lookup", () -> userRepository.findByEmail(email));
         if (userOptional.isPresent()) {
             return userOptional.get();

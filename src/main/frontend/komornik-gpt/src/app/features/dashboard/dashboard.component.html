@@ -3,7 +3,7 @@
     <div class="actions">
       <a mat-button routerLink="/analytics">
         <mat-icon>bar_chart</mat-icon>
-        Statystyki</a>
+        Analizy</a>
       <a class="tablet-add" mat-flat-button routerLink="/add-expense">
         <mat-icon>add</mat-icon>
         Dodaj wydatek</a>
@@ -25,8 +25,17 @@
       <p role="status">Odświeżanie pulpitu…</p>
     }
     <section aria-label="Saldo ze wszystkich grup" class="summary">
+      @if (dashboard.totals.length > 1) {
+        <div aria-label="Waluta salda" class="currencies" role="group">
+          @for (total of dashboard.totals; track total.currency) {
+            <button (click)="currency.set(total.currency)" [attr.aria-pressed]="selectedCurrency() === total.currency"
+                    mat-button>{{ total.currency }}
+            </button>
+          }
+        </div>
+      }
       @for (total of dashboard.totals; track total.currency) {
-        <dl>
+        <dl [class.other]="total.currency !== selectedCurrency()">
           <div class="net">
             <dt>Twoje saldo</dt>
             <dd>
@@ -36,7 +45,7 @@
           <div>
             <dt>
               <mat-icon>south_west</mat-icon>
-              Do odbioru
+              Otrzymasz
             </dt>
             <dd>
               <app-amount-display [currency]="total.currency" [value]="total.incoming"/>
@@ -45,7 +54,7 @@
           <div>
             <dt>
               <mat-icon>north_east</mat-icon>
-              Do oddania
+              Oddasz
             </dt>
             <dd>
               <app-amount-display [currency]="total.currency" [value]="total.outgoing"/>
@@ -78,10 +87,27 @@
       }
     </section>
 
+    <nav aria-label="Skróty" class="shortcuts">
+      <button (click)="showTransfers.set(!showTransfers())" [attr.aria-expanded]="showTransfers()"
+              aria-controls="transfers"
+              mat-button>
+        <mat-icon>swap_horiz</mat-icon>
+        {{ showTransfers() ? 'Ukryj' : 'Rozlicz' }}
+      </button>
+      <a mat-button routerLink="/expenses">
+        <mat-icon>receipt_long</mat-icon>
+        Moje wydatki</a>
+      <a mat-button routerLink="/activity">
+        <mat-icon>history</mat-icon>
+        Historia</a>
+    </nav>
+    @if (!dashboard.activity.length && recentGroups().length) {
+      <p>Zaproś znajomych w grupie, <a routerLink="/add-expense">dodaj pierwszy wydatek</a> i sprawdź rozliczenia.</p>
+    }
     <div class="columns">
       <div class="stack">
         <mat-card>
-          <header><h2>Twoje grupy</h2><a mat-button routerLink="/groups">Zarządzaj</a></header>
+          <header><h2>Saldo w grupach</h2><a mat-button routerLink="/groups">Zarządzaj</a></header>
           @for (group of recentGroups(); track group.id) {
             <a [routerLink]="['/groups', group.id]" class="row">
               <app-group-icon [color]="styles.get(group.id).color" [icon]="styles.get(group.id).icon"/>
@@ -90,6 +116,11 @@
                 @if (styles.get(group.id).pinned) {
                   <mat-icon aria-hidden="false" aria-label="Przypięta grupa" class="pin">push_pin</mat-icon>
                 }
+                <span aria-hidden="true" class="members">
+                  @for (label of initials().get(group.id); track $index) {
+                    <span>{{ label }}</span>
+                  }
+                </span>
               </strong>
               <span class="money">
                 @for (balance of group.balances; track balance.currency) {
@@ -106,7 +137,7 @@
           }
         </mat-card>
 
-        <mat-card>
+        <mat-card [class.collapsed]="!showTransfers()" id="transfers">
           <header><h2>Rozliczenia z osobami</h2></header>
           @for (transfer of dashboard.transfers; track $index) {
             <a [routerLink]="['/groups', transfer.groupId]" class="row">
@@ -116,7 +147,7 @@
               <span><strong>{{ transfer.name }}</strong><small>{{ groupNames().get(transfer.groupId) }}</small></span>
               <span class="money">
                 <app-amount-display [currency]="transfer.currency" [signed]="true" [value]="transfer.amount"/>
-                <small>{{ transfer.amount > 0 ? 'do odbioru' : 'do oddania' }}</small>
+                <small>{{ transfer.amount > 0 ? 'otrzymasz' : 'oddasz' }}</small>
               </span>
             </a>
           } @empty {
@@ -126,7 +157,7 @@
       </div>
 
       <mat-card>
-        <header><h2>Ostatnie wydatki</h2><a mat-button routerLink="/activity">Historia zmian</a></header>
+        <header><h2>Ostatnie wydatki</h2><a mat-button routerLink="/activity">Historia</a></header>
         @for (item of dashboard.activity; track item.id) {
           <a [routerLink]="['/groups', item.groupId]" class="row">
             <mat-icon class="symbol">{{ item.paid ? 'task_alt' : 'receipt_long' }}</mat-icon>
@@ -150,7 +181,7 @@
     </div>
   } @else {
     <app-empty-state heading="Zacznij od pierwszej grupy" icon="groups">
-      <p>Po dodaniu wydatków zobaczysz tutaj swoje saldo i rozliczenia.</p>
+      <p>Zaproś znajomych, dodaj wydatek i sprawdź, kto komu oddaje pieniądze.</p>
       <a mat-flat-button routerLink="/groups">Przejdź do grup</a>
     </app-empty-state>
   }

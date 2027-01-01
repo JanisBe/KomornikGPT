@@ -1,19 +1,16 @@
 package com.janis.komornikgpt.user;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.janis.komornikgpt.expense.Expense;
-import com.janis.komornikgpt.expense.ExpenseSplit;
-import com.janis.komornikgpt.group.Group;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.proxy.HibernateProxy;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @Entity
@@ -36,6 +33,14 @@ public class User implements UserDetails {
     @Column(unique = true)
     private String email;
 
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    public void setEmail(String email) {
+        this.email = normalizeEmail(email);
+    }
+
     @Column(nullable = false)
     @JsonIgnore
     private String password;
@@ -48,21 +53,6 @@ public class User implements UserDetails {
     private boolean requiresPasswordSetup = false;
     @Enumerated(EnumType.STRING)
     private Role role;
-
-    @OneToMany(mappedBy = "payer")
-    @ToString.Exclude
-    @JsonBackReference("user-expenses")
-    private List<Expense> expensesPaid;
-
-    @OneToMany(mappedBy = "user")
-    @ToString.Exclude
-    @JsonBackReference("user-splits")
-    private List<ExpenseSplit> splits;
-
-    @ManyToMany(mappedBy = "users")
-    @ToString.Exclude
-    @JsonBackReference("user-groups")
-    private List<Group> groups;
 
     @Override
     public boolean equals(Object o) {
@@ -85,7 +75,7 @@ public class User implements UserDetails {
 
     @Override
     @JsonIgnore
-    public Collection<? extends GrantedAuthority> getAuthorities() {
+    public @NonNull Collection<? extends GrantedAuthority> getAuthorities() {
         return Collections.singletonList((GrantedAuthority) () -> role.name());
     }
 
@@ -97,7 +87,7 @@ public class User implements UserDetails {
 
     @Override
     @JsonIgnore
-    public String getUsername() {
+    public @NonNull String getUsername() {
         return username;
     }
 

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title th:text="${subject}"></title>
+</head>
+<body style="margin:0;background:#f1f6f4">
+<table cellpadding="0" cellspacing="0" role="presentation" style="background:#f1f6f4" width="100%">
+    <tr>
+        <td align="center" style="padding:28px 12px">
+            <table cellpadding="0" cellspacing="0" role="presentation"
+                   style="max-width:560px;background:#ffffff;border:1px solid #d3e1dd;border-radius:16px;font-family:Manrope,Arial,sans-serif;color:#00362e"
+                   width="100%">
+                <tr>
+                    <td style="background:#bcf5e8;border-radius:15px 15px 0 0;padding:18px 24px;font-size:21px;font-weight:bold;letter-spacing:-0.6px">
+                        <img alt="" height="36" src="cid:komornik@komornik.uno"
+                             style="vertical-align:middle;border:0;margin-right:8px"
+                             width="36">
+                        <span style="vertical-align:middle">Komornik</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:28px 24px 24px;overflow-wrap:anywhere;word-break:break-word">
+                        <p style="margin:0 0 8px;color:#006b60;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:1px;text-transform:uppercase"
+                           th:if="${link != null}"
+                           th:text="${subject}"></p>
+                        <h1 style="margin:0 0 16px;font-size:28px;line-height:35px;letter-spacing:-0.6px"
+                            th:text="${heading}"></h1>
+                        <p style="margin:0 0 24px;font-size:16px;line-height:25px;color:#263e39" th:if="${body != null}"
+                           th:text="${body}"></p>
+                        <a style="display:inline-block;background:#006b60;border:12px solid #006b60;border-width:12px 24px;border-radius:28px;color:#ffffff;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none"
+                           th:href="${link}"
+                           th:if="${link != null}" th:text="${action}"></a>
+                        <p style="margin:20px 0 0;color:#465e58;font-size:14px;line-height:21px" th:if="${note != null}"
+                           th:text="${note}"></p>
+                    </td>
+                </tr>
+                <tr th:if="${link != null}">
+                    <td style="padding:18px 24px;border-top:1px solid #d3e1dd;color:#465e58;font-size:13px;line-height:20px">
+                        Jeśli przycisk nie działa, skopiuj ten adres do przeglądarki.<br>
+                        <a style="color:#006b60;word-break:break-all" th:href="${link}" th:text="${link}"></a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

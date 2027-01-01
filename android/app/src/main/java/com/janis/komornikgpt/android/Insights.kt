@@ -11,19 +11,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.math.BigDecimal
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.collections.isNotEmpty
+import kotlin.text.isNotEmpty
 
 private val actions =
     mapOf(
@@ -289,20 +291,21 @@ internal fun Analytics(repo: WorkspaceRepository, group: Long, user: Long?) {
         val categories = expenses.groupBy(::category)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Row {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChoiceMenu("Waluta", currency, currencies.map { it to it }, true) {
                         selected = it
                     }
-                    TextButton(refresh) { Text("Odśwież") }
-                }
+
                 val options = all.map { it.str("date").take(7) }.distinct().sortedDescending()
                 ChoiceMenu(
                     "Okres",
-                    period.ifEmpty { "Całość" },
-                    listOf("" to "Całość") + options.map { it to it },
+                    monthLabel(period).ifEmpty { "Całość" },
+                    listOf("" to "Całość") + options.map { it to monthLabel(it) },
                     true,
                 ) {
                     period = it
+                }
+                    ToolbarAction(R.drawable.ic_refresh, "Odśwież", refresh, true)
                 }
                 if (expenses.isEmpty()) Text("Brak wydatków")
                 else {
@@ -321,6 +324,14 @@ internal fun Analytics(repo: WorkspaceRepository, group: Long, user: Long?) {
                         }
                     }
                     Text("Zapłacono przeze mnie  " + cash(paid, currency))
+                    val difference = paid - personal
+                    Text(
+                        when (difference.signum()) {
+                            1 -> "Zapłacono o ${cash(difference, currency)} więcej niż Twój udział."
+                            -1 -> "Zapłacono o ${cash(difference.abs(), currency)} mniej niż Twój udział."
+                            else -> "Zapłacono dokładnie tyle, ile wynosi Twój udział."
+                        }, style = MaterialTheme.typography.bodyMedium
+                    )
                     Text(
                         "Na osobę  " +
                                 cash(average(participants), currency) +

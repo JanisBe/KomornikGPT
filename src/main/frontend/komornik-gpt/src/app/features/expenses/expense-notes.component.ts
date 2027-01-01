@@ -107,7 +107,7 @@ class AttachmentPreviewComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <details (toggle)="opened($event)">
-      <summary>Komentarze i załączniki</summary>
+      <summary>Paragon i komentarz</summary>
       <p>Widoczne dla członków grupy. JPG, PNG lub PDF do 8 MB.</p>
       @if (failed()) {
         <button mat-button type="button" (click)="load()">Ponów pobieranie</button>

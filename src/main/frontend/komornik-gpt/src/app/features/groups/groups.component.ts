@@ -216,7 +216,7 @@ export class GroupsComponent implements OnInit {
           switchMap(() => {
             this.isLoading.set(true);
             this.loadError.set(false);
-            return this.groupService.getMyGroups().pipe(
+            return this.groupService.getMyGroups(true).pipe(
               catchError(() => {
                 this.loadError.set(true);
                 this.isLoading.set(false);

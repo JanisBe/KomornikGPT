@@ -1,7 +1,6 @@
 package com.janis.komornikgpt.group;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.janis.komornikgpt.expense.Currency;
 import com.janis.komornikgpt.expense.Expense;
 import com.janis.komornikgpt.user.User;
@@ -55,7 +54,6 @@ public class Group {
             inverseJoinColumns = @JoinColumn(name = "user_id")
     )
     @ToString.Exclude
-    @JsonManagedReference("user-groups")
     private List<User> users;
 
     @OneToMany(mappedBy = "group", cascade = CascadeType.REMOVE)

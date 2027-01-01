@@ -27,12 +27,12 @@ it('switches groups in place and ignores late expenses from the previous group',
   }).overrideComponent(GroupDetailsComponent, {set: {template: '', imports: []}});
   const harness = await RouterTestingHarness.create();
   const first = await harness.navigateByUrl('/groups/1?token=shared', GroupDetailsComponent);
-  first.selectedTabIndex = 1;
+  first.expandedMembers.set(true);
   const second = await harness.navigateByUrl('/groups/2', GroupDetailsComponent);
   previous.next([{id: 10}]);
   expect(second).toBe(first);
   expect(getGroup.mock.calls).toEqual([[1, 'shared'], [2, null]]);
   expect(second.group?.id).toBe(2);
-  expect(second.selectedTabIndex).toBe(0);
+  expect(second.expandedMembers()).toBe(false);
   expect(second.expenses).toEqual([{id: 20}]);
 });

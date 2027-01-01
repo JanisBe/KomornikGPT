@@ -1,16 +1,9 @@
 package com.janis.komornikgpt.android
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,13 +26,8 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -51,11 +39,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
-import kotlinx.coroutines.launch
+import java.util.*
 
 private val polishLocale = Locale.forLanguageTag("pl-PL")
 private val fullExpenseDateFormat =
@@ -91,10 +79,16 @@ internal fun GroupScreen(
     Column(modifier) {
         ScreenToolbar(group.name, Modifier.padding(end = 8.dp), onBack, !readOnly || !state.busy) {
             ToolbarAction(R.drawable.ic_refresh, "Odśwież", onReload, !state.busy)
-            if (canShare || canManage) {
+            if (canShare || canManage || !state.expenses.isNullOrEmpty()) {
                 Box {
                     ToolbarAction(R.drawable.ic_more, "Opcje grupy", { menuOpen = true })
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (!state.expenses.isNullOrEmpty()) {
+                            ExportButton(
+                                listOf(GroupExpenses(group.name, state.expenses)),
+                                !state.busy,
+                            )
+                        }
                         if (canShare) {
                             DropdownMenuItem(
                                 text = { Text("Kod QR") },
@@ -150,7 +144,7 @@ internal fun GroupScreen(
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
             if (!readOnly) {
-                SwitchRow(listOf("Wydatki", "Salda", "Statystyki"), tab) { tab = it }
+                SwitchRow(listOf("Wydatki", "Salda", "Analizy"), tab) { tab = it }
             }
             RequestStatus(state)
         }
@@ -165,15 +159,25 @@ internal fun GroupScreen(
                         Modifier.padding(bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        var expandedMembers by rememberSaveable(group.id) { mutableStateOf(false) }
                         FlowRow {
-                            group.members.forEach { member ->
+                            group.members.take(if (expandedMembers) group.members.size else 4).forEach { member ->
                                 androidx.compose.runtime.key(member.id) { MemberTooltip(member) }
                             }
+                            androidx.compose.material3.TextButton({ expandedMembers = !expandedMembers }) {
+                                Text(if (expandedMembers) "Zwiń" else "Osoby: ${group.members.size}")
+                            }
                         }
+                        if (expandedMembers) Text(group.members.joinToString { it.name })
                         if (group.description.isNotBlank())
                             Text(group.description, style = MaterialTheme.typography.bodyMedium)
                         if (!readOnly) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.fillMaxWidth().background(
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    RoundedCornerShape(16.dp)
+                                ).padding(12.dp), verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Twoje saldo", style = MaterialTheme.typography.bodyMedium)
                                     if (state.expenses != null)
@@ -204,12 +208,6 @@ internal fun GroupScreen(
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("Historia wydatków", style = MaterialTheme.typography.titleLarge)
-                            if (!state.expenses.isNullOrEmpty()) {
-                                ExportButton(
-                                    listOf(GroupExpenses(group.name, state.expenses)),
-                                    !state.busy,
-                                )
-                            }
                         }
                     }
                     if (state.expenses?.isEmpty() == true) {
@@ -226,7 +224,7 @@ internal fun GroupScreen(
                         if (month.isNotEmpty())
                             item(key = month) {
                                 Text(
-                                    month,
+                                    monthLabel(month),
                                     Modifier.padding(top = 12.dp, bottom = 4.dp).semantics {
                                         heading()
                                     },
@@ -474,7 +472,7 @@ internal fun formatAmount(amount: java.math.BigDecimal): String =
 internal fun BalanceLines(expenses: List<Expense>, user: Long?) {
     val amounts = memberBalances(expenses, user)
     if (amounts.isEmpty()) Text("Rozliczono")
-    amounts.forEach { (currency, value) ->
+    amounts.entries.sortedBy { it.key != "PLN" }.forEach { (currency, value) ->
         Text(
             cash(value, currency, true),
             style = MaterialTheme.typography.titleMedium,
@@ -483,4 +481,19 @@ internal fun BalanceLines(expenses: List<Expense>, user: Long?) {
                 else MaterialTheme.colorScheme.primary,
         )
     }
+}
+
+internal fun monthLabel(value: String): String {
+    val month = try {
+        java.time.YearMonth.parse(value)
+    } catch (_: java.time.format.DateTimeParseException) {
+        return value
+    }
+    return month.format(
+        java.time.format.DateTimeFormatter.ofPattern(
+            "LLLL yyyy",
+            java.util.Locale.forLanguageTag("pl")
+        )
+    )
+        .replaceFirstChar { it.titlecase() }
 }

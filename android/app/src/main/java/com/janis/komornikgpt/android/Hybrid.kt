@@ -9,17 +9,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
-import java.math.BigDecimal
+import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.math.BigDecimal
 
 private val emerald = Color(0xff00604d)
 private val mint = Color(0xff82f5bf)
@@ -178,7 +178,11 @@ internal fun MemberTooltip(member: Member, compact: Boolean = false) {
     val scope = rememberCoroutineScope()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(label) } },
+        tooltip = {
+            PlainTooltip {
+                Text("$label\n${member.email.trim().ifBlank { "Brak adresu e-mail" }}")
+            }
+        },
         state = tooltip,
         focusable = false,
     ) {
@@ -276,10 +280,10 @@ internal fun GroupLine(
         val tint = colors[style?.str("color")] ?: colors.getValue("teal")
         val icon = groupIcons[style?.str("icon")] ?: groupIcons.getValue("groups")
         Box(
-            Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), CircleShape),
+            Modifier.size(42.dp).background(tint.copy(alpha = 0.12f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(painterResource(icon.drawable), null, Modifier.size(22.dp), tint = tint)
+            Icon(painterResource(icon.drawable), null, Modifier.size(26.dp), tint = tint)
         }
         Column(
             Modifier.weight(1f).padding(horizontal = 10.dp),
@@ -294,7 +298,7 @@ internal fun GroupLine(
             GroupParticipants(group.members)
         }
         Column(Modifier.widthIn(max = 116.dp), horizontalAlignment = Alignment.End) {
-            val active = balances?.filter { it.money("amount").signum() != 0 }
+            val active = balances?.sortedBy { it.str("currency") != "PLN" }?.filter { it.money("amount").signum() != 0 }
             if (active?.isEmpty() == true)
                 Text(
                     "Rozliczono",
@@ -367,11 +371,18 @@ internal fun CategoryRing(rows: List<Pair<String, BigDecimal>>, currency: String
         Modifier.padding(vertical = 12.dp),
         style = MaterialTheme.typography.titleLarge,
     )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Canvas(Modifier.weight(.9f).aspectRatio(1f).padding(16.dp)) {
+    if (sum <= 0f) return
+    if (entries.size == 1) {
+        val label = entries.single().first.substringAfter(" · ")
+        Text("$label — 100% wydatków", style = fonts.titleMedium)
+        Text(cash(entries.single().second, currency))
+        if (label == "Ogólne") Text("Przypisz kategorie, aby zobaczyć szczegółową analizę.")
+        return
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
+            Text(cash(entries.sumOf { it.second }, currency), Modifier.widthIn(max = 122.dp), style = fonts.titleMedium)
+            Canvas(Modifier.fillMaxSize().padding(24.dp)) {
             var start = -90f
             entries.forEachIndexed { index, (_, amount) ->
                 val angle = amount.toFloat() / sum * 360f
@@ -379,16 +390,20 @@ internal fun CategoryRing(rows: List<Pair<String, BigDecimal>>, currency: String
                 start += angle
             }
         }
-        Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             entries.forEachIndexed { index, (label, amount) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(colors[index], CircleShape))
                     Text(
-                        label.substringAfter(" · "),
+                        label.substringAfter(" · ") + " (" + formatAmount(
+                            amount.multiply(BigDecimal(100))
+                                .divide(entries.sumOf { it.second }, 2, java.math.RoundingMode.HALF_UP)
+                        ) + "%)",
                         Modifier.weight(1f).padding(horizontal = 6.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Text(cash(amount, currency), style = MaterialTheme.typography.labelMedium)
+                    Text(cash(amount, currency), style = fonts.titleSmall)
                 }
             }
         }
@@ -397,6 +412,7 @@ internal fun CategoryRing(rows: List<Pair<String, BigDecimal>>, currency: String
 
 @Composable
 internal fun MonthBars(rows: List<Pair<String, BigDecimal>>, currency: String) {
+    if (rows.isEmpty()) return
     val max = rows.maxOf { it.second }.toFloat().coerceAtLeast(1f)
     Text(
         "Koszty miesięczne · $currency",
@@ -405,21 +421,21 @@ internal fun MonthBars(rows: List<Pair<String, BigDecimal>>, currency: String) {
     )
     if (rows.size == 1) {
         Text(
-            rows.first().first + "    " + cash(rows.first().second, currency),
+            monthLabel(rows.first().first) + "    " + cash(rows.first().second, currency),
             style = fonts.titleMedium,
         )
         return
     }
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         rows.forEachIndexed { index, (month, value) ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(formatAmount(value), style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.widthIn(min = 88.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(formatAmount(value), style = fonts.labelMedium)
                 Box(
-                    Modifier.fillMaxWidth()
+                    Modifier.width(48.dp)
                         .height((value.toFloat() / max * 94).coerceAtLeast(1f).dp)
                         .background(
                             MaterialTheme.colorScheme.primary.copy(
@@ -448,7 +464,7 @@ internal fun CategoryIcon(code: String?, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ExpenseSymbol(title: String, category: String? = null) {
-    val kind = category ?: guessCategory(normalized(title))
+    val kind = category?.takeUnless { it == "NO_CATEGORY_GENERAL" } ?: guessCategory(normalized(title))
     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             CategoryIcon(kind)

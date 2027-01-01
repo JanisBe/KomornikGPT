@@ -36,6 +36,12 @@ import {Expense} from '../../core/models/expense.model';
       font: var(--mat-sys-label-large);
     }
 
+    section > span {
+      font-size: clamp(18px, 2vw, 22px);
+      line-height: 1.3;
+      font-weight: 700;
+    }
+
     .balances {
       min-width: 0;
       margin-left: auto;

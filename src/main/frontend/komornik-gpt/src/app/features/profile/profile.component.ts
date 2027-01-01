@@ -1,3 +1,5 @@
+import {ThemeService} from '../../core/services/theme.service';
+import {MemberAvatarComponent} from '../../shared/ui/member-avatar.component';
 import {authErrorMessage} from '../../core/services/auth-error';
 import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
 
@@ -30,10 +32,12 @@ import {WebAuthnCredentialDto} from '../../core/models/webauthn.model';
 
 import {CategoryPreferencesComponent} from './category-preferences.component';
 
+declare const WEB_VERSION: string | undefined;
+
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [
+  imports: [MemberAvatarComponent,
     CategoryPreferencesComponent,
     ReactiveFormsModule,
     DatePipe,
@@ -51,7 +55,10 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
     <div class="profile-container">
       <mat-card class="profile-card">
         <mat-card-header>
-          <mat-card-title>Twój profil</mat-card-title>
+          @if (account(); as user) {
+            <app-member-avatar [member]="user"/>
+          }
+          <mat-card-title>Moje konto</mat-card-title>
         </mat-card-header>
 
         <mat-card-content>
@@ -89,6 +96,10 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
               </mat-form-field>
             </div>
 
+            <button mat-flat-button type="submit" [disabled]="isLoading() || !accountValid">Zapisz profil</button>
+          </form>
+          <h2>Bezpieczeństwo</h2>
+          <form [formGroup]="profileForm" (ngSubmit)="onSubmit(true)">
             <mat-expansion-panel #passwordPanel>
               <mat-expansion-panel-header>
                 <mat-panel-title>
@@ -141,6 +152,10 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
                     }
                   </mat-form-field>
                 </div>
+                <button mat-flat-button type="submit"
+                        [disabled]="isLoading() || !profileForm.value.newPassword || !profileForm.value.currentPassword || profileForm.invalid">
+                  Zmień hasło
+                </button>
               }
             </mat-expansion-panel>
 
@@ -209,14 +224,13 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
               }
             </mat-expansion-panel>
 
-            <div class="form-actions">
-              <button mat-flat-button color="primary" type="submit"
-                      [disabled]="!profileForm.valid || isLoading()">
-                {{ isLoading() ? 'Zapisywanie...' : 'Zapisz zmiany' }}
-              </button>
-            </div>
           </form>
 
+          <h2>Preferencje</h2>
+          <button mat-button [attr.aria-pressed]="theme.isDarkMode()"
+                  (click)="theme.updateTheme(theme.isDarkMode() ? 'light-theme' : 'dark-theme')">Ciemny
+            motyw {{ theme.isDarkMode() ? 'włączony' : 'wyłączony' }}
+          </button>
           <app-category-preferences/>
 
           <mat-divider class="my-4"></mat-divider>
@@ -236,6 +250,10 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
               </mat-list-item>
             }
           </mat-list>
+          <h2>Aplikacja</h2>
+          <p>Komornik Web {{ webVersion }}</p>
+          <p>Aktualizacje aplikacji webowej są sprawdzane automatycznie po instalacji PWA.</p>
+          <p><a href="https://github.com/JanisBe/KomornikGPT/releases/latest">Wydania Androida</a></p>
         </mat-card-content>
       </mat-card>
     </div>
@@ -329,6 +347,8 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
     }
 
     mat-card-header {
+      align-items: center;
+      gap: 12px;
       margin-bottom: 24px;
     }
 
@@ -364,6 +384,13 @@ import {CategoryPreferencesComponent} from './category-preferences.component';
   `]
 })
 export class ProfileComponent implements OnInit {
+  readonly webVersion = typeof WEB_VERSION === 'string' ? WEB_VERSION : '(wersja lokalna)';
+  readonly account = signal<User | null>(null);
+  readonly theme = inject(ThemeService);
+
+  get accountValid() {
+    return !!this.account() && ['name', 'surname', 'email'].every(key => this.profileForm.get(key)?.valid);
+  }
   profileForm: FormGroup;
   isLoading = signal(false);
   userGroups: Group[] = [];
@@ -408,6 +435,7 @@ export class ProfileComponent implements OnInit {
     // Load user data
     this.authService.getCurrentUser().subscribe({
       next: (user: User) => {
+        this.account.set(user);
         this.profileForm.patchValue({
           name: user.name,
           surname: user.surname,
@@ -473,19 +501,25 @@ export class ProfileComponent implements OnInit {
     });
   }
 
-  onSubmit(): void {
-    if (this.profileForm.valid) {
+  onSubmit(passwordOnly = false): void {
+    const saved = this.account();
+    if (!saved || this.isLoading()) return;
+    if (passwordOnly ? this.profileForm.valid && this.profileForm.value.newPassword : this.accountValid) {
       this.isLoading.set(true);
 
       // Validate password fields
-      const newPassword = this.profileForm.get('newPassword')?.value;
+      const newPassword = passwordOnly && this.profileForm.value.newPassword;
       if (newPassword && !this.profileForm.get('currentPassword')?.value) {
         this.notificationService.showError('Wpisz aktualne hasło');
         this.isLoading.set(false);
         return;
       }
 
-      const updateRequest: UpdateUserRequest = {
+      const updateRequest: UpdateUserRequest = passwordOnly ? {
+        name: saved.name,
+        surname: saved.surname,
+        email: saved.email
+      } : {
         name: this.profileForm.get('name')?.value,
         surname: this.profileForm.get('surname')?.value,
         email: this.profileForm.get('email')?.value
@@ -500,6 +534,10 @@ export class ProfileComponent implements OnInit {
         next: () => {
           this.isLoading.set(false);
           this.notificationService.showSuccess('Profil zaktualizowany poprawnie');
+          if (!passwordOnly) {
+            this.account.set({...saved, ...updateRequest});
+            return;
+          }
           this.profileForm.patchValue({
             currentPassword: '',
             newPassword: '',

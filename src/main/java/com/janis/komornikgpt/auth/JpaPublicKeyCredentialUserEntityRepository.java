@@ -40,7 +40,7 @@ public class JpaPublicKeyCredentialUserEntityRepository implements PublicKeyCred
     @Transactional(readOnly = true)
     public PublicKeyCredentialUserEntity findByUsername(@NonNull String username) {
         return userRepository.findByUsername(username)
-                .or(() -> userRepository.findByEmail(username))
+                .or(() -> userRepository.findByEmail(User.normalizeEmail(username)))
                 .map(this::toUserEntity)
                 .orElse(null);
     }

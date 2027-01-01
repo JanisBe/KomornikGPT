@@ -7,46 +7,31 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,11 +43,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.credentials.CredentialManager
-import androidx.credentials.GetPublicKeyCredentialOption
-import androidx.credentials.PublicKeyCredential
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -295,8 +279,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (showHeader && chooseExpenseGroup) {
+                    val prefs = getSharedPreferences("komornik_preferences", 0)
+                    val recent = prefs.getLong("recentGroup-${state.userId}", -1)
                     ExpenseGroupPicker(
-                        activeGroups,
+                        activeGroups.sortedByDescending { it.id == recent },
+                        state.styles,
                         state.styles.filterValues { it.optBoolean("pinned") }.keys,
                         onDismiss = { chooseExpenseGroup = false },
                         onSelect = { group, input ->
@@ -424,43 +411,43 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun ExpenseGroupPicker(
     groups: List<Group>,
+    styles: Map<Long, org.json.JSONObject>,
     pinned: Set<Long>,
     onDismiss: () -> Unit,
     onSelect: (Group, String) -> Unit,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     val match = quickGroup(input, groups, pinned)
-    AlertDialog(
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Wybierz grupę") },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                item {
-                    OutlinedTextField(
-                        input,
-                        { input = it },
-                        label = { Text("Szybki wpis (opcjonalnie)") },
-                        placeholder = { Text("Biedronka 100") },
-                    )
-                    if (match != null) {
-                        Text("Wydatek trafi do grupy „${match.name}”.")
-                        if (input.isNotBlank())
-                            TextButton({ onSelect(match, input) }) { Text("Uzupełnij formularz") }
-                    } else {
-                        Text("Wpisz nazwę grupy na początku lub wybierz grupę poniżej.")
-                    }
-                }
-                items(groups, key = { it.id }) { group ->
-                    ListItem(modifier = Modifier.clickable { onSelect(group, input) }) {
-                        Text(group.name)
-                    }
-                }
+        containerColor = MaterialTheme.colorScheme.surface,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
+        LazyColumn(Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(horizontal = 20.dp)) {
+            item {
+                Text("Dodaj wydatek", style = MaterialTheme.typography.headlineSmall)
+                OutlinedTextField(
+                    input, { input = it }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    singleLine = true,
+                    label = { Text("Szybki wpis") },
+                    placeholder = { Text("Nazwa grupy, pizza 45 zł") },
+                )
+                if (match != null && input.isNotBlank()) {
+                    TextButton({ onSelect(match, input) }) { Text("Uzupełnij dla grupy ${match.name}") }
+                } else Text("Wybierz grupę lub wpisz jej nazwę na początku opisu.")
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } },
-    )
+            items(groups, key = { it.id }) { group ->
+                GroupLine(group, styles[group.id], null, { onSelect(group, input) })
+            }
+            item { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+        }
+    }
 }
 
 @Composable
@@ -494,7 +481,7 @@ private fun LoginScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "Zaloguj się, aby zarządzać wspólnymi wydatkami.",
+                    "Wspólne wydatki. Proste rozliczenia.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

@@ -1,7 +1,8 @@
 import {GroupStyle} from './group-style.service';
 import {inject, Injectable} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
-import {map, Observable} from 'rxjs';
+import {DashboardService} from './dashboard.service';
+import {catchError, forkJoin, map, Observable, of} from 'rxjs';
 import {CreateGroupRequest, Group, GroupResponse, UpdateGroupRequest} from '../models/group.model';
 import {environment} from '../../../environments/environment';
 
@@ -48,9 +49,18 @@ export class GroupService {
     );
   }
 
-  getMyGroups(): Observable<Group[]> {
-    return this.http.get<Group[]>(`${this.apiUrl}/my`).pipe(
+  private readonly dashboard = inject(DashboardService);
+
+  getMyGroups(withBalances = false): Observable<Group[]> {
+    const memberships = this.http.get<Group[]>(`${this.apiUrl}/my`).pipe(
       map(groups => groups.map(group => this.mapGroupResponse(group)))
+    );
+    if (!withBalances) return memberships;
+    return forkJoin([memberships, this.dashboard.load(false).pipe(catchError(() => of(null)))]).pipe(
+      map(([groups, dashboard]) => {
+        const balances = new Map(dashboard?.groups.map(group => [group.id, group.balances]));
+        return groups.map(group => ({...group, balances: balances.get(group.id)}));
+      })
     );
   }
 

@@ -1,8 +1,14 @@
+import {InjectionToken, Signal} from '@angular/core';
 import {User} from './user.model';
 import {Expense} from './expense.model';
 import {Currency} from './currency.model';
 
+import {Balance} from './dashboard.model';
+
+export const GROUP_MEMBERSHIPS = new InjectionToken<Signal<Group[]>>('Group memberships');
+
 export interface Group {
+  balances?: Balance[];
   id: number;
   name: string;
   description?: string;

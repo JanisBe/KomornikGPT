@@ -24,13 +24,14 @@ import {MatToolbarModule} from "@angular/material/toolbar";
 import {MatSidenav, MatSidenavModule} from "@angular/material/sidenav";
 import {MatListModule} from "@angular/material/list";
 import {GroupService} from "../core/services/group.service";
-import {Group} from "../core/models/group.model";
+import {Group, GROUP_MEMBERSHIPS} from "../core/models/group.model";
 
 import {MatMenuModule} from "@angular/material/menu";
 import {MatExpansionModule} from "@angular/material/expansion";
 
 @Component({
   selector: 'app-layout',
+  providers: [{provide: GROUP_MEMBERSHIPS, useFactory: () => inject(LayoutComponent).myGroups}],
   standalone: true,
   imports: [MatDialogModule, MobileNavComponent, RouterModule, MatButtonModule, MatIconModule, MatToolbarModule, MatSidenavModule, MatListModule, MatMenuModule, MatExpansionModule],
   template: `
@@ -49,9 +50,15 @@ import {MatExpansionModule} from "@angular/material/expansion";
     </ng-template>
 
     <mat-toolbar color="primary">
+      @if (!currentUser()) {
+        <button mat-icon-button class="menu-button" aria-label="Pobierz aplikację" [matMenuTriggerFor]="downloadMenu">
+          <mat-icon>download</mat-icon>
+        </button>
+      } @else {
       <button mat-icon-button class="menu-button" aria-label="Menu" (click)="sidenav.toggle()">
         <mat-icon>menu</mat-icon>
       </button>
+      }
       <a class="app-name" routerLink="/">
         <mat-icon>account_balance_wallet</mat-icon>
         Komornik</a>
@@ -66,15 +73,8 @@ import {MatExpansionModule} from "@angular/material/expansion";
       <div class="desktop-nav">
         @if (currentUser()) {
           <a mat-button routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Pulpit</a>
-          <button mat-button [matMenuTriggerFor]="insights">Raporty</button>
-          <mat-menu #insights="matMenu">
-            <a mat-menu-item routerLink="/analytics">
-              <mat-icon>bar_chart</mat-icon>
-              Statystyki</a>
-            <a mat-menu-item routerLink="/activity">
-              <mat-icon>history</mat-icon>
-              Historia zmian</a>
-          </mat-menu>
+          <a mat-button routerLink="/analytics" routerLinkActive="active">Analizy</a>
+          <a mat-button routerLink="/activity" routerLinkActive="active">Historia</a>
           <button mat-button [matMenuTriggerFor]="groupsMenu">Grupy</button>
           <mat-menu #groupsMenu="matMenu">
             <a mat-menu-item routerLink="/groups">Wszystkie grupy</a>
@@ -124,38 +124,68 @@ import {MatExpansionModule} from "@angular/material/expansion";
       <mat-sidenav #sidenav mode="over" [fixedInViewport]="true" [fixedTopGap]="64">
         <mat-nav-list>
           @if (currentUser()) {
-            <a mat-list-item routerLink="/dashboard" routerLinkActive="active" (click)="sidenav.close()">Pulpit</a>
-            <a mat-list-item routerLink="/analytics" routerLinkActive="active" (click)="sidenav.close()">Statystyki</a>
-            <a mat-list-item routerLink="/activity" routerLinkActive="active" (click)="sidenav.close()">Historia zmian</a>
+            <a mat-list-item routerLink="/dashboard" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>dashboard</mat-icon>
+              Pulpit
+            </a>
+            <a mat-list-item routerLink="/analytics" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>bar_chart</mat-icon>
+              Analizy
+            </a>
+            <a mat-list-item routerLink="/activity" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>history</mat-icon>
+              Historia
+            </a>
             <mat-accordion>
               <mat-expansion-panel class="mat-elevation-z0">
-                <mat-expansion-panel-header>Grupy</mat-expansion-panel-header>
+                <mat-expansion-panel-header>
+                  <mat-icon>groups</mat-icon>
+                  Grupy
+                </mat-expansion-panel-header>
                 <ng-template matExpansionPanelContent>
                   <mat-nav-list>
-                    <a mat-list-item routerLink="/groups" [routerLinkActiveOptions]="{exact: true}" routerLinkActive="active" (click)="sidenav.close()">Wszystkie
-                      grupy</a>
+                    <a mat-list-item routerLink="/groups" [routerLinkActiveOptions]="{exact: true}"
+                       routerLinkActive="active" (click)="sidenav.close()">
+                      <mat-icon matListItemIcon>format_list_bulleted</mat-icon>
+                      Wszystkie grupy
+                    </a>
                     @for (group of myGroups(); track group.id) {
                       <a mat-list-item routerLinkActive="active" [routerLink]="['/groups', group.id]"
-                         (click)="sidenav.close()">{{ group.name }}</a>
+                         (click)="sidenav.close()">
+                        <mat-icon matListItemIcon>group</mat-icon>
+                        {{ group.name }}
+                      </a>
                     }
                   </mat-nav-list>
                 </ng-template>
               </mat-expansion-panel>
             </mat-accordion>
-            <a mat-list-item routerLink="/expenses" routerLinkActive="active" (click)="sidenav.close()">Moje wydatki</a>
-            <a mat-list-item routerLink="/add-expense" routerLinkActive="active" (click)="sidenav.close()">Dodaj
-              wydatek</a>
-            <a mat-list-item routerLink="/profile" routerLinkActive="active" (click)="sidenav.close()">Profil
-              ({{ userName() }})</a>
-            <button mat-list-item class="menu-action" type="button" (click)="logout(); sidenav.close()">Wyloguj</button>
+            <a mat-list-item routerLink="/expenses" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>receipt_long</mat-icon>
+              Moje wydatki
+            </a>
+            <a mat-list-item routerLink="/add-expense" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>add_circle</mat-icon>
+              Dodaj wydatek
+            </a>
+            <a mat-list-item routerLink="/profile" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>person</mat-icon>
+              Profil ({{ userName() }})
+            </a>
+            <button mat-list-item class="menu-action" type="button" (click)="logout(); sidenav.close()">
+              <mat-icon matListItemIcon>logout</mat-icon>
+              Wyloguj
+            </button>
           } @else {
-            <a mat-list-item routerLink="/login" routerLinkActive="active" (click)="sidenav.close()">Zaloguj</a>
-            <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">Zarejestruj</a>
+            <a mat-list-item routerLink="/login" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>login</mat-icon>
+              Zaloguj
+            </a>
+            <a mat-list-item routerLink="/register" routerLinkActive="active" (click)="sidenav.close()">
+              <mat-icon matListItemIcon>person_add</mat-icon>
+              Zarejestruj
+            </a>
           }
-          <button mat-list-item class="menu-action" type="button" (click)="toggleTheme(); sidenav.close()"
-                  aria-label="Ciemny motyw" [attr.aria-pressed]="themeService.isDarkMode()">
-            {{ themeService.isDarkMode() ? 'Tryb jasny' : 'Tryb ciemny' }}
-          </button>
           <button mat-list-item class="menu-action" type="button" [matMenuTriggerFor]="downloadMenu">
             <mat-icon matListItemIcon>download</mat-icon>
             Pobierz aplikację
@@ -265,6 +295,11 @@ import {MatExpansionModule} from "@angular/material/expansion";
       font-family: inherit;
       font-size: var(--mdc-list-list-item-label-text-size);
       font-weight: var(--mdc-list-list-item-label-text-weight);
+    }
+
+    .mat-expansion-panel-header mat-icon {
+      margin-inline-end: 16px;
+      color: var(--mat-sys-on-surface-variant);
     }
 
     .mat-expansion-panel .mat-nav-list a[mat-list-item] {

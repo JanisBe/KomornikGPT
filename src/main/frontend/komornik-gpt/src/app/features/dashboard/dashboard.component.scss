@@ -21,6 +21,8 @@
 
 .summary {
   background: var(--mat-sys-primary-container);
+  background-image: repeating-radial-gradient(ellipse at 115% 156%, transparent 0 9px,
+  color-mix(in srgb, currentColor 5%, transparent) 10px, transparent 11px);
   color: var(--mat-sys-on-primary-container);
   border-radius: var(--app-radius);
   padding: 8px var(--app-gutter);
@@ -212,4 +214,100 @@ small {
   dt {
     gap: 4px;
   }
+}
+
+.shortcuts, .currencies {
+  display: none;
+}
+
+mat-card {
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .actions a, #transfers.collapsed, dl.other, .columns header a[href="/activity"] {
+    display: none;
+  }
+  app-page-header {
+    margin: 0 0 8px;
+  }
+  .shortcuts {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .shortcuts > * {
+    background: color-mix(in srgb, var(--mat-sys-primary) 14%, var(--mat-sys-surface));
+    color: var(--mat-sys-on-surface);
+    border-radius: var(--app-radius-small);
+    height: auto;
+    min-height: 60px;
+    flex-direction: column;
+    padding: 6px 2px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .shortcuts mat-icon {
+    margin: 0;
+  }
+  .currencies {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .currencies button {
+    color: inherit;
+  }
+  .currencies [aria-pressed=true] {
+    background: var(--mat-sys-on-primary-container);
+    color: var(--mat-sys-primary-container);
+  }
+  .columns mat-card {
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .columns header, .columns .row {
+    padding: 8px 4px;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+  #transfers {
+    order: -1;
+  }
+  dl {
+    gap: 10px;
+    padding: 8px 0;
+  }
+  .summary {
+    margin-bottom: 8px;
+  }
+}
+
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.members span {
+  display: grid;
+  place-items: center;
+  margin-top: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 12px;
+  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-secondary-container);
+}
+
+.members span:nth-child(even) {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
 }

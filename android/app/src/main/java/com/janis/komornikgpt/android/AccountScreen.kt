@@ -2,12 +2,7 @@ package com.janis.komornikgpt.android
 
 import android.content.Intent
 import android.util.Patterns
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,23 +17,17 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import java.io.IOException
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 @Composable
 internal fun MyExpensesScreen(
@@ -106,7 +95,7 @@ internal fun ExportButton(groups: List<GroupExpenses>, enabled: Boolean) {
                 exporting = false
             }
         }
-    }, enabled = enabled && !exporting) { Text(if (exporting) "Tworzę arkusz…" else "Udostępnij XLSX") }
+    }, enabled = enabled && !exporting) { Text(if (exporting) "Tworzę arkusz…" else "Eksportuj do Excela") }
     if (error) Text("Nie udało się utworzyć arkusza.", color = MaterialTheme.colorScheme.error)
 }
 
@@ -134,6 +123,18 @@ internal fun ProfileScreen(
             ToolbarAction(R.drawable.ic_refresh, "Odśwież profil", onReload, !state.busy)
         }
         RequestStatus(state)
+        Text("Moje konto", style = MaterialTheme.typography.titleLarge)
+        state.profile?.let { ProfileFields(it, state.busy, state.notice, onSave, onSetInitialPassword) }
+        Text("Klucze dostępu", style = MaterialTheme.typography.titleLarge)
+        if (BuildConfig.BACKEND_URL.startsWith("https://")) {
+            TextButton(onClick = onAddPasskey, enabled = !state.busy) { Text("Dodaj klucz w przeglądarce") }
+        }
+        if (state.passkeys?.isEmpty() == true) Text("Brak zapisanych kluczy.")
+        state.passkeys.orEmpty().forEach { passkey ->
+            Text(passkey.label)
+            TextButton(onClick = { deleteId = passkey.id }, enabled = !state.busy) { Text("Usuń klucz") }
+        }
+        Text("Preferencje", style = MaterialTheme.typography.titleLarge)
         Column {
             TextButton(onRules) { Text("Reguły kategorii") }
             Text("Motyw", style = MaterialTheme.typography.titleSmall)
@@ -147,16 +148,8 @@ internal fun ProfileScreen(
                 }
             }
         }
-        state.profile?.let { ProfileFields(it, state.busy, state.notice, onSave, onSetInitialPassword) }
-        Text("Klucze dostępu", style = MaterialTheme.typography.titleLarge)
-        if (BuildConfig.BACKEND_URL.startsWith("https://")) {
-            TextButton(onClick = onAddPasskey, enabled = !state.busy) { Text("Dodaj klucz w przeglądarce") }
-        }
-        if (state.passkeys?.isEmpty() == true) Text("Brak zapisanych kluczy.")
-        state.passkeys.orEmpty().forEach { passkey ->
-            Text(passkey.label)
-            TextButton(onClick = { deleteId = passkey.id }, enabled = !state.busy) { Text("Usuń klucz") }
-        }
+        Text("Aplikacja", style = MaterialTheme.typography.titleLarge)
+        Text("Komornik ${BuildConfig.VERSION_NAME}")
         TextButton(onClick = onLogout, enabled = !state.busy) { Text("Wyloguj się") }
     }
     deleteId?.let { id ->
@@ -203,6 +196,18 @@ private fun ProfileFields(
         email, { email = it }, Modifier.fillMaxWidth(), label = { Text("E-mail") }, enabled = !busy,
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
     )
+    Button(
+        onClick = {
+            onSave(
+                profile.copy(name = name.trim(), surname = surname.trim(), email = email.trim()),
+                "", ""
+            )
+        },
+        enabled = !busy && (name.trim().length in 2..50 || name == profile.name) &&
+                (surname.trim().length in 2..50 || surname == profile.surname) &&
+                Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    ) { Text("Zapisz profil") }
+    Text("Bezpieczeństwo", style = MaterialTheme.typography.titleLarge)
     if (!profile.requiresPasswordSetup) {
         SecretField("Obecne hasło", password, !busy) { password = it }
     }
@@ -214,20 +219,11 @@ private fun ProfileFields(
             enabled = !busy && newPassword.length >= 4 && newPassword == repeated
         ) { Text("Ustaw hasło") }
     }
-    Button(
-        onClick = {
-            onSave(
-                profile.copy(name = name.trim(), surname = surname.trim(), email = email.trim()),
-                password, if (profile.requiresPasswordSetup) "" else newPassword
-            )
-        },
-        enabled = !busy && (name.trim().length in 2..50 || name == profile.name) &&
-                (surname.trim().length in 2..50 || surname == profile.surname) &&
-                Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() &&
-                (profile.requiresPasswordSetup || (newPassword == repeated && (newPassword.isEmpty() ||
-                        (password.isNotEmpty() && newPassword.length >= 4))))
-    ) {
-        Text("Zapisz profil")
+    if (!profile.requiresPasswordSetup) {
+        Button(
+            { onSave(profile, password, newPassword) },
+            enabled = !busy && password.isNotEmpty() && newPassword.length >= 4 && newPassword == repeated
+        ) { Text("Zmień hasło") }
     }
 }
 
@@ -235,6 +231,7 @@ private fun ProfileFields(
 internal fun SecretField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, enabled = enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         visualTransformation = PasswordVisualTransformation(), singleLine = true
     )
 }

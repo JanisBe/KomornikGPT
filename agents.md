@@ -13,13 +13,17 @@ multi-currency exchange rates (NBP API).
 
 Key features:
 
-- Email/password registration + Google & Facebook OAuth2 login
+- Email/password registration + Google & Facebook OAuth2 login + WebAuthn passkeys
 - JWT-based session management (access + refresh tokens in HTTP-only cookies)
 - Multi-currency expenses with automatic exchange rate fetching
-- Expense settlement calculations
+- Expense settlement calculations, including LOAN and REPAYMENT transfers
+- Dashboard, activity history with undo, and per-currency analytics
+- Expense notes and attachments
 - PWA (Progressive Web App) with Service Worker
+- Native Android client in `android/`
 - Email notifications (Spring Mail)
 - Prometheus metrics (Actuator + Micrometer)
+- springdoc OpenAPI UI at `/swagger-ui.html`
 
 ---
 
@@ -33,6 +37,7 @@ KomornikGPT/
 │   │   ├── frontend/komornik-gpt/        ← Frontend (Angular)
 │   │   └── resources/                    ← application*.properties
 │   └── test/
+├── android/                              ← Kotlin / Jetpack Compose client
 ├── pom.xml                               ← Maven root (manages both)
 ├── Dockerfile.native                     ← Production GraalVM executable
 ├── Dockerfile                            ← JVM alternative (Spring AOT, Leyden and C1)
@@ -40,6 +45,7 @@ KomornikGPT/
 ├── docker-compose-prod.yml               ← Production app on mojaVM
 ├── .github/deploy.sh                     ← Remote deployment and rollback
 ├── prometheus.yml
+├── README.md                             ← Human-facing project overview
 └── agents.md                             ← THIS FILE
 ```
 
@@ -52,7 +58,8 @@ KomornikGPT/
 | Item        | Value                                                    |
 |-------------|----------------------------------------------------------|
 | Language    | Java 25                                                  |
-| Framework   | Spring Boot 4.2.0-M2                                     |
+| Framework   | Spring Boot 4.2.1                                        |
+| OpenAPI     | springdoc-openapi 3.1.1                                  |
 | Build tool  | Maven 3.9.9                                              |
 | Database    | PostgreSQL 42.7.x (driver)                               |
 | ORM         | Spring Data JPA / Hibernate                              |
@@ -80,6 +87,7 @@ src/main/java/com/janis/komornikgpt/
 │   ├── OAuth2AuthenticationSuccessHandler.java
 │   ├── OAuth2AuthenticationFailureHandler.java
 │   ├── WebAuthnAuthenticationSuccessHandler.java
+│   ├── MobileSignInService.java / GoogleMobileSignInService.java
 │   ├── JpaUserCredentialRepository.java
 │   ├── JpaPublicKeyCredentialUserEntityRepository.java
 │   ├── WebAuthnCredential.java / WebAuthnCredentialRepository.java
@@ -88,20 +96,27 @@ src/main/java/com/janis/komornikgpt/
 │   ├── SpaWebFilter.java             ← Forwards unknown paths to index.html (SPA)
 │   ├── JwtAuthenticationEntryPoint.java
 │   ├── RefreshToken.java / RefreshTokenRepository.java
-│   └── LoginRequest.java / AuthResponse.java
+│   └── LoginRequest.java / CurrentUserResponse.java
 │
 ├── config/                   ← Cross-cutting Spring configuration
 │   ├── SecurityConfig.java   ← Main Spring Security filter chain
 │   ├── SecurityBeansConfig.java
+│   ├── OpenApiConfig.java    ← springdoc cookie auth scheme
+│   ├── AndroidCredentials.java / AndroidAssetLinksController.java
+│   ├── SlowOperationTimingFilter.java / EndpointLatencyReporter.java
 │   ├── HttpsRedirectConfig.java
 │   └── WebConfig.java        ← CORS / MVC config
 │
 ├── expense/                  ← Expense domain
 │   ├── DashboardRestController.java / DashboardService.java / DashboardDto.java
+│   ├── InsightsRestController.java / ActivityService.java / AnalyticsService.java
 │   ├── ExpenseRestController.java
+│   ├── ExpenseNoteRestController.java / ExpenseNoteService.java
+│   ├── CategoryPreferenceRestController.java / CategoryPreferenceService.java
 │   ├── ExpenseService.java
+│   ├── ExpenseValidator.java         ← Amount, membership, currency, splits, transfers
 │   ├── ExpenseSettlementService.java
-│   ├── ExpenseRepository.java
+│   ├── ExpenseRepository.java / ExpenseReadRepository.java
 │   ├── ExpenseCategoryService.java
 │   ├── NBPExchangeService.java       ← Fetches PLN exchange rates from NBP API
 │   ├── ExchangeRateRepository.java
@@ -112,6 +127,7 @@ src/main/java/com/janis/komornikgpt/
 │
 ├── group/                    ← Group domain
 │   ├── GroupRestController.java
+│   ├── GroupPreferenceRestController.java / GroupPreferenceService.java
 │   ├── GroupService.java
 │   ├── GroupRepository.java
 │   ├── Group.java / GroupDto.java
@@ -126,7 +142,9 @@ src/main/java/com/janis/komornikgpt/
 │   ├── User.java / UserDto.java
 │   └── Role.java (enum)
 │
-├── mail/                     ← Email sending
+├── mail/                     ← Email sending and verification tokens
+│   ├── EmailService.java
+│   └── VerificationToken.java / VerificationTokenRepository.java
 │
 └── exception/                ← Global exception handling
 ```
@@ -137,21 +155,43 @@ src/main/java/com/janis/komornikgpt/
 - **DTO pattern:** Entities are never exposed directly; use `*Dto` / `*Request` / `*Response` records or classes.
 - **Database schema:** Flyway migrations live in `src/main/resources/db/migration`. Hibernate uses
   `update` locally and `validate` in production. Group activity starts with V4. V5 adds group_preferences and
-  expense_notes.
+  expense_notes. V6 stores category preferences. V7 normalizes users.email to lowercase
+  and rejects collisions. V8 allows LOAN and REPAYMENT in expenses.category. V9 initializes the pooled
+  verification_token_seq for fresh Flyway schemas.
+  V10 assigns a fixed purpose to each verification token. Legacy links keep the UUID and original expiry.
+  For pre-V10 rows, enabled users map to password reset (including OAuth), inactive users awaiting a password
+  to setup and other inactive users to confirmation. The original intent cannot be recovered if account state
+  changed. UserService verifies purpose and status under a token lock. Recovery locks the user, replaces
+  expired tokens and dispatches the appropriate email after commit. Confirmation and reset links last 24h,
+  setup links 48h. Never use a caller-provided purpose to reinterpret an existing token.
+  A recovery request can resend the same unexpired link after five minutes without extending its expiry.
+  Silent invitations do not issue tokens. Credential changes revoke outstanding verification links.
 - **Flat packages per domain:** All classes for a domain live in one package (no sub-packages like `controller/`,
   `service/`). New domains should follow the same convention.
-- **REST controllers:** Return `ResponseEntity<T>`. Annotated with `@RestController`. Path prefix `/api/v1/...`. No
-  OpenAPI/Swagger documentation is auto-generated; controllers are the single source of truth for API endpoints.
+- **REST controllers:** Return `ResponseEntity<T>`. Annotated with `@RestController`. Path prefix `/api/v1/...`.
+  Controllers remain the behavioral source of truth. springdoc also publishes `/v3/api-docs` and `/swagger-ui.html`;
+  `OpenApiConfig` marks cookie auth and the public GET/POST paths.
+- **API compatibility:** Angular and Android use /api/v1. Preserve legacy aliases for auth, pwd, users,
+  groups and expenses for released clients. Expense searches by payer are limited to the viewer's memberships.
+  ExpenseValidator checks currency, membership, exact totals and transfer recipients on create and update.
 - **Security:** All REST endpoints under `/api/**` require authentication unless explicitly permitted.  
-  Tokens are stored as HTTP-only cookies, not in `Authorization` header.  
+  Browser and Android clients store JWTs in HTTP-only cookies. `JwtAuthenticationFilter` reads the cookie first and
+  still accepts a `Bearer` Authorization header as fallback.  
   Spring Security `csrf.spa()` uses the XSRF-TOKEN cookie and X-XSRF-TOKEN header. Legacy Android session bootstrap
-  exceptions are scoped in `SecurityConfig`.
-- **OAuth2:** Google and Facebook providers. Success handler stores JWT in a short-lived redirect cookie.
+  exceptions are scoped in `SecurityConfig`. Public GETs include auth bootstrap, username/email checks, email
+  confirmation, WebAuthn, and group/expense reads that present a non-empty `viewToken`.
+  `GET /api/v1/users` currently returns every account to any signed-in caller; Android uses that list when editing
+  groups. `GET /api/v1/users/{id}` and `/{userId}/friends` are not limited to the caller. Group create/update accepts
+  an arbitrary member `userId`. Document these as current behavior when changing user or group APIs.
+- **OAuth2:** Google and Facebook providers. Success handler issues the usual JWT cookies and redirects to
+  `{frontend.url}/auth/callback`. The authorization request is stored in the `oauth2_auth_request` cookie.
 - **SPA routing:** `SpaWebFilter` forwards non-API, non-asset requests to `index.html` so Angular routing works on
   refresh.
 - **Lombok:** Used for `@Data`, `@Builder`, `@Slf4j`, `@RequiredArgsConstructor` etc. Do **not** add custom `equals`/
   `hashCode` on JPA entities.
-- **Testing:** Use Mockito for mocking dependencies in Services, and `@WebMvcTest` with `@MockBean` for Controllers.
+- **Testing:** Use Mockito for service unit tests. Controller and security slices may use `@WebMvcTest`; the current
+  suite mostly uses focused unit tests plus `@SpringBootTest` PostgreSQL regressions gated on `KOMORNIK_TEST_DB`.
+  Prefer `@MockitoBean` on Boot 4 tests.
 
 ---
 
@@ -161,7 +201,7 @@ src/main/java/com/janis/komornikgpt/
 
 | Item         | Value                                             |
 |--------------|---------------------------------------------------|
-| Language     | TypeScript 5.9                                    |
+| Language     | TypeScript 6.0                                    |
 | Framework    | Angular 22 (standalone components)                |
 | UI Library   | Angular Material 22 (Material 3)                  |
 | HTTP         | Angular `HttpClient` with functional interceptors |
@@ -197,7 +237,11 @@ src/main/frontend/komornik-gpt/
 │       │   │   ├── webauthn.service.ts
 │       │   │   ├── notification.service.ts  ← Centralised MatSnackBar wrapper
 │       │   │   ├── theme.service.ts
-│       │   │   └── excel-export.service.ts
+│       │   │   ├── excel-export.service.ts
+│       │   │   ├── dashboard.service.ts
+│       │   │   ├── insights.service.ts
+│       │   │   ├── expense-tools.service.ts
+│       │   │   └── category-preferences.service.ts
 │       │   ├── guards/
 │       │   │   └── auth.guard.ts
 │       │   ├── interceptors/
@@ -231,6 +275,7 @@ src/main/frontend/komornik-gpt/
 - **Notifications:** Always use `NotificationService` for user-facing snackbar messages — never inject `MatSnackBar`
   directly in components.
 - **Loading states:** Use `signal<boolean>(false)` for async loading indicators, not plain boolean properties.
+  New and edited screens should follow that rule; a few older auth templates still use plain fields.
 - **HTTP:** All API calls go through services in `core/services/`. Components do not call `HttpClient` directly.
 - **Auth interceptor:** Automatically adds `withCredentials: true` to every request. Handles 401 by redirecting to
   `/login`.
@@ -263,6 +308,9 @@ src/main/frontend/komornik-gpt/
   Legacy payer-only votes have reduced weight and do not count toward three verified choices. Recent votes
   carry more weight. The Angular form matches the ranked names locally, including typos (suggest only).
   Profile manages overrides and forgetting. Account-scoped offline suggestions expire after 24 hours.
+- **Transfers:** V8 allows LOAN and REPAYMENT in expenses.category. Web and Android use the existing
+  split form with one other group member receiving the full amount. Both count in group settlements
+  and balance history. Exclude them from consumption statistics and category suggestions.
 - **Quick entry:** `quick-expense.ts` parses Polish expense descriptions locally. A leading group name
   selects a membership on the full page. Dialogs stay in their group. Enter fills the editable form
   and triggers category suggestions. Only the normal submit action checks duplicates and saves.
@@ -286,6 +334,14 @@ src/main/frontend/komornik-gpt/
 cd src/main/frontend/komornik-gpt
 pnpm start           # → ng serve (uses environment.ts & proxy.conf.json)
 ```
+
+### PostgreSQL regression tests
+
+Set KOMORNIK_TEST_DB to jdbc:postgresql://127.0.0.1:PORT/komornik_test for an isolated disposable
+PostgreSQL database, set SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD in the process,
+then run ./mvnw test -DskipFrontend=true. ExpenseIsolationTest applies migrations, validates the schema,
+checks payer visibility, API aliases and token rollback. TokenRecoveryIntegrationTest checks the V10 backfill,
+recovery, transaction rollback and concurrent requests. Both require the dedicated test URL.
 
 ### Full Build (backend packages frontend)
 
@@ -331,7 +387,7 @@ docker compose up -d
 |----------------------------------------------------|---------------------------------------------------------------------|
 | `.env.example`                                     | Template for environment variables (committed to git)               |
 | `.env`                                             | Local secrets and environment variables (gitignored, auto-loaded)   |
-| `src/main/resources/application.properties`        | Shared base config (defaults, JPA, OpenAPI, JWT, OAuth endpoints)   |
+| `src/main/resources/application.properties`        | Shared base config (defaults, JPA, springdoc, JWT, OAuth endpoints) |
 | `src/main/resources/application-local.properties`  | Local profile overrides (PostgreSQL localhost, MailDev, debug)      |
 | `src/main/resources/application-prod.properties`   | Prod profile overrides (HTTPS, secure cookies, SMTP, metrics)       |
 | `src/main/frontend/komornik-gpt/src/environments/` | Angular environment files (`environment.ts`, `environment.prod.ts`) |
@@ -351,6 +407,8 @@ docker compose up -d
 | `Settlement`   | Calculated result of who should pay whom to balance out debts in a group.                                         |
 | `Currency`     | Java enum of supported currencies. Exchange rates are fetched from NBP API and cached in `ExchangeRate` entities. |
 | `RefreshToken` | Server-side stored token paired with a short-lived JWT access token for session renewal.                          |
+| `LOAN` / `REPAYMENT` | Transfer categories. One other member receives the full amount. They settle balances and stay out of consumption stats. |
+| `VerificationToken` | Single-purpose email link: confirmation, password setup, or password reset. |
 
 ---
 
@@ -433,3 +491,9 @@ docker compose up -d
 - Android uses HybridTheme (Hybrid.kt) with bundled Manrope, light and dark palettes, locally drawn balance
   cards and charts. Group rows use member initials and preferred icons and colors.
   Dashboard.kt owns the signed-in home. Group and settlement screens share memberBalances in Models.kt.
+
+
+- ExpenseAmounts.kt and Angular expense-amount.ts distribute remainder cents one per member in order.
+  Android FormSnapshot.kt stores the editable draft without attachments. ExpenseSelectors.kt contains
+  reusable menus. Angular expense-form.mapper.ts maps draft and request fields. Analytics groups by
+  categoryCode and displays category. Legacy responses fall back to the label.

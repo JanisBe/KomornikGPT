@@ -106,6 +106,8 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             </div>
           }
           @if (!isEditMode && !copied()) {
+            <details class="quick-tools">
+              <summary>Szybki wpis{{ quickText().trim() ? ' — uzupełnij lub wyczyść' : '' }}</summary>
             <div class="quick-entry">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Szybki wpis</mat-label>
@@ -142,55 +144,10 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                 Enter uzupełni formularz.
               </p>
             }
+            </details>
           }
           @if (copied()) {
             <p role="status">Kopia wydatku z dzisiejszą datą. Sprawdź kwotę i podział.</p>
-          }
-          @if (!dialogRef) {
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Grupa</mat-label>
-              <mat-select [value]="quickText().trim() ? quickTarget() : group"
-                          (selectionChange)="selectGroup($event.value)" [disabled]="busy()">
-                @for (option of quickText().trim() ? activeGroups() : groups(); track option.id) {
-                  <mat-option [value]="option">{{ option.name }}</mat-option>
-                }
-              </mat-select>
-              <mat-icon matSuffix>groups</mat-icon>
-            </mat-form-field>
-          }
-          <div class="form-row category-name-row">
-            <button type="button" class="category-selector" (click)="pickCategory()" aria-haspopup="dialog">
-              <app-category-icon [category]="selectedCategory()"/>
-              <span>Kategoria: {{ selectedCategory().subCategory }}</span>
-              <mat-icon>expand_more</mat-icon>
-            </button>
-            <div class="form-field flex-1">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Nazwa wydatku</mat-label>
-                <input matInput formControlName="description" (input)="suggest($any($event.target).value)" required
-                       placeholder="Nazwa wydatku"/>
-                <mat-icon matSuffix>description</mat-icon>
-                @if (expenseForm.get('description')?.errors?.['required']) {
-                  <mat-error>Nazwa wydatku jest wymagana</mat-error>
-                }
-              </mat-form-field>
-            </div>
-          </div>
-
-          @if (suggestion(); as hint) {
-            <div class="suggestions" role="status">
-              <span>{{ hint.automatic ? 'Wybrano automatycznie · ' : '' }}{{ hint.source }}</span>
-              @if (hint.automatic) {
-                <button mat-button type="button" (click)="choose(defaultCategory)">Cofnij</button>
-              } @else {
-                @for (option of hint.categories; track option) {
-                  <button mat-stroked-button type="button" (click)="choose(option)">
-                    <app-category-icon class="inline" [category]="option"/>
-                    {{ option.subCategory === 'Inne' ? option.mainCategory + ' · Inne' : option.subCategory }}
-                  </button>
-                }
-              }
-            </div>
           }
           <div class="form-row">
             <div class="form-field amount-field">
@@ -203,10 +160,11 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                   #amountInput [attr.inputmode]="calculateMode() ? 'text' : 'decimal'"
                   formControlName="amount"
                   required
-                  placeholder="100+10"
+                  placeholder="np. 100 + 10"
                 />
-                <button mat-icon-button matSuffix type="button" aria-label="Przełącz klawiaturę do działań"
-                        [attr.aria-pressed]="calculateMode()"
+                @let keyboardHint = calculateMode() ? 'Włącz klawiaturę numeryczną' : 'Włącz klawiaturę tekstową do działań';
+                <button mat-icon-button matSuffix class="keyboard-toggle" type="button"
+                        [attr.aria-label]="keyboardHint" [matTooltip]="keyboardHint"
                         (click)="calculateMode.set(!calculateMode()); amountInput.focus()">
                   <mat-icon>{{ calculateMode() ? 'dialpad' : 'calculate' }}</mat-icon>
                 </button>
@@ -225,18 +183,60 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
             <div class="form-field currency-field">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Waluta</mat-label>
-                <mat-select formControlName="currency" required>
+                <select matNativeControl formControlName="currency" required>
                   @for (currency of currencies; track currency) {
-                    <mat-option [value]="currency">{{ currency }}</mat-option>
+                    <option [value]="currency">{{ currency }}</option>
                   }
-                </mat-select>
-                <mat-icon matSuffix>currency_exchange</mat-icon>
+                </select>
                 @if (expenseForm.get('currency')?.errors?.['required']) {
                   <mat-error>Waluta jest wymagana</mat-error>
                 }
               </mat-form-field>
             </div>
           </div>
+            <div class="form-field flex-1">
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Nazwa wydatku</mat-label>
+                <input matInput formControlName="description" (input)="suggest($any($event.target).value)" required
+                       placeholder="Nazwa wydatku"/>
+                <mat-icon matSuffix>description</mat-icon>
+                @if (expenseForm.get('description')?.errors?.['required']) {
+                  <mat-error>Nazwa wydatku jest wymagana</mat-error>
+                }
+              </mat-form-field>
+            </div>
+          @if (suggestion(); as hint) {
+            <div class="suggestions" role="status">
+              <span>{{ hint.automatic ? 'Wybrano automatycznie · ' : '' }}{{ hint.source }}</span>
+              @if (hint.automatic) {
+                <button mat-button type="button" (click)="choose(defaultCategory)">Cofnij</button>
+              } @else {
+                @for (option of hint.categories; track option) {
+                  <button mat-stroked-button type="button" (click)="choose(option)">
+                    <app-category-icon class="inline" [category]="option"/>
+                    {{ option.subCategory === 'Inne' ? option.mainCategory + ' · Inne' : option.subCategory }}
+                  </button>
+                }
+              }
+            </div>
+          }
+          @if (!dialogRef) {
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Grupa</mat-label>
+              <mat-select [value]="quickText().trim() ? quickTarget() : group"
+                          (selectionChange)="selectGroup($event.value)" [disabled]="busy()">
+                @for (option of quickText().trim() ? activeGroups() : groups(); track option.id) {
+                  <mat-option [value]="option">{{ option.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-icon matSuffix>groups</mat-icon>
+            </mat-form-field>
+          }
+            <button type="button" class="category-selector" (click)="pickCategory()" aria-haspopup="dialog">
+              <app-category-icon [category]="selectedCategory()"/>
+              <span>Kategoria: {{ selectedCategory().subCategory }}</span>
+              <mat-icon>expand_more</mat-icon>
+            </button>
 
           <div class="form-row">
             <div class="form-field flex-1">
@@ -266,7 +266,14 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
               </mat-form-field>
             </div>
           </div>
-          <div class="form-field splits-section">
+          <details class="form-field splits-section">
+            <summary>Podział wydatku ({{ group.members.length }} os.)
+              @if (equalShare; as amount) {
+                <strong>Po {{ amount | number:'1.2-2':'pl' }} {{ expenseForm.value.currency }}</strong>
+              } @else if (totalAmountCents && !isSplitValid) {
+                <strong role="alert">Sprawdź udziały</strong>
+              }
+            </summary>
             <div class="splits-header">
               <h3>Rozdziel pomiędzy</h3>
               <button
@@ -323,7 +330,7 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
                 </mat-form-field>
               }
             </div>
-          </div>
+          </details>
           @if (isMember) {
             <app-expense-notes (modified)="storeDraft()" [expenseId]="isEditMode ? editedId : undefined"/>
           }
@@ -383,6 +390,29 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    summary {
+      cursor: pointer;
+      padding: 12px 0;
+      color: var(--mat-sys-primary);
+      font-weight: 650;
+    }
+    summary strong { margin-inline-start: 8px; }
+    .quick-tools { margin-bottom: 8px; }
+    .category-selector { width: 100%; margin-bottom: 16px; }
+    .currency-field select { font-weight: 700; }
+    :host([data-page]) form mat-dialog-content { padding-bottom: 24px; }
+    :host([data-page]) .dialog-container, :host([data-page]) form {
+      overflow: visible;
+      height: auto;
+      padding: 0;
+    }
+    :host([data-page]) form mat-dialog-content { overflow: visible; flex: auto; }
+    :host([data-page]) form mat-dialog-actions {
+      position: sticky;
+      bottom: -10px;
+      z-index: 3;
+      background: var(--mat-sys-surface);
+    }
     .draft {
       display: flex;
       flex-wrap: wrap;
@@ -582,10 +612,19 @@ import {expenseAmountInCents, splitAmountInCents} from './expense-amount';
       gap: 20px;
     }
 
+    @media (width > 768px) {
+      .amount-field .keyboard-toggle {
+        display: none;
+      }
+    }
+
     .amount-field input {
-      font-size: 20px;
-      font-weight: 750;
       font-variant-numeric: tabular-nums;
+
+      &::placeholder {
+        color: var(--mat-sys-on-surface-variant);
+        font-style: italic;
+      }
     }
 
     .amount-field {
@@ -928,6 +967,13 @@ export class AddExpenseDialogComponent implements OnInit {
   cancel() {
     if (this.dialogRef) this.dialogRef.close();
     else this.cancelled.emit();
+  }
+
+  get equalShare(): number | null {
+    if (!this.isSplitValid || !this.group.members.length) return null;
+    const shares = Object.values(this.expenseForm.value.splits ?? {}).map(splitAmountInCents);
+    const first = shares[0];
+    return first && shares.every(s => s === first) ? first / 100 : null;
   }
 
   get totalAmountCents(): number | null {

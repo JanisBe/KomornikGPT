@@ -46,11 +46,17 @@ import {MatIcon} from '@angular/material/icon';
     }
 
     mat-icon {
-      padding: 4px 20px;
+      padding: 4px 12px;
       border-radius: 24px;
       box-sizing: content-box;
     }
 
+    a:nth-child(3) mat-icon {
+      background: var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary);
+      border-radius: 50%;
+      padding: 6px;
+    }
     .active {
       color: var(--mat-sys-primary);
     }
@@ -64,8 +70,9 @@ import {MatIcon} from '@angular/material/icon';
 export class MobileNavComponent {
   readonly links = [
     {path: '/dashboard', icon: 'space_dashboard', label: 'Pulpit'},
-    {path: '/add-expense', icon: 'add_circle', label: 'Dodaj'},
     {path: '/groups', icon: 'groups', label: 'Grupy'},
-    {path: '/expenses', icon: 'receipt_long', label: 'Wydatki'}
+    {path: '/add-expense', icon: 'add', label: 'Dodaj'},
+    {path: '/analytics', icon: 'bar_chart', label: 'Analizy'},
+    {path: '/profile', icon: 'person', label: 'Profil'}
   ];
 }
